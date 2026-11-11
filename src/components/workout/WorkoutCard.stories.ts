@@ -1,0 +1,98 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
+import { expect, fn } from 'storybook/test'
+import WorkoutCard from './WorkoutCard.vue'
+
+const meta = {
+  title: 'Workout/WorkoutCard',
+  component: WorkoutCard,
+  tags: ['autodocs'],
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=67-1037' },
+  },
+  args: {
+    title: 'Celé tělo A',
+    meta: '3 cviky · pauzy podle nastavení',
+    recovery: 'Třídenní odpočet · ještě 2 dny',
+    onOpen: fn(),
+  },
+  decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
+} satisfies Meta<typeof WorkoutCard>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Default: Story = {
+  play: async ({ canvas, canvasElement, userEvent, args }) => {
+    const card = canvasElement.querySelector<HTMLElement>('.workout-card')!
+    await expect(getComputedStyle(card).backgroundColor).toBe('rgb(248, 249, 252)')
+    await expect(canvas.getByText('3 cviky · pauzy podle nastavení')).toBeInTheDocument()
+
+    const badge = canvas.getByText('Třídenní odpočet · ještě 2 dny')
+    await expect(getComputedStyle(badge).backgroundColor).toBe('rgb(189, 217, 255)')
+    await expect(getComputedStyle(badge).color).toBe('rgb(25, 74, 138)')
+
+    const favorite = canvas.getByRole('button', { name: 'Oblíbený trénink' })
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+    await expect(favorite.querySelector('[data-icon="star"]')).toBeInTheDocument()
+    await expect(getComputedStyle(favorite).color).toBe('rgb(255, 179, 62)')
+    await expect(favorite.getBoundingClientRect().width).toBe(44)
+
+    await userEvent.click(canvas.getByRole('button', { name: /Celé tělo A/ }))
+    await expect(args.onOpen).toHaveBeenCalledOnce()
+  },
+}
+
+export const NotFavorite: Story = {
+  args: { favorite: false },
+  play: async ({ canvas }) => {
+    const favorite = canvas.getByRole('button', { name: 'Oblíbený trénink' })
+    await expect(favorite).toHaveAttribute('aria-pressed', 'false')
+    await expect(favorite.querySelector('[data-icon="star-inactive"]')).toBeInTheDocument()
+    await expect(getComputedStyle(favorite).color).toBe('rgb(0, 0, 0)')
+  },
+}
+
+export const ToggleFavorite: Story = {
+  args: { 'onUpdate:favorite': fn() },
+  render: (args) => ({
+    components: { WorkoutCard },
+    setup: () => ({ args, favorite: ref(true) }),
+    template: '<WorkoutCard v-bind="args" v-model:favorite="favorite" />',
+  }),
+  play: async ({ canvas, userEvent, args }) => {
+    const favorite = canvas.getByRole('button', { name: 'Oblíbený trénink' })
+    await userEvent.click(favorite)
+    await expect(args['onUpdate:favorite']).toHaveBeenLastCalledWith(false)
+    await expect(favorite).toHaveAttribute('aria-pressed', 'false')
+
+    favorite.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(args['onUpdate:favorite']).toHaveBeenLastCalledWith(true)
+    await expect(favorite).toHaveAttribute('aria-pressed', 'true')
+  },
+}
+
+export const KeyboardOpen: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: /Celé tělo A/ })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect(args.onOpen).toHaveBeenCalledOnce()
+  },
+}
+
+export const RecoveryExpired: Story = {
+  args: { hoursSinceCompletion: 72 },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Třídenní odpočet · ještě 2 dny')).toBeNull()
+    await expect(canvas.getByText('Celé tělo A')).toBeInTheDocument()
+  },
+}
+
+export const WithinRecoveryWindow: Story = {
+  args: { hoursSinceCompletion: 47, recovery: 'Třídenní odpočet · ještě 1 den' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Třídenní odpočet · ještě 1 den')).toBeVisible()
+  },
+}

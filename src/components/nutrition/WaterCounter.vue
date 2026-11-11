@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import AppIcon from '../base/AppIcon.vue'
+
+const amountMl = defineModel<number>('amountMl', { default: 1250 })
+
+const props = withDefaults(
+  defineProps<{
+    goalMl?: number
+    /** Volume represented by one drop and added by one button press. */
+    glassMl?: number
+    title?: string
+    goalReachedLabel?: string
+  }>(),
+  {
+    goalMl: 2000,
+    glassMl: 250,
+    title: 'Pitný režim',
+    goalReachedLabel: 'Cíl splněn',
+  },
+)
+
+const emit = defineEmits<{ add: [ml: number] }>()
+
+const totalDrops = computed(() => Math.max(1, Math.ceil(props.goalMl / props.glassMl)))
+const filledDrops = computed(() => Math.min(totalDrops.value, Math.floor(amountMl.value / props.glassMl)))
+const goalReached = computed(() => amountMl.value >= props.goalMl)
+
+const liters = (ml: number) => String(Number((ml / 1000).toFixed(2)))
+
+function add() {
+  emit('add', props.glassMl)
+  amountMl.value = Math.min(props.goalMl, amountMl.value + props.glassMl)
+}
+</script>
+
+<template>
+  <section class="water-counter" :class="{ 'water-counter--done': goalReached }" :aria-label="title">
+    <div class="water-counter__summary">
+      <h3 class="water-counter__title text-body-md-semibold">{{ title }}</h3>
+      <p class="water-counter__amount text-body-sm-semibold">{{ liters(amountMl) }} / {{ liters(goalMl) }} l</p>
+    </div>
+    <div class="water-counter__drops" role="img" :aria-label="`${filledDrops} z ${totalDrops} sklenic`">
+      <AppIcon
+        v-for="index in totalDrops"
+        :key="index"
+        name="droplet"
+        class="water-counter__drop"
+        :class="index <= filledDrops ? 'water-counter__drop--filled' : 'water-counter__drop--empty'"
+      />
+    </div>
+    <div class="water-counter__actions">
+      <p class="water-counter__hint text-body-xs">1 kapka = {{ glassMl }} ml</p>
+      <p v-if="goalReached" class="water-counter__pill water-counter__done text-body-sm-semibold" role="status">
+        {{ goalReachedLabel }}
+      </p>
+      <button
+        v-else
+        type="button"
+        class="water-counter__pill water-counter__add text-body-sm-semibold"
+        :aria-label="`Přidat ${glassMl} ml`"
+        @click="add"
+      >
+        + {{ glassMl }} ml
+      </button>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.water-counter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
+}
+
+.water-counter__summary,
+.water-counter__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.water-counter__title {
+  flex: 1 0 0;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-black-800);
+}
+
+.water-counter__amount {
+  flex-shrink: 0;
+  color: var(--color-primary-800);
+  white-space: nowrap;
+}
+
+.water-counter__drops {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.water-counter__drop {
+  color: var(--color-primary-main);
+}
+
+.water-counter__drop--empty {
+  opacity: 0.28;
+}
+
+.water-counter__hint {
+  flex: 1 0 0;
+  min-width: 0;
+  color: var(--color-neutral-muted);
+}
+
+.water-counter__pill {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 100px;
+  padding: var(--space-md);
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-main);
+  color: var(--color-white);
+  white-space: nowrap;
+}
+
+.water-counter__add {
+  cursor: pointer;
+}
+
+.water-counter__add:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+</style>

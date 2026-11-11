@@ -1,0 +1,40 @@
+/* Text styles mirrored from the Gym Decoded Figma text styles (all Poppins, line-height 1.2). */
+.text-body-xs {
+  font: var(--font-weight-regular) var(--font-size-body-xs) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-xs-semibold {
+  font: var(--font-weight-medium) var(--font-size-body-xs) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-sm {
+  font: var(--font-weight-regular) var(--font-size-body-sm) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-sm-semibold {
+  font: var(--font-weight-medium) var(--font-size-body-sm) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-md {
+  font: var(--font-weight-regular) var(--font-size-body-md) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-md-semibold {
+  font: var(--font-weight-medium) var(--font-size-body-md) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-lg {
+  font: var(--font-weight-regular) var(--font-size-body-lg) / var(--line-height-base) var(--font-family-base);
+}
+.text-body-lg-semibold {
+  font: var(--font-weight-medium) var(--font-size-body-lg) / var(--line-height-base) var(--font-family-base);
+}
+.text-heading-sm-m {
+  font: var(--font-weight-medium) var(--font-size-heading-mobile-sm) / var(--line-height-base) var(--font-family-heading);
+}
+.text-heading-md-m {
+  font: var(--font-weight-medium) var(--font-size-heading-mobile-md) / var(--line-height-base) var(--font-family-heading);
+}
+.text-heading-lg-m {
+  font: var(--font-weight-medium) var(--font-size-heading-mobile-lg) / var(--line-height-base) var(--font-family-heading);
+}
+.text-heading-sm-d {
+  font: var(--font-weight-medium) var(--font-size-heading-desktop-sm) / var(--line-height-base) var(--font-family-heading);
+}
+.text-heading-md-d {
+  font: var(--font-weight-medium) var(--font-size-heading-desktop-md) / var(--line-height-base) var(--font-family-heading);
+}

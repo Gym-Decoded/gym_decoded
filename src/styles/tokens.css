@@ -1,0 +1,73 @@
+/* Design tokens mirrored from the Gym Decoded Figma variables. */
+:root {
+  /* Black / White */
+  --color-black-900: #000000;
+  --color-black-800: #1a1a1a;
+  --color-white: #ffffff;
+
+  /* Neutral */
+  --color-neutral-100: #f8f9fc;
+  --color-neutral-200: #edf0f7;
+  --color-neutral-bar: #d4dae8;
+  --color-neutral-main: #c8cfdf;
+  --color-neutral-muted: #768198;
+  --color-neutral-900: #636979;
+
+  /* Primary */
+  --color-primary-100: #bdd9ff;
+  --color-primary-400: #2582fe;
+  --color-primary-main: #0167ee;
+  --color-primary-800: #194a8a;
+  --color-primary-900: #1c3f6d;
+
+  /* Nutrient */
+  --color-nutrient-kcal: #0166ed;
+  --color-nutrient-proteins: #ffb33e;
+  --color-nutrient-fats: #6d0c8e;
+  --color-nutrient-carbs: #2bbbb0;
+
+  /* State */
+  --color-state-danger: #e62d2d;
+  --color-state-success: #17d474;
+
+  /* Desktop */
+  --desktop-primary: #0167ee;
+  --desktop-muted: #6b7894;
+  --desktop-surface: #f8f9fc;
+  --desktop-radius: 16px;
+  --desktop-gap: 16px;
+
+  /* Brand (logo) */
+  --brand-blue: #0167ee;
+  --brand-ink: #1a1a1a;
+  --brand-white: #f8f9fc;
+
+  /* Spacing & radius */
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 16px;
+  --space-2xl: 32px;
+  --space-4xl: 64px;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Typography */
+  --font-family-base: 'Poppins', system-ui, sans-serif;
+  --font-family-heading: 'Poppins', system-ui, sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 600;
+  --line-height-base: 1.2;
+
+  --font-size-body-xs: 12px;
+  --font-size-body-sm: 14px;
+  --font-size-body-md: 16px;
+  --font-size-body-lg: 18px;
+  --font-size-heading-mobile-sm: 24px;
+  --font-size-heading-mobile-md: 32px;
+  --font-size-heading-mobile-lg: 40px;
+  --font-size-heading-desktop-sm: 24px;
+  --font-size-heading-desktop-md: 36px;
+}

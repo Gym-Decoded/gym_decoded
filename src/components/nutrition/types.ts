@@ -1,0 +1,36 @@
+export type Macro = 'protein' | 'fat' | 'carb'
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
+
+export type FoodItemState = 'default' | 'swipe' | 'deleted'
+
+export interface MealItem {
+  id: string | number
+  name: string
+  portion: string
+  kcal: number
+}
+
+export interface MacroDetailItem {
+  label: string
+  current: number
+  goal: number
+}
+
+export interface MacroDetailGroup {
+  macro: Macro
+  title: string
+  items: MacroDetailItem[]
+}
+
+export const MACRO_LABELS: Record<Macro, string> = {
+  protein: 'Protein',
+  fat: 'Tuky',
+  carb: 'Sacharidy',
+}
+
+/** Share of `current` in `goal` as a percentage clamped to 0–100. */
+export function progressPercent(current: number, goal: number): number {
+  if (!(goal > 0)) return 0
+  return Math.min(100, Math.max(0, (current / goal) * 100))
+}

@@ -1,0 +1,124 @@
+<script setup lang="ts">
+import AppIcon from '../base/AppIcon.vue'
+import type { IconName } from '../base/icons'
+
+export type DesktopSection = 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'settings'
+
+const active = defineModel<DesktopSection>({ default: 'diary' })
+
+withDefaults(
+  defineProps<{
+    tagline?: string
+    footer?: string
+  }>(),
+  {
+    tagline: 'Tvůj prostor pro pokrok',
+    footer: 'Každý den o krok dál.',
+  },
+)
+
+interface SidebarItem {
+  id: DesktopSection
+  label: string
+  icon: IconName
+  /** Rendered icon width in px (Figma scales most icons to 22 px wide). */
+  iconWidth: number
+}
+
+const items: SidebarItem[] = [
+  { id: 'diary', label: 'Deník', icon: 'house', iconWidth: 22 },
+  { id: 'workout', label: 'Trénink', icon: 'dumbbell', iconWidth: 22 },
+  { id: 'log', label: 'Zápis', icon: 'plus', iconWidth: 22 },
+  { id: 'statistics', label: 'Statistiky', icon: 'chart', iconWidth: 22 },
+  { id: 'community', label: 'Community', icon: 'community', iconWidth: 22 },
+  { id: 'settings', label: 'Nastavení', icon: 'user', iconWidth: 18 },
+]
+</script>
+
+<template>
+  <aside class="desktop-sidebar">
+    <p class="desktop-sidebar__brand text-heading-sm-d">GYM<br />DECODED</p>
+    <p class="desktop-sidebar__note">{{ tagline }}</p>
+
+    <nav class="desktop-sidebar__nav" aria-label="Hlavní navigace">
+      <button
+        v-for="item in items"
+        :key="item.id"
+        type="button"
+        class="desktop-sidebar__item"
+        :class="[
+          active === item.id ? 'desktop-sidebar__item--active text-body-sm-semibold' : 'text-body-sm',
+        ]"
+        :aria-current="active === item.id ? 'page' : undefined"
+        :data-section="item.id"
+        @click="active = item.id"
+      >
+        <AppIcon :name="item.icon" :width="item.iconWidth" />
+        <span class="desktop-sidebar__label">{{ item.label }}</span>
+      </button>
+    </nav>
+
+    <p class="desktop-sidebar__note desktop-sidebar__footer">{{ footer }}</p>
+  </aside>
+</template>
+
+<style scoped>
+.desktop-sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--desktop-gap);
+  width: 240px;
+  height: 100%;
+  padding: 32px 20px 24px;
+  background: var(--desktop-surface);
+}
+
+.desktop-sidebar__brand {
+  color: var(--desktop-primary);
+  white-space: nowrap;
+}
+
+.desktop-sidebar__note {
+  font: var(--font-weight-regular) 11px / var(--line-height-base) var(--font-family-base);
+  color: var(--desktop-muted);
+  white-space: nowrap;
+}
+
+.desktop-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 200px;
+}
+
+.desktop-sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--desktop-radius);
+  background: transparent;
+  color: var(--desktop-muted);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.desktop-sidebar__item--active {
+  background: #e0edff;
+  color: var(--desktop-primary);
+}
+
+.desktop-sidebar__item:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+.desktop-sidebar__footer {
+  margin-top: auto;
+}
+</style>

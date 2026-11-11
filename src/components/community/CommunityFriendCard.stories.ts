@@ -1,0 +1,68 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect } from 'storybook/test'
+import CommunityFriendCard from './CommunityFriendCard.vue'
+
+const meta = {
+  title: 'Community/CommunityFriendCard',
+  component: CommunityFriendCard,
+  tags: ['autodocs'],
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=230-479' },
+  },
+  globals: { backgrounds: { value: 'surface' } },
+  decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
+} satisfies Meta<typeof CommunityFriendCard>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Default: Story = {
+  play: async ({ canvas, canvasElement }) => {
+    const card = canvas.getByRole('article', { name: 'Jakub Novák' })
+    await expect(getComputedStyle(card).backgroundColor).toBe('rgb(255, 255, 255)')
+    await expect(card.getBoundingClientRect().height).toBe(176)
+    await expect(canvas.getByRole('heading', { name: 'Jakub Novák' })).toBeInTheDocument()
+    await expect(canvas.getByText('@jakubnovak')).toBeInTheDocument()
+    await expect(canvas.getByText('JK')).toBeInTheDocument()
+    await expect(canvas.getByText('7 dní')).toBeInTheDocument()
+
+    await expect(canvas.getByText('Váha').nextElementSibling).toHaveTextContent('82,5 kg')
+    await expect(canvas.getByText('Dnes snědeno').nextElementSibling).toHaveTextContent(/2\s140\skcal/)
+
+    const value = (id: string) => canvasElement.querySelector<HTMLElement>(`[data-stat="${id}"] dd`)!
+    await expect(value('protein')).toHaveTextContent('152 g')
+    await expect(getComputedStyle(value('protein')).color).toBe('rgb(255, 179, 62)')
+    await expect(value('carbs')).toHaveTextContent('248 g')
+    await expect(getComputedStyle(value('carbs')).color).toBe('rgb(43, 187, 176)')
+    await expect(value('fat')).toHaveTextContent('60 g')
+    await expect(getComputedStyle(value('fat')).color).toBe('rgb(109, 12, 142)')
+  },
+}
+
+export const PartiallyShared: Story = {
+  args: {
+    name: 'Tereza Svobodová',
+    handle: '@terezas',
+    initials: 'TS',
+    streakDays: 3,
+    weightKg: null,
+    energyKcal: 1850,
+    fatG: null,
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByText('3 dny')).toBeInTheDocument()
+    await expect(canvas.queryByText('Váha')).toBeNull()
+    await expect(canvas.queryByText('Tuky')).toBeNull()
+    await expect(canvas.getByText('Dnes snědeno')).toBeInTheDocument()
+    await expect(canvasElement.querySelector('[data-stat="protein"]')).toBeInTheDocument()
+    await expect(canvasElement.querySelector('[data-stat="carbs"]')).toBeInTheDocument()
+  },
+}
+
+export const NothingShared: Story = {
+  args: { weightKg: null, energyKcal: null, proteinG: null, carbsG: null, fatG: null },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('heading', { name: 'Jakub Novák' })).toBeInTheDocument()
+    await expect(canvasElement.querySelectorAll('dl')).toHaveLength(0)
+  },
+}
