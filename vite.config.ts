@@ -9,6 +9,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [vue()],
   test: {
+    coverage: {
+      include: ['src/**/*.{ts,vue}'],
+      exclude: ['src/**/*.stories.ts', 'src/main.ts', 'src/App.vue'],
+    },
     projects: [
       {
         extends: true,

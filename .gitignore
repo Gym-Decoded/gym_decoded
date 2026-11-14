@@ -28,4 +28,5 @@ storybook-static
 
 # Test reports
 reports
+coverage
 

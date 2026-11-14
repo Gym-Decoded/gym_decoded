@@ -7,7 +7,7 @@ Vue 3 + TypeScript + Vite UI component library for the Gym Decoded app, implemen
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Vite dev server with the component showcase at http://localhost:5173/ |
+| `npm run dev` | Vite dev server at http://localhost:5173/ (components are browsed in Storybook) |
 | `npm run build` | Type check + production build |
 | `npm run typecheck` | `vue-tsc` type check (components and stories) |
 | `npm run storybook` | Storybook on http://localhost:6006 |
@@ -21,7 +21,6 @@ First-time test setup needs a Playwright browser: `npx playwright install chromi
 
 ```
 src/
-  showcase/        app root (`/`): every component in all its Figma variants, grouped by section
   styles/          design tokens (tokens.css), Figma text styles (typography.css), global base (index.css)
   assets/icons/    Figma icon set (node 11:66), rendered through AppIcon
   assets/brand/    logo symbol (one vector per color, scaled to every Figma size); also used as public/favicon.svg
