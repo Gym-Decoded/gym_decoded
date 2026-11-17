@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@fontsource/poppins": "^5.3.0",
+    "@supabase/supabase-js": "^2.119.0",
     "vue": "^3.5.44"
   },
   "devDependencies": {
