@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import foodUrl from '../../assets/onboarding/photo-food.jpg'
-import gymUrl from '../../assets/onboarding/photo-gym.jpg'
-import runnerUrl from '../../assets/onboarding/photo-runner.jpg'
+import foodUrl from '../../assets/onboarding/photo-food.webp'
+import gymUrl from '../../assets/onboarding/photo-gym.webp'
+import runnerUrl from '../../assets/onboarding/photo-runner.webp'
 
 export type OnboardingPhotoName = 'gym' | 'food' | 'runner'
 
