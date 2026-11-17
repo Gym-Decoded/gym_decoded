@@ -1,7 +1,7 @@
 # Gym Decoded
 
 Vue 3 + TypeScript + Vite UI component library for the Gym Decoded app, implemented from the
-[Gym Decoded Figma file](https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=10-540) (Components page).
+[Gym Decoded Figma file](https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=10-540) (Components page) and for backend [self hosted Supabase](https://supabase.gymdecoded.com/).
 
 ## Scripts
 
