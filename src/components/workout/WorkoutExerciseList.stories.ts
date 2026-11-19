@@ -42,16 +42,17 @@ export const Sestava: Story = {
     await expect(getComputedStyle(header).color).toBe('rgb(25, 74, 138)')
     await expect(getComputedStyle(header).borderBottomColor).toBe('rgb(200, 207, 223)')
     const left = list.getBoundingClientRect().left
-    // Header columns share the row cell offsets (174 / 252) plus 8 px padding → Figma text at 182 / 260.
+    // Header columns share the row cell offsets plus 8 px padding.
     const sets = within(header).getByText('Série')
-    await expect(sets.getBoundingClientRect().left - left).toBe(174)
+    await expect(sets.getBoundingClientRect().left - left).toBe(124)
     await expect(getComputedStyle(sets).paddingLeft).toBe('8px')
-    await expect(within(header).getByText('Pauza').getBoundingClientRect().left - left).toBe(252)
+    await expect(within(header).getByText('Pauza').getBoundingClientRect().left - left).toBe(202)
 
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
     for (const name of ['Dřep', 'Kliky', 'Přítahy', 'Výpony lýtek']) {
       await expect(canvas.getByRole('combobox', { name: `Série – ${name}` })).toHaveValue('3')
       await expect(canvas.getByRole('combobox', { name: `Pauza – ${name}` })).toHaveDisplayValue('90 s')
+      await expect(canvas.getByRole('button', { name: `Odebrat cvik ${name}` })).toBeVisible()
     }
   },
 }
@@ -91,6 +92,7 @@ export const Prehled: Story = {
 
 export const EditRoutine: Story = {
   args: { mode: 'routine' },
+  parameters: { design: { type: 'figma', url: figmaUrl('69-1214') } },
   render: (args) => ({
     components: { WorkoutExerciseList },
     setup: () => ({ args, exercises: ref<WorkoutExerciseItem[]>(clone()) }),
@@ -106,6 +108,19 @@ export const EditRoutine: Story = {
     )
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Pauza – Dřep' }), '60 s')
     await expect(canvas.getByTestId('model')).toHaveTextContent('3/60,4/90,3/90,3/90')
+
+    const remove = canvas.getByRole('button', { name: 'Odebrat cvik Kliky' })
+    remove.focus()
+    await userEvent.keyboard('{Enter}')
+    await expect(canvas.queryByText('Kliky')).toBeNull()
+    await expect(canvas.getByTestId('model')).toHaveTextContent(/^3\/60,3\/90,3\/90$/)
+    await expect(canvas.getByRole('button', { name: 'Odebrat cvik Přítahy' })).toHaveFocus()
+
+    for (const name of ['Dřep', 'Přítahy', 'Výpony lýtek']) {
+      await userEvent.click(canvas.getByRole('button', { name: `Odebrat cvik ${name}` }))
+    }
+    await expect(args['onUpdate:exercises']).toHaveBeenLastCalledWith([])
+    await expect(canvas.getByText('Zatím žádné cviky')).toHaveFocus()
   },
 }
 

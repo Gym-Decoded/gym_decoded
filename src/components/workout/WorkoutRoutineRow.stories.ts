@@ -8,7 +8,7 @@ const meta = {
   component: WorkoutRoutineRow,
   tags: ['autodocs'],
   parameters: {
-    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=339-94' },
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=452-1857' },
   },
   args: { name: 'Dřep', sets: 3, restSeconds: 90 },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
@@ -35,8 +35,12 @@ export const Default: Story = {
     await expect(setsField.getBoundingClientRect().width).toBe(72)
     await expect(setsField.getBoundingClientRect().height).toBe(44)
     await expect(restField.getBoundingClientRect().width).toBe(93)
-    await expect(setsField.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(174)
-    await expect(restField.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(252)
+    await expect(setsField.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(124)
+    await expect(restField.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(202)
+    const remove = canvas.getByRole('button', { name: 'Odebrat cvik Dřep' })
+    await expect(remove.getBoundingClientRect().width).toBe(44)
+    await expect(remove.getBoundingClientRect().height).toBe(44)
+    await expect(remove.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(301)
     await expect(canvasElement.querySelectorAll('[data-icon="arrow-sm"]')).toHaveLength(2)
   },
 }
@@ -45,6 +49,7 @@ export const Readonly: Story = {
   args: { readonly: true },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.queryByRole('combobox')).toBeNull()
+    await expect(canvas.queryByRole('button')).toBeNull()
     await expect(canvasElement.querySelector('[data-icon="arrow-sm"]')).toBeNull()
     await expect(canvas.getByText(/^Série:/).parentElement).toHaveTextContent('Série: 3')
     await expect(canvas.getByText(/^Pauza:/).parentElement).toHaveTextContent('Pauza: 90 s')

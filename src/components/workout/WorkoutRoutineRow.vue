@@ -21,13 +21,14 @@ const props = withDefaults(
 
 const sets = defineModel<number>('sets', { default: 3 })
 const restSeconds = defineModel<number>('restSeconds', { default: 90 })
+const emit = defineEmits<{ remove: [] }>()
 
 const setsOptionList = computed(() => withValue(props.setsOptions, sets.value))
 const restOptionList = computed(() => withValue(props.restOptions, restSeconds.value))
 </script>
 
 <template>
-  <div class="workout-routine-row" :class="{ 'workout-routine-row--readonly': readonly }">
+  <div class="workout-routine-row">
     <p class="workout-routine-row__name text-body-md-semibold">{{ name }}</p>
 
     <template v-if="readonly">
@@ -60,6 +61,15 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
         </select>
         <AppIcon name="arrow-sm" class="workout-routine-row__arrow" />
       </span>
+      <button
+        type="button"
+        class="workout-routine-row__remove"
+        :aria-label="`Odebrat cvik ${name}`"
+        title="Odebrat cvik"
+        @click="emit('remove')"
+      >
+        <AppIcon name="close-20" />
+      </button>
     </template>
   </div>
 </template>
@@ -77,6 +87,7 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
   flex: 1 1 0;
   min-width: 0;
   color: var(--color-black-800);
+  overflow-wrap: anywhere;
 }
 
 .workout-routine-row__cell {
@@ -132,5 +143,28 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
   right: var(--space-md);
   color: var(--color-black-900);
   pointer-events: none;
+}
+
+.workout-routine-row__remove {
+  display: grid;
+  flex: 0 0 var(--workout-exercise-remove-size, 44px);
+  place-items: center;
+  height: var(--workout-exercise-remove-size, 44px);
+  margin-left: var(--workout-exercise-remove-gap, 6px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-state-danger-strong);
+  cursor: pointer;
+}
+
+.workout-routine-row__remove:hover {
+  background: var(--color-neutral-100);
+}
+
+.workout-routine-row__remove:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: -2px;
 }
 </style>
