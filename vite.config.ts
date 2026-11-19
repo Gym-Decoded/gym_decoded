@@ -26,7 +26,9 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            // Linux headless Chromium hints fonts to whole-pixel advances by default, so text widths
+            // differ from Windows/macOS; disabling hinting keeps layout assertions platform-independent.
+            provider: playwright({ launchOptions: { args: ['--font-render-hinting=none'] } }),
             instances: [{ browser: 'chromium' }],
           },
         },
