@@ -42,6 +42,8 @@ export const State723: Story = {
     await expect(decrease).toBeDisabled()
     const save = canvas.getByRole('button', { name: 'Uložit váhu' })
     await expect(getComputedStyle(save).backgroundColor).toBe('rgb(1, 103, 238)')
+    await expect(getComputedStyle(save).borderRadius).toBe('8px')
+    await expect(getComputedStyle(decrease).borderRadius).toBe('16px')
     await userEvent.click(canvas.getByRole('button', { name: 'Zvýšit o 0,1 kg' }))
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith(72.4)
   },
@@ -83,6 +85,7 @@ const savedPlay =
     const check = canvas.getByRole('img', { name: 'Uloženo' })
     await expect(check).toHaveAttribute('data-icon', 'check')
     await expect(getComputedStyle(check).backgroundColor).toBe('rgb(23, 212, 116)')
+    await expect(getComputedStyle(canvas.getByRole('button', { name: 'Hotovo' })).borderRadius).toBe('8px')
     await userEvent.click(canvas.getByRole('button', { name: 'Hotovo' }))
     await expect(args.onDone).toHaveBeenCalledOnce()
   }

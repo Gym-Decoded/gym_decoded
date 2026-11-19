@@ -129,7 +129,7 @@ function setRowState(item: MealItem, state: FoodItemState) {
   width: 100%;
   padding: var(--space-md);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-neutral-200);
   color: var(--color-primary-800);
   cursor: pointer;

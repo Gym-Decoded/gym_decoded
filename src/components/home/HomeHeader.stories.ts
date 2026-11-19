@@ -9,7 +9,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=224-447' },
   },
-  args: { onPickDay: fn(), onOpenAccount: fn() },
+  args: { onPickDay: fn(), onQuickLog: fn(), onOpenAccount: fn() },
   decorators: [
     () => ({ template: '<div style="width: 361px; padding: 8px 0; background: var(--color-neutral-100)"><story /></div>' }),
   ],
@@ -36,6 +36,12 @@ export const Default: Story = {
     const divider = canvasElement.querySelector<HTMLElement>('.home-header__divider')!
     await expect(getComputedStyle(divider).backgroundColor).toBe('rgb(237, 240, 247)')
     await expect(divider.getBoundingClientRect().height).toBe(32)
+    const quickLog = canvas.getByRole('button', { name: 'Zapsat' })
+    await expect(quickLog).toHaveTextContent('+ Zapsat')
+    await expect(getComputedStyle(quickLog).backgroundColor).toBe('rgb(189, 217, 255)')
+    await expect(getComputedStyle(quickLog).color).toBe('rgb(25, 74, 138)')
+    await expect(quickLog.getBoundingClientRect().width).toBe(108)
+    await expect(quickLog.getBoundingClientRect().height).toBe(44)
     const account = canvas.getByRole('button', { name: 'Účet' })
     await expect(getComputedStyle(account).backgroundColor).toBe('rgb(255, 255, 255)')
     await expect(account.querySelector('[data-icon="user-inactive"]')).toBeInTheDocument()
@@ -46,6 +52,10 @@ export const Actions: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Dnes' }))
     await expect(args.onPickDay).toHaveBeenCalledOnce()
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Zapsat' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    await expect(args.onQuickLog).toHaveBeenCalledOnce()
     await userEvent.tab()
     await expect(canvas.getByRole('button', { name: 'Účet' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')

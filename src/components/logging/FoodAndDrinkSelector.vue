@@ -226,7 +226,7 @@ function changePortions(delta: 1 | -1) {
   justify-content: center;
   padding: var(--space-md);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-neutral-200);
   color: var(--color-primary-800);
   white-space: nowrap;
@@ -331,7 +331,7 @@ function changePortions(delta: 1 | -1) {
   width: 100%;
   padding: var(--space-md);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-primary-main);
   color: var(--color-white);
   white-space: nowrap;

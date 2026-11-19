@@ -2,21 +2,28 @@
 import { computed } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 
-const RECOVERY_WINDOW_HOURS = 72
-
 const props = withDefaults(
   defineProps<{
     title?: string
     meta?: string
     /** Recovery countdown copy; an empty string hides the badge. */
     recovery?: string
-    /** Hours since the workout was last completed – the badge hides after 72 h. */
+    /**
+     * Badge colouring: `info` (Figma default), `resting` ("Zbývají 2 dny"), `almost` ("Zbývá 1 den")
+     * or `ready` ("Připraveno").
+     */
+    recoveryStatus?: 'info' | 'resting' | 'almost' | 'ready'
+    /** Recovery countdown length ("Délka odpočtu"); the badge hides once it has elapsed. */
+    recoveryDays?: number
+    /** Hours since the workout was last completed – the badge hides after `recoveryDays` × 24 h. */
     hoursSinceCompletion?: number | null
   }>(),
   {
     title: 'Celé tělo A',
     meta: '3 cviky · pauzy podle nastavení',
     recovery: 'Třídenní odpočet · ještě 2 dny',
+    recoveryStatus: 'info',
+    recoveryDays: 3,
     hoursSinceCompletion: null,
   },
 )
@@ -28,7 +35,7 @@ defineEmits<{ open: [] }>()
 const showRecovery = computed(
   () =>
     props.recovery !== '' &&
-    (props.hoursSinceCompletion == null || props.hoursSinceCompletion < RECOVERY_WINDOW_HOURS),
+    (props.hoursSinceCompletion == null || props.hoursSinceCompletion < props.recoveryDays * 24),
 )
 </script>
 
@@ -50,7 +57,13 @@ const showRecovery = computed(
         <AppIcon :name="favorite ? 'star' : 'star-inactive'" />
       </button>
     </div>
-    <p v-if="showRecovery" class="workout-card__recovery text-body-xs-semibold">{{ recovery }}</p>
+    <p
+      v-if="showRecovery"
+      class="workout-card__recovery text-body-xs-semibold"
+      :class="`workout-card__recovery--${recoveryStatus}`"
+    >
+      {{ recovery }}
+    </p>
   </article>
 </template>
 
@@ -123,5 +136,21 @@ const showRecovery = computed(
   border-radius: var(--radius-md);
   background: var(--color-primary-100);
   color: var(--color-primary-800);
+}
+
+/* Status colours come from the Figma prototype variables; they have no design token yet. */
+.workout-card__recovery--resting {
+  background: #fce3e3;
+  color: #8b3039;
+}
+
+.workout-card__recovery--almost {
+  background: #fff0bc;
+  color: #694c04;
+}
+
+.workout-card__recovery--ready {
+  background: #dff3e6;
+  color: #17643b;
 }
 </style>

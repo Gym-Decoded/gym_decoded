@@ -50,8 +50,10 @@ export const Selected: Story = {
     const check = row.querySelector('.food-selector-row__check') as HTMLElement
     const checkIcon = check.querySelector<HTMLElement>('[data-icon="check"]')!
     await expect(checkIcon).toBeInTheDocument()
-    await expect(checkIcon.getBoundingClientRect().width).toBe(16)
+    await expect(checkIcon.getBoundingClientRect().width).toBe(24)
+    await expect(checkIcon.getBoundingClientRect().height).toBe(22)
     await expect(check.getBoundingClientRect().width).toBe(40)
+    await expect(check.getBoundingClientRect().height).toBe(38)
     await expect(getComputedStyle(check).backgroundColor).toBe('rgb(1, 103, 238)')
     await expect(getComputedStyle(check).color).toBe('rgb(255, 255, 255)')
     await expect(row.querySelector('.food-selector-row__add')).toBeNull()

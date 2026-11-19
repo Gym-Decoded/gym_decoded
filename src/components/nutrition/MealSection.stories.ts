@@ -40,6 +40,7 @@ export const Breakfast: Story = {
     await expect(add).toHaveTextContent('+ Přidat jídlo')
     await expect(getComputedStyle(add).color).toBe('rgb(25, 74, 138)')
     await expect(getComputedStyle(add).backgroundColor).toBe('rgb(237, 240, 247)')
+    await expect(getComputedStyle(add).borderRadius).toBe('8px')
     await userEvent.click(add)
     await expect(args.onAdd).toHaveBeenCalledWith('breakfast')
   },

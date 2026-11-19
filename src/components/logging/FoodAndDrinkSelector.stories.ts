@@ -39,6 +39,9 @@ export const Jidlo: Story = {
     const foodTab = canvas.getByRole('tab', { name: 'Jídlo' })
     await expect(foodTab).toHaveAttribute('aria-selected', 'true')
     await expect(getComputedStyle(foodTab).backgroundColor).toBe('rgb(1, 103, 238)')
+    await expect(getComputedStyle(foodTab).borderRadius).toBe('8px')
+    await expect(getComputedStyle(canvas.getByRole('button', { name: 'Zapsat vybrané' })).borderRadius).toBe('8px')
+    await expect(getComputedStyle(canvas.getByRole('button', { name: 'Zpět' })).borderRadius).toBe('16px')
     await expect(canvas.getByRole('tab', { name: 'Pití' })).toHaveAttribute('aria-selected', 'false')
     await expect(canvas.getByRole('searchbox')).toHaveAttribute('placeholder', 'Hledat potravinu…')
 

@@ -49,7 +49,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
   height: 48px;
   padding: 0 var(--space-lg);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
   white-space: nowrap;

@@ -11,9 +11,9 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=48-672' },
   },
   argTypes: {
-    modelValue: { control: 'inline-radio', options: ['diary', 'workout', 'statistics', 'community'] },
+    modelValue: { control: 'inline-radio', options: ['diary', 'workout', 'shop', 'statistics', 'community'] },
   },
-  args: { modelValue: 'diary', onAdd: fn(), 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'diary', 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 393px"><story /></div>' })],
 } satisfies Meta<typeof BottomNavbar>
 
@@ -73,15 +73,16 @@ export const Community: Story = {
   },
 }
 
-export const AddAction: Story = {
-  play: async ({ canvas, userEvent, args }) => {
-    const add = canvas.getByRole('button', { name: 'Přidat' })
-    await expect(getComputedStyle(add).backgroundColor).toBe(PRIMARY)
-    await expect(getComputedStyle(add).color).toBe('rgb(255, 255, 255)')
-    await expect(add.querySelector('[data-icon="plus"]')).toBeInTheDocument()
-    await userEvent.click(add)
-    await expect(args.onAdd).toHaveBeenCalledOnce()
-    await expect(args['onUpdate:modelValue']).not.toHaveBeenCalled()
+export const Obchod: Story = {
+  args: { modelValue: 'shop' },
+  play: async ({ canvas, canvasElement }) => {
+    const shop = canvas.getByRole('button', { name: 'Obchod' })
+    await expect(shop).toHaveAttribute('aria-current', 'page')
+    await expect(shop.querySelector('[data-icon="cart"]')).toBeInTheDocument()
+    await expect(getComputedStyle(shop).color).toBe(PRIMARY)
+    await expect(canvas.getByRole('button', { name: 'Deník' }).querySelector('[data-icon="house-inactive"]')).toBeInTheDocument()
+    const order = [...canvasElement.querySelectorAll('[data-tab]')].map((el) => el.getAttribute('data-tab'))
+    await expect(order).toEqual(['diary', 'workout', 'shop', 'statistics', 'community'])
   },
 }
 
@@ -101,6 +102,7 @@ export const Interactive: Story = {
     await expect(canvas.getByTestId('active')).toHaveTextContent('statistics')
     await expect(stats).toHaveAttribute('aria-current', 'page')
     await expect(canvas.getByRole('button', { name: 'Deník' })).not.toHaveAttribute('aria-current')
+    await expect(canvas.getByRole('button', { name: 'Obchod' }).querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
 
     await userEvent.tab()
     await expect(canvas.getByRole('button', { name: 'Community' })).toHaveFocus()

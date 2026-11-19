@@ -96,3 +96,45 @@ export const WithinRecoveryWindow: Story = {
     await expect(canvas.getByText('Třídenní odpočet · ještě 1 den')).toBeVisible()
   },
 }
+
+export const RecoveryResting: Story = {
+  args: { recovery: 'Zbývají 2 dny', recoveryStatus: 'resting' },
+  play: async ({ canvas }) => {
+    const badge = canvas.getByText('Zbývají 2 dny')
+    await expect(getComputedStyle(badge).backgroundColor).toBe('rgb(252, 227, 227)')
+    await expect(getComputedStyle(badge).color).toBe('rgb(139, 48, 57)')
+  },
+}
+
+export const RecoveryAlmost: Story = {
+  args: { recovery: 'Zbývá 1 den', recoveryStatus: 'almost' },
+  play: async ({ canvas }) => {
+    const badge = canvas.getByText('Zbývá 1 den')
+    await expect(getComputedStyle(badge).backgroundColor).toBe('rgb(255, 240, 188)')
+    await expect(getComputedStyle(badge).color).toBe('rgb(105, 76, 4)')
+  },
+}
+
+export const RecoveryReady: Story = {
+  args: { recovery: 'Připraveno', recoveryStatus: 'ready' },
+  play: async ({ canvas }) => {
+    const badge = canvas.getByText('Připraveno')
+    await expect(getComputedStyle(badge).backgroundColor).toBe('rgb(223, 243, 230)')
+    await expect(getComputedStyle(badge).color).toBe('rgb(23, 100, 59)')
+  },
+}
+
+/** The hide window follows the configured countdown length ("Délka odpočtu"). */
+export const CustomRecoveryLength: Story = {
+  args: { recoveryDays: 5, hoursSinceCompletion: 100, recovery: 'Zbývá 1 den', recoveryStatus: 'almost' },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Zbývá 1 den')).toBeVisible()
+  },
+}
+
+export const ShortRecoveryExpired: Story = {
+  args: { recoveryDays: 2, hoursSinceCompletion: 50 },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Třídenní odpočet · ještě 2 dny')).toBeNull()
+  },
+}

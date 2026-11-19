@@ -1,0 +1,130 @@
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { ref } from 'vue'
+import { expect, fn, within } from 'storybook/test'
+import WorkoutExerciseList from './WorkoutExerciseList.vue'
+import { SAMPLE_EXERCISES, type WorkoutExerciseItem } from './workout'
+
+const figmaUrl = (nodeId: string) =>
+  `https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=${nodeId}`
+
+const meta = {
+  title: 'Workout/WorkoutExerciseList',
+  component: WorkoutExerciseList,
+  tags: ['autodocs'],
+  parameters: {
+    design: { type: 'figma', url: figmaUrl('343-67') },
+  },
+  globals: { backgrounds: { value: 'surface' } },
+  argTypes: {
+    mode: { control: 'inline-radio', options: ['routine', 'selection', 'overview'] },
+  },
+  args: { 'onUpdate:exercises': fn() },
+  decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
+} satisfies Meta<typeof WorkoutExerciseList>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+const clone = () => SAMPLE_EXERCISES.map((exercise) => ({ ...exercise }))
+
+export const Sestava: Story = {
+  name: 'Režim=Sestava',
+  args: { mode: 'routine' },
+  parameters: { design: { type: 'figma', url: figmaUrl('343-68') } },
+  play: async ({ canvas, canvasElement }) => {
+    const list = canvas.getByRole('region', { name: 'Seznam cviků' })
+    await expect(getComputedStyle(list).backgroundColor).toBe('rgb(255, 255, 255)')
+    await expect(list.getBoundingClientRect().height).toBe(290)
+
+    const header = canvasElement.querySelector<HTMLElement>('.workout-exercise-list__header')!
+    await expect(header).toHaveAttribute('aria-hidden', 'true')
+    await expect(header.getBoundingClientRect().height).toBe(42)
+    await expect(getComputedStyle(header).color).toBe('rgb(25, 74, 138)')
+    await expect(getComputedStyle(header).borderBottomColor).toBe('rgb(200, 207, 223)')
+    const left = list.getBoundingClientRect().left
+    // Header columns share the row cell offsets (174 / 252) plus 8 px padding → Figma text at 182 / 260.
+    const sets = within(header).getByText('Série')
+    await expect(sets.getBoundingClientRect().left - left).toBe(174)
+    await expect(getComputedStyle(sets).paddingLeft).toBe('8px')
+    await expect(within(header).getByText('Pauza').getBoundingClientRect().left - left).toBe(252)
+
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
+    for (const name of ['Dřep', 'Kliky', 'Přítahy', 'Výpony lýtek']) {
+      await expect(canvas.getByRole('combobox', { name: `Série – ${name}` })).toHaveValue('3')
+      await expect(canvas.getByRole('combobox', { name: `Pauza – ${name}` })).toHaveDisplayValue('90 s')
+    }
+  },
+}
+
+export const Vyber: Story = {
+  name: 'Režim=Výběr',
+  args: { mode: 'selection' },
+  parameters: { design: { type: 'figma', url: figmaUrl('343-118') } },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('region', { name: 'Seznam cviků' }).getBoundingClientRect().height).toBe(256)
+    await expect(canvasElement.querySelector('.workout-exercise-list__header')).toBeNull()
+    await expect(canvas.queryByRole('combobox')).toBeNull()
+    await expect(canvas.getByText('Hrudník · vlastní váha')).toBeVisible()
+    await expect(canvas.getByText('Vlastní cvik · lýtka')).toBeVisible()
+    for (const name of ['Dřep', 'Kliky', 'Přítahy', 'Výpony lýtek']) {
+      await expect(canvas.getByRole('button', { name: `Vybrat cvik ${name}` })).toHaveAttribute('aria-pressed', 'true')
+    }
+  },
+}
+
+export const Prehled: Story = {
+  name: 'Režim=Přehled',
+  args: { mode: 'overview' },
+  parameters: { design: { type: 'figma', url: figmaUrl('347-236') } },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(canvas.getByRole('region', { name: 'Seznam cviků' }).getBoundingClientRect().height).toBe(290)
+    await expect(canvasElement.querySelector('.workout-exercise-list__header')).toBeInTheDocument()
+    await expect(canvas.queryByRole('combobox')).toBeNull()
+    await expect(canvas.queryByRole('button')).toBeNull()
+    const rows = canvas.getAllByRole('listitem')
+    await expect(rows).toHaveLength(4)
+    await expect(rows[3]).toHaveTextContent('Výpony lýtek')
+    await expect(rows[3]).toHaveTextContent('Série: 3')
+    await expect(rows[3]).toHaveTextContent('Pauza: 90 s')
+  },
+}
+
+export const EditRoutine: Story = {
+  args: { mode: 'routine' },
+  render: (args) => ({
+    components: { WorkoutExerciseList },
+    setup: () => ({ args, exercises: ref<WorkoutExerciseItem[]>(clone()) }),
+    template: `
+      <WorkoutExerciseList v-bind="args" v-model:exercises="exercises" />
+      <output data-testid="model">{{ exercises.map((e) => e.sets + '/' + e.restSeconds).join(',') }}</output>
+    `,
+  }),
+  play: async ({ canvas, userEvent, args }) => {
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Série – Kliky' }), '4')
+    await expect(args['onUpdate:exercises']).toHaveBeenLastCalledWith(
+      expect.arrayContaining([expect.objectContaining({ id: 'push-up', sets: 4, restSeconds: 90 })]),
+    )
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Pauza – Dřep' }), '60 s')
+    await expect(canvas.getByTestId('model')).toHaveTextContent('3/60,4/90,3/90,3/90')
+  },
+}
+
+export const ToggleSelection: Story = {
+  args: { mode: 'selection' },
+  render: (args) => ({
+    components: { WorkoutExerciseList },
+    setup: () => ({ args, exercises: ref<WorkoutExerciseItem[]>(clone()) }),
+    template: `
+      <WorkoutExerciseList v-bind="args" v-model:exercises="exercises" />
+      <output data-testid="model">{{ exercises.filter((e) => e.selected).map((e) => e.id).join(',') }}</output>
+    `,
+  }),
+  play: async ({ canvas, userEvent }) => {
+    const pullUp = canvas.getByRole('button', { name: 'Vybrat cvik Přítahy' })
+    await userEvent.click(pullUp)
+    await expect(pullUp).toHaveAttribute('aria-pressed', 'false')
+    await expect(canvas.getByTestId('model')).toHaveTextContent('squat,push-up,calf-raise')
+    await userEvent.click(pullUp)
+    await expect(canvas.getByTestId('model')).toHaveTextContent('squat,push-up,pull-up,calf-raise')
+  },
+}

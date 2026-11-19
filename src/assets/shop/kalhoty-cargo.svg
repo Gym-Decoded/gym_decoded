@@ -1,0 +1,19 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="172" height="172" viewBox="0 0 172 172" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Obchod / Ilustrace / Kalhoty Cargo">
+<rect width="172" height="172" fill="#E2E8DC"/>
+<path id="Vector" opacity="0.1" d="M87.6226 154.151C112.715 154.151 133.057 152.335 133.057 150.094C133.057 147.854 112.715 146.038 87.6226 146.038C62.5302 146.038 42.1887 147.854 42.1887 150.094C42.1887 152.335 62.5302 154.151 87.6226 154.151Z" fill="#25344A"/>
+<path id="Vector_2" d="M55.1698 29.2075C75.7233 27.5849 96.2767 27.5849 116.83 29.2075L121.698 55.1698L124.943 141.17C114.126 144.956 103.579 145.497 93.3019 142.792L86 77.0755L78.6981 142.792C67.8805 145.497 57.3333 144.956 47.0566 141.17L50.3019 55.1698L55.1698 29.2075Z" fill="url(#paint0_linear_0_10)" stroke-width="0.973585" stroke-linejoin="round" stroke="#444D3C"/>
+<path id="Vector_3" opacity="0.65" d="M54.3585 38.9434C75.4528 36.7799 96.5472 36.7799 117.642 38.9434M57.6038 46.2453L51.9245 64.0943M112.774 46.2453L119.264 64.0943M49.4906 135.491C59.2264 138.195 68.9623 139.006 78.6981 137.925M93.3019 137.925C104.119 139.006 114.396 138.195 124.132 135.491M86 38.1321V68.1509" stroke-width="0.811321" stroke="#B9C1A4"/>
+<path id="Vector_4" d="M50.3019 68.1509L69.7736 69.7736L68.1509 94.9245L49.4906 94.1132L50.3019 68.1509ZM103.038 69.7736L121.698 68.1509L123.321 94.1132L104.66 94.9245L103.038 69.7736Z" fill="#59644C" stroke-width="0.811321" stroke="#BBC5AA" stroke-opacity="0.45"/>
+<g id="Vector_5" opacity="0.65">
+<path d="M50.3019 73.8302L68.9623 75.4528ZM103.849 75.4528L121.698 73.8302Z" fill="black"/>
+<path d="M50.3019 73.8302L68.9623 75.4528M103.849 75.4528L121.698 73.8302" stroke-width="0.811321" stroke="#BDC6AA"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_10" x1="47.0566" y1="27.9906" x2="154.707" y2="99.966" gradientUnits="userSpaceOnUse">
+<stop stop-color="#777E65"/>
+<stop offset="1" stop-color="#444D3C"/>
+</linearGradient>
+</defs>
+</svg>

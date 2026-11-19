@@ -58,6 +58,7 @@ export const Swipe: Story = {
     const remove = canvas.getByRole('button', { name: 'Smazat Ovesná kaše' })
     await expect(remove).toHaveTextContent('Smazat')
     await expect(getComputedStyle(remove).backgroundColor).toBe('rgb(230, 45, 45)')
+    await expect(getComputedStyle(remove).borderRadius).toBe('8px')
     await expect(getComputedStyle(canvasElement.querySelector('.food-item-row')!).backgroundColor).toBe(
       'rgb(237, 240, 247)',
     )

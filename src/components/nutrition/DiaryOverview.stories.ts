@@ -54,7 +54,7 @@ export const Default: Story = {
       return { day, water, expanded, meals, consumed, dayLabel, removeItem }
     },
     template: `
-      <div style="display: flex; flex-direction: column; gap: 16px; width: 393px; padding: 32px 16px; border-radius: 40px; background: var(--color-neutral-bar)">
+      <div style="display: flex; flex-direction: column; gap: 16px; width: 393px; padding: 32px 16px; border-radius: 64px; background: var(--color-neutral-bar)">
         <div style="border-radius: 16px; background: var(--color-neutral-100)">
           <DayNavigator :label="dayLabel" @prev="day--" @next="day++" />
           <div style="display: flex; flex-direction: column; margin-top: 16px; padding: 16px">
@@ -89,8 +89,8 @@ export const Default: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Předchozí den' }))
     await expect(canvas.getByText('Dnes, 26.10.')).toBeInTheDocument()
 
-    await userEvent.click(canvas.getByRole('button', { name: 'Přidat 250 ml' }))
-    await expect(canvas.getByText('1.5 / 2 l')).toBeInTheDocument()
+    await expect(canvas.getByText('1,25 / 2 l')).toBeInTheDocument()
+    await expect(canvas.queryByRole('button', { name: /^Přidat \d+ ml$/ })).toBeNull()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Podrobnosti maker' }))
     await expect(canvas.getByRole('button', { name: 'Skrýt podrobnosti' })).toHaveAttribute('aria-expanded', 'true')

@@ -8,6 +8,7 @@
   /* Neutral */
   --color-neutral-100: #f8f9fc;
   --color-neutral-200: #edf0f7;
+  --color-neutral-300: #e0e5f0;
   --color-neutral-bar: #d4dae8;
   --color-neutral-main: #c8cfdf;
   --color-neutral-muted: #768198;
@@ -17,6 +18,7 @@
   --color-primary-100: #bdd9ff;
   --color-primary-400: #2582fe;
   --color-primary-main: #0167ee;
+  --color-primary-700: #1454a9;
   --color-primary-800: #194a8a;
   --color-primary-900: #1c3f6d;
 
@@ -28,6 +30,7 @@
 
   /* State */
   --color-state-danger: #e62d2d;
+  --color-state-danger-strong: #bf202e;
   --color-state-success: #17d474;
 
   /* Desktop */
@@ -47,7 +50,9 @@
   --space-sm: 4px;
   --space-md: 8px;
   --space-lg: 16px;
+  --space-xl: 24px;
   --space-2xl: 32px;
+  --space-3xl: 48px;
   --space-4xl: 64px;
   --radius-sm: 4px;
   --radius-md: 8px;
@@ -65,6 +70,7 @@
   --font-size-body-sm: 14px;
   --font-size-body-md: 16px;
   --font-size-body-lg: 18px;
+  --font-size-heading-mobile-xs: 20px;
   --font-size-heading-mobile-sm: 24px;
   --font-size-heading-mobile-md: 32px;
   --font-size-heading-mobile-lg: 40px;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
+import DiaryQuickLog from '../nutrition/DiaryQuickLog.vue'
 import HomeLoginDay from './HomeLoginDay.vue'
 import LoginStreak from './LoginStreak.vue'
 
@@ -17,6 +18,8 @@ withDefaults(
     week?: LoginDayData[]
     streakDays?: number
     accountLabel?: string
+    /** Text of the quick log button (rendered after a decorative "+"). */
+    quickLogLabel?: string
   }>(),
   {
     title: 'Dnes',
@@ -31,12 +34,15 @@ withDefaults(
     ],
     streakDays: 7,
     accountLabel: 'Účet',
+    quickLogLabel: 'Zapsat',
   },
 )
 
 const emit = defineEmits<{
   /** Day picker next to the title was activated. */
   pickDay: [event: MouseEvent]
+  /** "+ Zapsat" quick log button was activated. */
+  quickLog: [event: MouseEvent]
   openAccount: [event: MouseEvent]
 }>()
 </script>
@@ -50,6 +56,7 @@ const emit = defineEmits<{
           <AppIcon class="home-header__chevron" name="arrow-sm" />
         </button>
       </h1>
+      <DiaryQuickLog :label="quickLogLabel" @log="emit('quickLog', $event)" />
       <button type="button" class="home-header__account" :aria-label="accountLabel" @click="emit('openAccount', $event)">
         <AppIcon name="user-inactive" />
       </button>
@@ -87,6 +94,8 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 12px;
+  /* Figma reserves a 125 px slot so the quick log button keeps its position for longer titles. */
+  min-width: 125px;
   height: 44px;
   padding: 0;
   border: 0;

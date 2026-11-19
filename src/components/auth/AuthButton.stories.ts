@@ -25,6 +25,8 @@ export const Primary: Story = {
     const button = canvas.getByRole('button', { name: 'Pokračovat' })
     await expect(button).toHaveClass('auth-button--primary')
     await expect(getComputedStyle(button).backgroundColor).toBe('rgb(1, 103, 238)')
+    await expect(getComputedStyle(button).borderRadius).toBe('8px')
+    await expect(button.getBoundingClientRect().height).toBe(48)
     await userEvent.click(button)
     await expect(args.onClick).toHaveBeenCalledOnce()
   },
@@ -36,6 +38,8 @@ export const Secondary: Story = {
     const button = canvas.getByRole('button', { name: 'Pokračovat' })
     await expect(button.querySelector('[data-icon="google"]')).toBeInTheDocument()
     await expect(getComputedStyle(button).color).toBe('rgb(28, 63, 109)')
+    await expect(getComputedStyle(button).backgroundColor).toBe('rgb(248, 249, 252)')
+    await expect(getComputedStyle(button).borderRadius).toBe('8px')
   },
 }
 

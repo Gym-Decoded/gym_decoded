@@ -11,12 +11,18 @@ const props = withDefaults(
     glassMl?: number
     title?: string
     goalReachedLabel?: string
+    /**
+     * Shows the legacy "+ 250 ml" button. The current Figma counter is read-only
+     * (water is logged from the logging menu), so it is off by default.
+     */
+    addable?: boolean
   }>(),
   {
     goalMl: 2000,
     glassMl: 250,
     title: 'Pitný režim',
     goalReachedLabel: 'Cíl splněn',
+    addable: false,
   },
 )
 
@@ -26,7 +32,8 @@ const totalDrops = computed(() => Math.max(1, Math.ceil(props.goalMl / props.gla
 const filledDrops = computed(() => Math.min(totalDrops.value, Math.floor(amountMl.value / props.glassMl)))
 const goalReached = computed(() => amountMl.value >= props.goalMl)
 
-const liters = (ml: number) => String(Number((ml / 1000).toFixed(2)))
+const litersFormat = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 })
+const liters = (ml: number) => litersFormat.format(ml / 1000)
 
 function add() {
   emit('add', props.glassMl)
@@ -51,13 +58,13 @@ function add() {
     </div>
     <div class="water-counter__actions">
       <p class="water-counter__hint text-body-xs">1 kapka = {{ glassMl }} ml</p>
-      <p v-if="goalReached" class="water-counter__pill water-counter__done text-body-sm-semibold" role="status">
+      <p v-if="goalReached" class="water-counter__done text-body-sm-semibold" role="status">
         {{ goalReachedLabel }}
       </p>
       <button
-        v-else
+        v-else-if="addable"
         type="button"
-        class="water-counter__pill water-counter__add text-body-sm-semibold"
+        class="water-counter__add text-body-sm-semibold"
         :aria-label="`Přidat ${glassMl} ml`"
         @click="add"
       >
@@ -119,7 +126,13 @@ function add() {
   color: var(--color-neutral-muted);
 }
 
-.water-counter__pill {
+.water-counter__done {
+  flex-shrink: 0;
+  color: var(--color-primary-800);
+  white-space: nowrap;
+}
+
+.water-counter__add {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -127,13 +140,10 @@ function add() {
   width: 100px;
   padding: var(--space-md);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-primary-main);
   color: var(--color-white);
   white-space: nowrap;
-}
-
-.water-counter__add {
   cursor: pointer;
 }
 

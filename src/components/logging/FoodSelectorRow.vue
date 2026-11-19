@@ -28,7 +28,7 @@ const selected = defineModel<boolean>('selected', { default: false })
       <span class="food-selector-row__meta text-body-xs">{{ portionAndEnergy }}</span>
     </span>
     <span v-if="selected" class="food-selector-row__check" aria-hidden="true">
-      <AppIcon name="check" :width="16" />
+      <AppIcon name="check" />
     </span>
     <span v-else class="food-selector-row__add" aria-hidden="true">＋</span>
   </button>

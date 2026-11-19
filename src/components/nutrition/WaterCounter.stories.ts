@@ -24,38 +24,37 @@ const drops = (root: HTMLElement) => ({
 
 export const Amount1250: Story = {
   args: { amountMl: 1250 },
-  play: async ({ canvas, canvasElement, userEvent, args }) => {
+  play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('heading', { name: 'Pitný režim' })).toBeInTheDocument()
-    await expect(canvas.getByText('1.25 / 2 l')).toBeInTheDocument()
+    const amount = canvas.getByText('1,25 / 2 l')
+    await expect(getComputedStyle(amount).color).toBe('rgb(25, 74, 138)')
     await expect(canvas.getByText('1 kapka = 250 ml')).toBeInTheDocument()
     await expect(drops(canvasElement)).toEqual({ filled: 5, empty: 3 })
     await expect(canvas.getByRole('img', { name: '5 z 8 sklenic' })).toBeInTheDocument()
     const empty = canvasElement.querySelector('.water-counter__drop--empty')!
     await expect(getComputedStyle(empty).opacity).toBe('0.28')
     await expect(getComputedStyle(empty).backgroundColor).toBe('rgb(1, 103, 238)')
-    const add = canvas.getByRole('button', { name: 'Přidat 250 ml' })
-    await expect(add).toHaveTextContent('+ 250 ml')
-    await expect(getComputedStyle(add).backgroundColor).toBe('rgb(1, 103, 238)')
-    await expect(getComputedStyle(canvas.getByRole('region', { name: 'Pitný režim' })).backgroundColor).toBe('rgb(248, 249, 252)')
-    await userEvent.click(add)
-    await expect(args.onAdd).toHaveBeenCalledWith(250)
-    await expect(args['onUpdate:amountMl']).toHaveBeenCalledWith(1500)
+    // The Figma counter is read-only: no add button, no goal status yet.
+    await expect(canvas.queryByRole('button')).toBeNull()
+    await expect(canvas.queryByRole('status')).toBeNull()
+    const region = canvas.getByRole('region', { name: 'Pitný režim' })
+    await expect(getComputedStyle(region).backgroundColor).toBe('rgb(248, 249, 252)')
+    await expect(Math.round(region.getBoundingClientRect().height)).toBe(104)
   },
 }
 
 export const Amount1500: Story = {
   args: { amountMl: 1500 },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByText('1.5 / 2 l')).toBeInTheDocument()
+    await expect(canvas.getByText('1,5 / 2 l')).toBeInTheDocument()
     await expect(drops(canvasElement)).toEqual({ filled: 6, empty: 2 })
-    await expect(canvas.getByRole('button', { name: 'Přidat 250 ml' })).toBeInTheDocument()
   },
 }
 
 export const Amount1750: Story = {
   args: { amountMl: 1750 },
   play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByText('1.75 / 2 l')).toBeInTheDocument()
+    await expect(canvas.getByText('1,75 / 2 l')).toBeInTheDocument()
     await expect(drops(canvasElement)).toEqual({ filled: 7, empty: 1 })
     await expect(canvas.queryByText('Cíl splněn')).toBeNull()
   },
@@ -69,12 +68,14 @@ export const Amount2000: Story = {
     await expect(canvas.queryByRole('button')).toBeNull()
     const done = canvas.getByRole('status')
     await expect(done).toHaveTextContent('Cíl splněn')
-    await expect(getComputedStyle(done).color).toBe('rgb(255, 255, 255)')
+    await expect(getComputedStyle(done).color).toBe('rgb(25, 74, 138)')
+    await expect(getComputedStyle(done).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    await expect(getComputedStyle(done).fontWeight).toBe('600')
   },
 }
 
-export const AddUntilGoal: Story = {
-  args: { amountMl: 1250 },
+export const AddableUntilGoal: Story = {
+  args: { amountMl: 1250, addable: true },
   render: (args) => ({
     components: { WaterCounter },
     setup() {
@@ -85,10 +86,11 @@ export const AddUntilGoal: Story = {
   }),
   play: async ({ canvas, canvasElement, userEvent, args }) => {
     const add = canvas.getByRole('button', { name: 'Přidat 250 ml' })
+    await expect(add).toHaveTextContent('+ 250 ml')
     await userEvent.click(add)
-    await expect(canvas.getByText('1.5 / 2 l')).toBeInTheDocument()
+    await expect(canvas.getByText('1,5 / 2 l')).toBeInTheDocument()
     await userEvent.click(add)
-    await expect(canvas.getByText('1.75 / 2 l')).toBeInTheDocument()
+    await expect(canvas.getByText('1,75 / 2 l')).toBeInTheDocument()
     await userEvent.click(add)
     await expect(canvas.getByText('2 / 2 l')).toBeInTheDocument()
     await expect(args.onAdd).toHaveBeenCalledTimes(3)
@@ -105,6 +107,5 @@ export const CustomGlass: Story = {
     await expect(canvas.getByText('1 / 3 l')).toBeInTheDocument()
     await expect(canvas.getByText('1 kapka = 500 ml')).toBeInTheDocument()
     await expect(drops(canvasElement)).toEqual({ filled: 2, empty: 4 })
-    await expect(canvas.getByRole('button', { name: 'Přidat 500 ml' })).toBeInTheDocument()
   },
 }

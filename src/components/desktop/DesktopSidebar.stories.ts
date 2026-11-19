@@ -13,7 +13,7 @@ const meta = {
   argTypes: {
     modelValue: {
       control: 'select',
-      options: ['diary', 'workout', 'log', 'statistics', 'community', 'settings'],
+      options: ['diary', 'workout', 'log', 'statistics', 'community', 'shop', 'settings'],
     },
   },
   args: { modelValue: 'diary', 'onUpdate:modelValue': fn() },
@@ -45,8 +45,12 @@ export const Denik: Story = {
     await expect(canvas.getByText('Tvůj prostor pro pokrok')).toBeInTheDocument()
     await expect(canvas.getByText('Každý den o krok dál.')).toBeInTheDocument()
     await expect(canvas.getByRole('navigation', { name: 'Hlavní navigace' })).toBeInTheDocument()
-    await expect(canvas.getAllByRole('button')).toHaveLength(6)
+    await expect(canvas.getAllByRole('button')).toHaveLength(7)
     await expectActive(canvasElement, 'Deník', 'house')
+    const shop = canvas.getByRole('button', { name: 'Obchod' })
+    await expect(shop.querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
+    const order = [...canvasElement.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))
+    await expect(order).toEqual(['diary', 'workout', 'log', 'statistics', 'community', 'shop', 'settings'])
     const workout = canvas.getByRole('button', { name: 'Trénink' })
     await expect(getComputedStyle(workout).color).toBe(MUTED)
     await expect(getComputedStyle(workout).backgroundColor).toBe('rgba(0, 0, 0, 0)')
@@ -78,6 +82,16 @@ export const Community: Story = {
   play: async ({ canvasElement }) => expectActive(canvasElement, 'Community', 'community'),
 }
 
+export const Obchod: Story = {
+  args: { modelValue: 'shop' },
+  play: async ({ canvasElement }) => {
+    await expectActive(canvasElement, 'Obchod', 'cart')
+    const shop = canvasElement.querySelector<HTMLElement>('[data-section="shop"]')!
+    await expect(getComputedStyle(shop).columnGap).toBe('8px')
+    await expect(getComputedStyle(shop).paddingRight).toBe('14px')
+  },
+}
+
 export const Nastaveni: Story = {
   name: 'Nastavení',
   args: { modelValue: 'settings' },
@@ -105,6 +119,12 @@ export const Interactive: Story = {
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('community')
     await expect(canvas.getByTestId('active')).toHaveTextContent('community')
     await expectActive(canvasElement, 'Community', 'community')
+
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: 'Obchod' })).toHaveFocus()
+    await userEvent.keyboard(' ')
+    await expect(canvas.getByTestId('active')).toHaveTextContent('shop')
+    await expectActive(canvasElement, 'Obchod', 'cart')
 
     await userEvent.tab()
     await expect(canvas.getByRole('button', { name: 'Nastavení' })).toHaveFocus()

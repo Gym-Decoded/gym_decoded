@@ -157,7 +157,7 @@ function onPointerUp(event: PointerEvent) {
   width: 71px;
   padding: var(--space-md);
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-state-danger);
   color: var(--color-white);
   cursor: pointer;

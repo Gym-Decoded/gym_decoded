@@ -2,7 +2,7 @@
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 
-export type DesktopSection = 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'settings'
+export type DesktopSection = 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'shop' | 'settings'
 
 const active = defineModel<DesktopSection>({ default: 'diary' })
 
@@ -21,8 +21,12 @@ interface SidebarItem {
   id: DesktopSection
   label: string
   icon: IconName
-  /** Rendered icon width in px (Figma scales most icons to 22 px wide). */
-  iconWidth: number
+  /** Icon shown while the item is inactive (defaults to `icon`). */
+  inactiveIcon?: IconName
+  /** Rendered icon width in px (Figma scales most icons to 22 px wide); natural size when omitted. */
+  iconWidth?: number
+  /** Figma lays out the Obchod item with an 8 px icon gap and 14 px side padding. */
+  compact?: boolean
 }
 
 const items: SidebarItem[] = [
@@ -31,6 +35,7 @@ const items: SidebarItem[] = [
   { id: 'log', label: 'Zápis', icon: 'plus', iconWidth: 22 },
   { id: 'statistics', label: 'Statistiky', icon: 'chart', iconWidth: 22 },
   { id: 'community', label: 'Community', icon: 'community', iconWidth: 22 },
+  { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive', compact: true },
   { id: 'settings', label: 'Nastavení', icon: 'user', iconWidth: 18 },
 ]
 </script>
@@ -48,12 +53,13 @@ const items: SidebarItem[] = [
         class="desktop-sidebar__item"
         :class="[
           active === item.id ? 'desktop-sidebar__item--active text-body-sm-semibold' : 'text-body-sm',
+          { 'desktop-sidebar__item--compact': item.compact },
         ]"
         :aria-current="active === item.id ? 'page' : undefined"
         :data-section="item.id"
         @click="active = item.id"
       >
-        <AppIcon :name="item.icon" :width="item.iconWidth" />
+        <AppIcon :name="active === item.id ? item.icon : (item.inactiveIcon ?? item.icon)" :width="item.iconWidth" />
         <span class="desktop-sidebar__label">{{ item.label }}</span>
       </button>
     </nav>
@@ -106,6 +112,11 @@ const items: SidebarItem[] = [
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.desktop-sidebar__item--compact {
+  gap: var(--space-md);
+  padding: 0 14px;
 }
 
 .desktop-sidebar__item--active {

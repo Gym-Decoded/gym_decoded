@@ -2,19 +2,9 @@
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 
-export type BottomNavTab = 'diary' | 'workout' | 'statistics' | 'community'
+export type BottomNavTab = 'diary' | 'workout' | 'shop' | 'statistics' | 'community'
 
 const active = defineModel<BottomNavTab>({ default: 'diary' })
-
-withDefaults(
-  defineProps<{
-    /** Accessible name of the central add button. */
-    addLabel?: string
-  }>(),
-  { addLabel: 'Přidat' },
-)
-
-const emit = defineEmits<{ add: [event: MouseEvent] }>()
 
 interface NavItem {
   id: BottomNavTab
@@ -23,12 +13,10 @@ interface NavItem {
   inactiveIcon: IconName
 }
 
-const leadingItems: NavItem[] = [
+const items: NavItem[] = [
   { id: 'diary', label: 'Deník', icon: 'house', inactiveIcon: 'house-inactive' },
   { id: 'workout', label: 'Trénink', icon: 'dumbbell', inactiveIcon: 'dumbbell-inactive' },
-]
-
-const trailingItems: NavItem[] = [
+  { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive' },
   { id: 'statistics', label: 'Statistiky', icon: 'chart', inactiveIcon: 'chart-inactive' },
   { id: 'community', label: 'Community', icon: 'community', inactiveIcon: 'community-inactive' },
 ]
@@ -38,25 +26,7 @@ const trailingItems: NavItem[] = [
   <nav class="bottom-navbar" aria-label="Hlavní navigace">
     <div class="bottom-navbar__items">
       <button
-        v-for="item in leadingItems"
-        :key="item.id"
-        type="button"
-        class="bottom-navbar__item"
-        :class="{ 'bottom-navbar__item--active': active === item.id }"
-        :aria-label="item.label"
-        :aria-current="active === item.id ? 'page' : undefined"
-        :data-tab="item.id"
-        @click="active = item.id"
-      >
-        <AppIcon :name="active === item.id ? item.icon : item.inactiveIcon" />
-      </button>
-
-      <button type="button" class="bottom-navbar__add" :aria-label="addLabel" @click="emit('add', $event)">
-        <AppIcon name="plus" />
-      </button>
-
-      <button
-        v-for="item in trailingItems"
+        v-for="item in items"
         :key="item.id"
         type="button"
         class="bottom-navbar__item"
@@ -88,8 +58,7 @@ const trailingItems: NavItem[] = [
   height: 56px;
 }
 
-.bottom-navbar__item,
-.bottom-navbar__add {
+.bottom-navbar__item {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -98,27 +67,17 @@ const trailingItems: NavItem[] = [
   height: 56px;
   padding: 0;
   border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.bottom-navbar__item {
   border-radius: var(--radius-lg);
+  background: transparent;
   color: var(--color-neutral-muted);
+  cursor: pointer;
 }
 
 .bottom-navbar__item--active {
   color: var(--color-primary-main);
 }
 
-.bottom-navbar__add {
-  border-radius: var(--radius-lg);
-  background: var(--color-primary-main);
-  color: var(--color-white);
-}
-
-.bottom-navbar__item:focus-visible,
-.bottom-navbar__add:focus-visible {
+.bottom-navbar__item:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;
 }

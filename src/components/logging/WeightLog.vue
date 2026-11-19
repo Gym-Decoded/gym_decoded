@@ -141,7 +141,7 @@ function save() {
   width: 100%;
   padding: 14px 0;
   border: 0;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-primary-main);
   color: var(--color-white);
   white-space: nowrap;
@@ -161,6 +161,7 @@ function save() {
 .weight-log__button--step {
   flex-shrink: 0;
   width: 48px;
+  border-radius: var(--radius-lg);
 }
 
 .weight-log__button--plus {
