@@ -8,7 +8,8 @@ const props = withDefaults(
     name?: string
     handle?: string
     initials?: string
-    streakDays?: number
+    /** `null` hides the streak when the friend does not share it. */
+    streakDays?: number | null
     weightKg?: number | null
     energyKcal?: number | null
     proteinG?: number | null
@@ -59,7 +60,7 @@ const macros = computed(() =>
           <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
         </div>
       </div>
-      <LoginStreak class="community-friend-card__streak" :days="streakDays" />
+      <LoginStreak v-if="streakDays != null" class="community-friend-card__streak" :days="streakDays" />
     </div>
 
     <dl v-if="bodyStats.length" class="community-friend-card__row community-friend-card__row--body">

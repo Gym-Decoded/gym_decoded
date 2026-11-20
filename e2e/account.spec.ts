@@ -1,0 +1,133 @@
+import { randomUUID } from 'node:crypto'
+import { expect, test } from '@playwright/test'
+import { admin, expectAccessible, latestMail, login, readyUser } from './helpers'
+
+test.describe('account and onboarding (#3, #4, #7)', () => {
+  test('private pages redirect to sign-in and unknown paths show 404', async ({ page }) => {
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/vitej$/)
+    await expect(page.getByRole('link', { name: 'Vytvořit účet zdarma' })).toBeVisible()
+    await page.getByRole('button', { name: 'Snímek 3 ze 3' }).click()
+    await expect(page.getByText('Každý krok se počítá.')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('link', { name: 'Přihlásit se' }).click()
+    await expect(page).toHaveURL(/\/prihlaseni/)
+
+    await page.goto('/statistiky')
+    await expect(page).toHaveURL(/\/prihlaseni\?redirect=(%2F|\/)statistiky/)
+    await expect(page.getByRole('heading', { name: 'Přihlášení' })).toBeVisible()
+    await expectAccessible(page)
+
+    await page.goto('/neexistuje')
+    await expect(page.getByRole('heading', { name: 'Stránka nenalezena' })).toBeVisible()
+
+    await page.goto('/o-aplikaci#zdroje')
+    await expect(page.getByRole('link', { name: 'Open Database License (ODbL)' })).toBeVisible()
+  })
+
+  test('registers, confirms the e-mail, finishes onboarding and keeps the session after reload', async ({ page }) => {
+    const email = `e2e-${randomUUID().slice(0, 8)}@example.test`
+    const password = `Heslo-${randomUUID().slice(0, 8)}`
+
+    await page.goto('/registrace')
+    await page.getByRole('link', { name: 'Pokračovat e-mailem' }).click()
+    await expect(page).toHaveURL(/\/registrace\/email/)
+    await page.getByRole('button', { name: 'Pokračovat k nastavení' }).click()
+    await expect(page.getByText('Zadej platný e-mail.')).toBeVisible()
+    await page.getByLabel('E-mail').fill(email)
+    await page.getByLabel('Heslo', { exact: true }).fill(password)
+    await page.getByLabel('Potvrdit heslo').fill(`${password}x`)
+    await page.getByRole('button', { name: 'Pokračovat k nastavení' }).click()
+    await expect(page.getByText('Hesla se neshodují.')).toBeVisible()
+    await page.getByLabel('Potvrdit heslo').fill(password)
+    await page.getByRole('button', { name: 'Pokračovat k nastavení' }).click()
+    await expect(page).toHaveURL(/\/potvrzeni/)
+    await expect(page.getByText(email)).toBeVisible()
+
+    const mail = await latestMail(email)
+    const code = mail.text.match(/\b(\d{6})\b/)?.[1]
+    expect(code).toBeTruthy()
+    await page.getByRole('button', { name: 'Ověřit e-mail' }).click()
+    await expect(page.getByText('Doplň všech šest číslic kódu.')).toBeVisible()
+    await page.getByLabel('Číslice 1 z 6').fill(code!)
+    await expect(page.getByLabel('Číslice 6 z 6')).toHaveValue(code!.slice(-1))
+    await page.getByRole('button', { name: 'Ověřit e-mail' }).click()
+    await expect(page.getByRole('heading', { name: 'E-mail je ověřený!' })).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('link', { name: 'Pokračovat k nastavení' }).click()
+    await expect(page).toHaveURL(/\/uvod/)
+
+    await page.getByText('Nabrat svaly').click()
+    await page.getByRole('button', { name: 'Pokračovat', exact: true }).click()
+    await page.getByText('Aktivní', { exact: true }).click()
+    await page.getByRole('button', { name: 'Často' }).click()
+    await page.getByRole('button', { name: 'Pokračovat', exact: true }).click()
+    await page.getByRole('button', { name: 'Žena' }).click()
+    await page.getByLabel('Věk').fill('29')
+    await page.getByLabel('Výška').fill('170')
+    await page.getByLabel('Hmotnost').fill('64,5')
+    await page.getByRole('button', { name: 'Pokračovat', exact: true }).click()
+
+    await page.getByRole('button', { name: 'Pokračovat bez personalizace' }).click()
+    await page.getByLabel('Energie').fill('2100')
+    await page.getByRole('button', { name: 'Pokračovat', exact: true }).click()
+    await page.getByRole('button', { name: 'Dokončit' }).click()
+    await expect(page).toHaveURL(/\/denik/)
+
+    await page.reload()
+    await expect(page).toHaveURL(/\/denik/)
+
+    const { data } = await admin.from('profile_details').select('goals, height_cm, personalization_consent, onboarding_completed_at, terms_accepted_at').eq('user_id', (await admin.from('profiles').select('id').ilike('username', `${email.split('@')[0]!.replace(/[^a-z0-9_.]/g, '')}%`).single()).data!.id).single()
+    expect(data).toMatchObject({ goals: ['build_muscle'], height_cm: 170, personalization_consent: false })
+    expect(data!.onboarding_completed_at).toBeTruthy()
+    expect(data!.terms_accepted_at).toBeTruthy()
+  })
+
+  test('signs out and protects pages again', async ({ page }) => {
+    const user = await readyUser('signout')
+    await login(page, user, '/nastaveni')
+    await page.getByRole('button', { name: 'Odhlásit se' }).click()
+    await expect(page).toHaveURL(/\/prihlaseni/)
+    await page.goto('/denik')
+    await expect(page).toHaveURL(/\/vitej$/)
+    await page.goto('/trenink')
+    await expect(page).toHaveURL(/\/prihlaseni\?redirect=/)
+  })
+})
+
+test.describe('navigation shell (#3, #34)', () => {
+  test('welcome carousel advances every 5 s, wraps around and keeps the buttons on small phones', async ({ page, isMobile }) => {
+    await page.clock.install()
+    await page.goto('/vitej')
+    await expect(page.getByText('Připravený na svůj první pokrok?')).toBeVisible()
+    await page.clock.runFor(5000)
+    await expect(page.getByText('Objev, co ti dává energii.')).toBeVisible()
+    await page.clock.runFor(5000)
+    await expect(page.getByText('Každý krok se počítá.')).toBeVisible()
+    await page.clock.runFor(5000)
+    await expect(page.getByText('Připravený na svůj první pokrok?')).toBeVisible()
+
+    if (isMobile) {
+      // iPhone SE, then the same phone with Safari's toolbars visible.
+      for (const height of [667, 553]) {
+        await page.setViewportSize({ width: 375, height })
+        await expect(page.getByRole('link', { name: 'Přihlásit se' })).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('link', { name: 'Vytvořit účet zdarma' })).toBeInViewport({ ratio: 1 })
+        expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(height)
+      }
+    }
+  })
+  test('uses the sidebar on desktop and the bottom bar on mobile', async ({ page, isMobile }) => {
+    const user = await readyUser('nav')
+    await login(page, user)
+    const nav = page.getByRole('navigation', { name: 'Hlavní navigace' }).filter({ visible: true })
+    await expect(nav).toHaveCount(1)
+    await nav.getByRole('link', { name: 'Trénink' }).or(nav.getByRole('button', { name: 'Trénink' })).first().click()
+    await expect(page).toHaveURL(/\/trenink/)
+    await expect(page.getByRole('heading', { name: 'Trénink', level: 1 })).toBeVisible()
+    if (!isMobile) await expect(nav.getByText('Nastavení')).toBeVisible()
+    await page.goBack()
+    await expect(page).toHaveURL(/\/denik/)
+    await expectAccessible(page)
+  })
+})

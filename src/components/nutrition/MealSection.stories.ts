@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=33-467' },
   },
   argTypes: {
-    meal: { control: 'inline-radio', options: ['breakfast', 'lunch', 'dinner', 'snacks'] },
+    meal: { control: 'inline-radio', options: ['breakfast', 'lunch', 'dinner', 'snack'] },
   },
   args: { onAdd: fn(), onDelete: fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
@@ -76,7 +76,7 @@ export const Dinner: Story = {
 
 export const Snacks: Story = {
   name: 'Svačiny',
-  args: { meal: 'snacks', items: [] },
+  args: { meal: 'snack', items: [] },
   play: async ({ canvas }) => {
     const section = canvas.getByRole('region', { name: 'Svačiny' })
     await expect(section.querySelector('[data-icon="snack-inactive"]')).toBeInTheDocument()

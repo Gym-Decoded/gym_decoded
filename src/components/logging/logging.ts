@@ -1,9 +1,10 @@
-export type LoggingMeal = 'breakfast' | 'lunch' | 'dinner'
+export type LoggingMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
 export const MEAL_LABELS: Record<LoggingMeal, string> = {
   breakfast: 'Snídaně',
   lunch: 'Oběd',
   dinner: 'Večeře',
+  snack: 'Svačiny',
 }
 
 export const MEALS = Object.keys(MEAL_LABELS) as LoggingMeal[]

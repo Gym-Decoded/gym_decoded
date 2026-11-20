@@ -1,6 +1,6 @@
 export type Macro = 'protein' | 'fat' | 'carb'
 
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 
 export type FoodItemState = 'default' | 'swipe' | 'deleted'
 

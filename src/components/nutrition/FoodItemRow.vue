@@ -9,16 +9,19 @@ withDefaults(
     portion?: string
     kcal?: number
     deleteLabel?: string
+    /** Shows an "Upravit" action next to "Smazat" when the row is opened. */
+    editLabel?: string
   }>(),
   {
     foodName: 'Ovesná kaše',
     portion: '1 porce · 250 g',
     kcal: 320,
     deleteLabel: 'Smazat',
+    editLabel: undefined,
   },
 )
 
-const emit = defineEmits<{ delete: [] }>()
+const emit = defineEmits<{ delete: []; edit: [] }>()
 
 const SWIPE_THRESHOLD = 30
 let startX: number | null = null
@@ -74,6 +77,15 @@ function onPointerUp(event: PointerEvent) {
         <span class="food-item-row__portion text-body-xs">{{ portion }}</span>
       </span>
       <span class="food-item-row__kcal text-body-sm-semibold">{{ kcal }} kcal</span>
+    </button>
+    <button
+      v-if="state === 'swipe' && editLabel"
+      type="button"
+      class="food-item-row__delete food-item-row__edit text-body-sm-semibold"
+      :aria-label="`${editLabel} ${foodName}`"
+      @click="emit('edit')"
+    >
+      {{ editLabel }}
     </button>
     <button
       v-if="state === 'swipe'"
@@ -161,6 +173,10 @@ function onPointerUp(event: PointerEvent) {
   background: var(--color-state-danger);
   color: var(--color-white);
   cursor: pointer;
+}
+
+.food-item-row__edit {
+  background: var(--color-primary-main);
 }
 
 .food-item-row__main:focus-visible,

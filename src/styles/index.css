@@ -4,6 +4,7 @@
 @import '@fontsource/poppins/700.css';
 @import './tokens.css';
 @import './typography.css';
+@import './app.css';
 
 *,
 *::before,

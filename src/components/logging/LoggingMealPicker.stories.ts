@@ -30,7 +30,7 @@ export const None: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText('Část dne *')).toBeVisible()
     await expect(canvas.getByRole('group', { name: 'Část dne *' })).toHaveAccessibleDescription('Nejdřív vyber část dne.')
-    for (const name of ['Snídaně', 'Oběd', 'Večeře']) {
+    for (const name of ['Snídaně', 'Oběd', 'Večeře', 'Svačiny']) {
       const button = canvas.getByRole('button', { name })
       await expect(button).toHaveAttribute('aria-pressed', 'false')
       await expect(getComputedStyle(button).backgroundColor).toBe(WHITE)
@@ -49,7 +49,7 @@ const selectedPlay =
     await expect(getComputedStyle(selected).backgroundColor).toBe(PRIMARY)
     await expect(getComputedStyle(selected).color).toBe(WHITE)
     const others = canvas.getAllByRole('button').filter((button) => button !== selected)
-    await expect(others).toHaveLength(2)
+    await expect(others).toHaveLength(3)
     for (const button of others) {
       await expect(button).toHaveAttribute('aria-pressed', 'false')
       await expect(getComputedStyle(button).backgroundColor).toBe(WHITE)

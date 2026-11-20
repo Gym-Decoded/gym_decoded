@@ -1,0 +1,77 @@
+name: App tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: Build, integration & E2E (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Isolated database built only from supabase/migrations + seed.sql; never the VPS.
+      - name: Start Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+
+      - name: Check generated types match the migrations
+        run: |
+          supabase gen types typescript --local --schema public > /tmp/database.ts
+          npx -y oxfmt /tmp/database.ts
+          diff -u src/types/database.ts /tmp/database.ts
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm run test:unit -- --reporter=default --reporter=junit --outputFile.junit=reports/unit-junit.xml
+
+      - name: Integration tests (RLS, RPCs, catalogue import)
+        run: npm run test:integration -- --reporter=default --reporter=junit --outputFile.junit=reports/integration-junit.xml
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E tests (desktop + mobile)
+        run: npm run test:e2e
+
+      # Known: private.sum_nutrients (aggregate) and food_import.extract (commits per batch) cannot pin search_path.
+      - name: Database advisors
+        if: ${{ !cancelled() }}
+        run: supabase db advisors --level warn --fail-on error
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-test-reports
+          path: |
+            reports/
+            test-results/
+          if-no-files-found: ignore

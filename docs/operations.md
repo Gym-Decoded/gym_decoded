@@ -1,0 +1,127 @@
+# Provoz Gym Decoded (self-hosted Supabase na VPS)
+
+Runbook k #36, #37, #39, #40 a #49. Kroky označené **[vlastník]** vyžadují přístup k VPS, účtům nebo rozhodnutí,
+které v repozitáři nejsou; zbytek je ověřený v lokálním/CI prostředí.
+
+## 1. Prostředí a konfigurace
+
+| Proměnná (frontend, `.env.*`) | Význam |
+| --- | --- |
+| `VITE_SUPABASE_URL` | URL API (`https://supabase.gymdecoded.com`, lokálně `http://127.0.0.1:54321`) |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable klíč (veřejný); **nikdy** secret / service role |
+| `VITE_APP_URL` | veřejná adresa aplikace (pozvánky, QR) |
+| `VITE_SUPPORT_EMAIL`, `VITE_STATUS_URL` | kontakt podpory a status stránka (zobrazí se v Nastavení a chybových stavech) |
+| `VITE_AUTH_GOOGLE` | `true` až po zapnutí Google v Supabase Auth (#6) |
+| `VITE_AUTH_APPLE` | `true` až po zapnutí Apple v Supabase Auth (#6); do té doby se tlačítko z Figmy nezobrazuje |
+| `VITE_VAPID_PUBLIC_KEY` | až po nasazení `send-reminders` (#43) |
+
+Vzor je v [`.env.example`](../.env.example). Testy nikdy nepoužívají produkci: integrační testy odmítnou běžet proti
+jiné než lokální adrese (`tests/integration/env.ts`), E2E build dostává lokální URL přes proměnné procesu.
+
+## 2. Nasazení
+
+### Databáze (migrace)
+
+1. Nová změna = nový soubor `npx supabase migration new <název>`; nikdy needitovat nasazený soubor.
+2. Ověřit lokálně: `npx supabase db reset`, `npm run test:integration`, `npx supabase db advisors`.
+3. Vygenerovat typy (`npx supabase gen types typescript --local --schema public > src/types/database.ts`,
+   `npx -y oxfmt src/types/database.ts`); CI ověří shodu.
+4. **[vlastník]** Produkce: `npx supabase db push --db-url "postgresql://postgres:<heslo>@<host>:5432/postgres"`
+   z počítače s přístupem k DB (ne z CI). Případně spustit soubor v jedné transakci a zapsat verzi do
+   `supabase_migrations.schema_migrations` (tak byly 2026-11-20 nasazeny `streak_privacy`, `app_completion`,
+   `catalog_contract`).
+5. Po nasazení: `node scripts/smoke-api.mjs` s produkční URL a publishable klíčem a Supabase advisors.
+
+Rollback: migrace jsou dopředné. Při chybě se nasadí opravná migrace; obnova ze zálohy (kap. 4) jen při ztrátě dat.
+
+### Frontend
+
+`npm run build` vytvoří statický `dist/`. Hosting musí mít SPA fallback (všechny cesty → `index.html`), HTTPS a
+hlavičky `Cache-Control: no-cache` pro `index.html`. Příklad nginx:
+
+```nginx
+location / { try_files $uri /index.html; }
+location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+```
+
+**[vlastník]** Zvolit hosting a doménu, nastavit v Supabase Auth `SITE_URL` a povolené redirecty
+(`https://<app>/potvrzeni`, `/nove-heslo`, `/nastaveni/ucet`), pak spustit smoke test prvního načtení.
+
+### Edge Functions a plánované úlohy
+
+Funkce `analyze-meal`, `send-reminders`, `send-emails`, `purge-captures` jsou v `supabase/functions`.
+**[vlastník]** Zkopírovat do `volumes/functions/` na VPS, nastavit proměnné (`supabase/README.md`, kap. Deployment),
+restartovat kontejner `functions` a uložit Vault tajemství `project_url` a `service_role_key`. Bez nich cron úlohy
+nic neodesílají (záměrně bezpečný výchozí stav).
+
+## 3. Bezpečnost VPS **[vlastník]**
+
+- Veřejně jen 443 (Kong). Postgres 5432/6543, Studio, Kong admin a Docker API nesmí být dostupné z internetu; Studio
+  jen přes VPN/SSH tunel s heslem.
+- TLS certifikát s automatickou obnovou; alert 14 dní před expirací.
+- Rotace `JWT_SECRET`/klíčů a hesla `postgres` mimo repozitář; read-only přístup přes roli `gym_auditor`.
+- SMTP (transakční e-maily Auth) s SPF/DKIM; do té doby nelze ověřit doručení potvrzení a resetu hesla (#5).
+- Potvrzovací e-mail musí obsahovat šestimístný kód `{{ .Token }}`, který uživatel zadává na `/potvrzeni`
+  (Figma: Účet / Ověření e-mailu). Lokálně a v CI ho dodává `supabase/templates/confirmation.html`
+  (`[auth.email.template.confirmation]` v `config.toml`). Na VPS šablonu zveřejnit na HTTPS adrese a nastavit
+  `GOTRUE_MAILER_TEMPLATES_CONFIRMATION=<URL>` a `GOTRUE_MAILER_SUBJECTS_CONFIRMATION="Ověř svůj e-mail v Gym Decoded"`
+  v kontejneru `auth`. Bez toho e-mail obsahuje jen odkaz, který aplikace také přijme.
+
+## 4. Zálohy a obnova (#39) **[vlastník]**
+
+Návrh cílů k potvrzení: RPO 24 h, RTO 4 h, retence 7 denních + 4 týdenních záloh, šifrování (age/GPG), kopie mimo VPS.
+
+```bash
+# role a granty (gym_auditor, gym_catalog_importer, …)
+pg_dumpall --roles-only -h db -U postgres > roles.sql
+# osobní data + schéma bez 38 GB surového OFF dumpu (ten se zálohuje zvlášť a méně často)
+pg_dump -h db -U postgres -Fc --exclude-table-data='food_import.food_products' -f gymdecoded.dump postgres
+# soubory Storage (backend file): adresář volumes/storage
+tar -C volumes -czf storage.tgz storage
+```
+
+Obnovovací test: nová instance (`npx supabase start` nebo izolovaný VPS) → `psql -f roles.sql` →
+`pg_restore --no-owner --role=postgres -d postgres gymdecoded.dump` → rozbalit Storage → **vypnout SMTP**, aby se
+nerozeslaly e-maily → spustit `npm run test:integration` proti obnovené instanci (proměnné `SUPABASE_TEST_*`,
+`SUPABASE_TEST_ALLOW_REMOTE=isolated-test-project`) a `scripts/smoke-api.mjs`. Změřit čas a disk; surový OFF dump
+lze znovu načíst a katalog obnovit importerem (`supabase/scripts/catalog_import.sql`) bez zásahu do osobních dat.
+
+## 5. Monitoring (#37)
+
+Ověřeno v repozitáři:
+
+- `.github/workflows/production-smoke.yml` každých 15 minut zvenku (GitHub) kontroluje Auth, veřejné API a odmítnutí
+  neoprávněných zápisů. **[vlastník]** nastavit proměnné `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_KEY` a volitelně tajemství
+  `SMOKE_EMAIL` / `SMOKE_PASSWORD` dedikovaného testovacího účtu (pak se ověří i přihlášení a vyhledání v katalogu).
+  Selhání workflow posílá GitHub notifikaci.
+
+**[vlastník]** Na VPS: node exporter/netdata (CPU, RAM, disk, inody), `pg_stat_activity` (spojení, dotazy > 30 s),
+`pg_stat_statements`, chyby Kongu (5xx), stav `cron.job_run_details`, backlog `private.email_outbox`, úspěch záloh;
+retence logů (Docker `max-size`). Logy nesmí obsahovat tokeny ani obsah deníku – aplikace posílá jen technické chyby.
+Náklady: VPS, egress a AI rozpočet (AI je vypnuté, viz #29/#30).
+
+Runbook incidentů:
+
+| Příznak | Kontrola | Postup |
+| --- | --- | --- |
+| API 5xx / smoke selhává | `docker compose ps`, logy `kong`, `rest`, `auth` | restart služby; při plném disku kap. „plný disk“ |
+| Přihlášení nefunguje | `/auth/v1/health`, SMTP | restart `auth`, ověřit SMTP |
+| Hledání potravin pomalé | `pg_stat_activity`, `explain` `search_foods` | zrušit dlouhé dotazy, `vacuum analyze public.foods` |
+| Plný disk | `df -h`, `du -sh volumes/*` | promazat staré zálohy/logy, nikdy ne `food_import` bez zálohy |
+
+## 6. Status stránka (#49) **[vlastník]**
+
+Musí běžet mimo VPS (např. GitHub Pages / Upptime nebo hostovaná služba) a brát data z externí kontroly
+(production-smoke). Komponenty: web, přihlášení, katalog/hledání, ukládání deníku a tréninků, AI (až po aktivaci).
+Po zvolení služby nastavit `VITE_STATUS_URL`; aplikace pak odkaz zobrazí v Nastavení, O aplikaci a v chybových stavech.
+
+## 7. Vydání (#40)
+
+Kontrolní seznam:
+
+1. CI zelené: `App tests` (typecheck, build, unit, integrace, E2E desktop + mobil) a `Storybook tests`.
+2. Migrace nasazené, otisk schématu shodný (ADR 001), smoke test produkce prochází.
+3. **[vlastník]** SMTP, doména a hosting, právní texty v `legal_documents` (podmínky, soukromí, cookies, obchod),
+   kontakt podpory, rozhodnutí o AI (#29, #30) a prodeji (`shop_settings.sales_enabled`, #48), zálohy a monitoring.
+4. Ruční průchod na skutečném telefonu a desktopu: registrace → onboarding → jídlo, pití, váha → trénink →
+   statistiky → přátelství.

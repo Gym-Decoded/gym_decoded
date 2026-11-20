@@ -16,6 +16,27 @@ export default defineConfig({
     projects: [
       {
         extends: true,
+        test: {
+          name: 'unit',
+          environment: 'node',
+          include: ['tests/unit/**/*.test.ts'],
+        },
+      },
+      {
+        // Runs against an isolated Supabase stack (`npx supabase start`), never production; see tests/integration/env.ts.
+        extends: true,
+        test: {
+          name: 'integration',
+          environment: 'node',
+          include: ['tests/integration/**/*.test.ts'],
+          // Suites share one database (catalogue, shop switch); run them one after another.
+          fileParallelism: false,
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+        },
+      },
+      {
+        extends: true,
         plugins: [
           // Runs every story (and its play function) as a test in a real browser.
           // https://storybook.js.org/docs/writing-tests/integrations/vitest-addon

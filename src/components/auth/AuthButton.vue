@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 
@@ -10,6 +11,9 @@ withDefaults(
     providerIcon?: IconName
     type?: 'button' | 'submit'
     disabled?: boolean
+    busy?: boolean
+    /** Renders the button as a navigation link. */
+    to?: RouteLocationRaw
   }>(),
   {
     label: 'Pokračovat',
@@ -17,6 +21,8 @@ withDefaults(
     providerIcon: 'google',
     type: 'button',
     disabled: false,
+    busy: false,
+    to: undefined,
   },
 )
 
@@ -24,11 +30,21 @@ defineEmits<{ click: [event: MouseEvent] }>()
 </script>
 
 <template>
+  <RouterLink v-if="to && !disabled" :to="to" class="auth-button text-body-md-semibold" :class="`auth-button--${variant}`">
+    <span v-if="variant === 'secondary'" class="auth-button__icon">
+      <slot name="icon">
+        <AppIcon :name="providerIcon" />
+      </slot>
+    </span>
+    <span class="auth-button__label">{{ label }}</span>
+  </RouterLink>
   <button
+    v-else
     :type="type"
     class="auth-button text-body-md-semibold"
     :class="`auth-button--${variant}`"
-    :disabled="disabled"
+    :disabled="disabled || busy"
+    :aria-busy="busy || undefined"
     @click="$emit('click', $event)"
   >
     <span v-if="variant === 'secondary'" class="auth-button__icon">
@@ -52,6 +68,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
   border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
+  text-decoration: none;
   white-space: nowrap;
 }
 

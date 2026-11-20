@@ -1,0 +1,52 @@
+<script setup lang="ts">
+defineProps<{ title: string; back?: string; backLabel?: string }>()
+</script>
+
+<template>
+  <header class="page-header">
+    <RouterLink v-if="back" :to="back" class="page-header__back text-body-sm" :aria-label="backLabel ?? 'Zpět'">
+      <span aria-hidden="true">←</span> {{ backLabel ?? 'Zpět' }}
+    </RouterLink>
+    <div class="page-header__row">
+      <h1 class="page-header__title text-heading-sm-m">{{ title }}</h1>
+      <div v-if="$slots.actions" class="page-header__actions"><slot name="actions" /></div>
+    </div>
+    <slot />
+  </header>
+</template>
+
+<style scoped>
+.page-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.page-header__back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: var(--space-sm);
+  color: var(--color-primary-main);
+  text-decoration: none;
+}
+
+.page-header__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.page-header__title {
+  overflow-wrap: anywhere;
+}
+
+.page-header__actions {
+  display: flex;
+  gap: var(--space-md);
+}
+</style>

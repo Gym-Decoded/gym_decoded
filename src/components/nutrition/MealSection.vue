@@ -14,6 +14,8 @@ const props = withDefaults(
     /** Overrides the empty-state question shown when no food is logged. */
     emptyHint?: string
     addLabel?: string
+    /** Label of the per-row edit action; rows offer only "Smazat" when omitted. */
+    editLabel?: string
   }>(),
   {
     meal: 'breakfast',
@@ -24,16 +26,17 @@ const props = withDefaults(
     title: undefined,
     emptyHint: undefined,
     addLabel: 'Přidat jídlo',
+    editLabel: undefined,
   },
 )
 
-const emit = defineEmits<{ add: [meal: MealType]; delete: [item: MealItem] }>()
+const emit = defineEmits<{ add: [meal: MealType]; delete: [item: MealItem]; edit: [item: MealItem] }>()
 
 const MEALS: Record<MealType, { title: string; icon: IconName; hint: string }> = {
   breakfast: { title: 'Snídaně', icon: 'breakfast-inactive', hint: 'Co si dáš ke snídani?' },
   lunch: { title: 'Oběd', icon: 'burger-inactive', hint: 'Co si dáš k obědu?' },
   dinner: { title: 'Večeře', icon: 'turkey-inactive', hint: 'Co si dáš k večeři?' },
-  snacks: { title: 'Svačiny', icon: 'snack-inactive', hint: 'Co si dáš ke svačině?' },
+  snack: { title: 'Svačiny', icon: 'snack-inactive', hint: 'Co si dáš ke svačině?' },
 }
 
 const titleId = useId()
@@ -70,8 +73,10 @@ function setRowState(item: MealItem, state: FoodItemState) {
       :portion="item.portion"
       :kcal="item.kcal"
       :state="rowState(item)"
+      :edit-label="editLabel"
       @update:state="setRowState(item, $event)"
       @delete="emit('delete', item)"
+      @edit="emit('edit', item)"
     />
     <p v-if="visibleItems.length === 0" class="meal-section__empty text-body-sm">{{ emptyHint ?? config.hint }}</p>
     <button

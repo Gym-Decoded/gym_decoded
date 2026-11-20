@@ -1,0 +1,149 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+const model = defineModel<string>({ default: '' })
+
+withDefaults(
+  defineProps<{
+    label: string
+    type?: 'text' | 'email' | 'password' | 'tel' | 'search' | 'date' | 'time' | 'number' | 'url'
+    inputmode?: 'text' | 'decimal' | 'numeric' | 'email' | 'tel' | 'search' | 'url'
+    autocomplete?: string
+    placeholder?: string
+    hint?: string
+    error?: string | null
+    required?: boolean
+    disabled?: boolean
+    maxlength?: number
+    suffix?: string
+    multiline?: boolean
+    /** `filled` is the borderless account-screen field from Figma (Účet / Přihlášení). */
+    appearance?: 'default' | 'filled'
+    /** Keeps the label for assistive technology only. */
+    hideLabel?: boolean
+  }>(),
+  { type: 'text', appearance: 'default' },
+)
+
+const id = useId()
+</script>
+
+<template>
+  <div class="app-field" :class="[`app-field--${appearance}`, { 'app-field--error': error }]">
+    <label
+      :for="id"
+      class="app-field__label"
+      :class="[appearance === 'filled' ? 'text-body-xs-semibold' : 'text-body-sm-semibold', { 'visually-hidden': hideLabel }]"
+    >
+      {{ label }}<span v-if="required" aria-hidden="true"> *</span>
+    </label>
+    <div class="app-field__control">
+      <textarea
+        v-if="multiline"
+        :id="id"
+        v-model="model"
+        class="app-field__input text-body-md"
+        rows="3"
+        :placeholder="placeholder"
+        :required="required"
+        :disabled="disabled"
+        :maxlength="maxlength"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="error || hint ? `${id}-msg` : undefined"
+      />
+      <input
+        v-else
+        :id="id"
+        v-model="model"
+        class="app-field__input"
+        :class="appearance === 'filled' ? 'text-body-sm' : 'text-body-md'"
+        :type="type"
+        :inputmode="inputmode"
+        :autocomplete="autocomplete"
+        :placeholder="placeholder"
+        :required="required"
+        :disabled="disabled"
+        :maxlength="maxlength"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="error || hint ? `${id}-msg` : undefined"
+      />
+      <span v-if="suffix" class="app-field__suffix text-body-sm" aria-hidden="true">{{ suffix }}</span>
+    </div>
+    <p v-if="error" :id="`${id}-msg`" class="app-field__error text-body-xs" role="alert">{{ error }}</p>
+    <p v-else-if="hint" :id="`${id}-msg`" class="app-field__hint text-body-xs">{{ hint }}</p>
+  </div>
+</template>
+
+<style scoped>
+.app-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.app-field__label {
+  color: var(--color-black-800);
+}
+
+.app-field__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.app-field__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-neutral-main);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+}
+
+.app-field__input:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 1px;
+}
+
+.app-field--error .app-field__input {
+  border-color: var(--color-state-danger-strong);
+}
+
+.app-field--filled {
+  gap: var(--space-md);
+}
+
+.app-field--filled .app-field__label {
+  color: var(--color-primary-900);
+}
+
+.app-field--filled .app-field__input {
+  height: 48px;
+  padding: 0 16px;
+  border-color: transparent;
+  border-radius: 12px;
+  background: var(--color-neutral-100);
+  color: var(--color-black-800);
+}
+
+.app-field--filled .app-field__input::placeholder {
+  color: var(--color-neutral-muted);
+  opacity: 1;
+}
+
+.app-field__suffix {
+  position: absolute;
+  right: 12px;
+  color: var(--color-neutral-strong);
+  pointer-events: none;
+}
+
+.app-field__error {
+  color: var(--color-state-danger-strong);
+}
+
+.app-field__hint {
+  color: var(--color-neutral-strong);
+}
+</style>

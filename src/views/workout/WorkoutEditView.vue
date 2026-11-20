@@ -1,0 +1,268 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import WorkoutExerciseList from '../../components/workout/WorkoutExerciseList.vue'
+import WorkoutBodyPartFilter from '../../components/workout/WorkoutBodyPartFilter.vue'
+import type { WorkoutExerciseItem } from '../../components/workout/workout'
+import PageHeader from '../../components/app/PageHeader.vue'
+import PageState from '../../components/app/PageState.vue'
+import AppButton from '../../components/app/AppButton.vue'
+import AppField from '../../components/app/AppField.vue'
+import AppDialog from '../../components/app/AppDialog.vue'
+import SaveStatus from '../../components/app/SaveStatus.vue'
+import { useSession } from '../../lib/session'
+import { useLoader, useMutation } from '../../lib/mutation'
+import { errorMessage } from '../../lib/errors'
+import { readUserItem, writeUserItem } from '../../lib/storage'
+import {
+  createExercise,
+  getMuscleGroups,
+  getWorkout,
+  saveWorkout,
+  searchExercises,
+  type Exercise,
+  type PlanExercise,
+} from '../../lib/api/workouts'
+
+const route = useRoute()
+const router = useRouter()
+const { userId } = useSession()
+
+const editId = computed(() => (route.params.id ? Number(route.params.id) : null))
+const draftKey = computed(() => `workout-edit-${editId.value ?? 'new'}`)
+
+const name = ref('')
+const plan = ref<PlanExercise[]>([])
+const submitted = ref(false)
+const loading = ref(false)
+const loadError = ref<string | null>(null)
+
+const groups = useLoader(getMuscleGroups)
+void groups.reload()
+const groupName = (code: string) => groups.data.value?.find((g) => g.code === code)?.name_cs ?? code
+
+async function load() {
+  const draft = readUserItem<{ name: string; plan: PlanExercise[] }>(userId.value ?? undefined, draftKey.value)
+  if (draft) {
+    name.value = draft.name
+    plan.value = draft.plan
+    return
+  }
+  if (!editId.value) return
+  loading.value = true
+  loadError.value = null
+  try {
+    const result = await getWorkout(editId.value)
+    if (!result) throw Object.assign(new Error('missing'), { code: 'P0002' })
+    name.value = result.workout.name
+    plan.value = result.exercises
+  } catch (e) {
+    loadError.value = errorMessage(e)
+  } finally {
+    loading.value = false
+  }
+}
+void load()
+
+watch([name, plan], () => writeUserItem(userId.value ?? undefined, draftKey.value, { name: name.value, plan: plan.value }), { deep: true })
+
+const listModel = computed<WorkoutExerciseItem[]>({
+  get: () =>
+    plan.value.map((p) => ({
+      id: String(p.exercise_id),
+      name: p.name,
+      description: groupName(p.muscle_group),
+      sets: p.sets,
+      restSeconds: p.rest_seconds,
+    })),
+  set: (items) => {
+    plan.value = items
+      .map((i) => {
+        const original = plan.value.find((p) => String(p.exercise_id) === i.id)
+        return original ? { ...original, sets: i.sets, rest_seconds: i.restSeconds } : null
+      })
+      .filter((p): p is PlanExercise => p !== null)
+  },
+})
+
+function move(index: number, delta: number) {
+  const target = index + delta
+  if (target < 0 || target >= plan.value.length) return
+  const next = [...plan.value]
+  const [item] = next.splice(index, 1)
+  next.splice(target, 0, item!)
+  plan.value = next
+}
+
+// Exercise picker -------------------------------------------------------------
+const pickerOpen = ref(false)
+const ALL = 'Všechny partie'
+const partFilter = ref(ALL)
+const partOpen = ref(false)
+const query = ref('')
+const candidates = ref<Exercise[]>([])
+const pickerLoading = ref(false)
+const pickerError = ref<string | null>(null)
+const selected = reactive(new Map<number, Exercise>())
+
+const partOptions = computed(() => [ALL, ...(groups.data.value ?? []).map((g) => g.name_cs)])
+const partCode = computed(() => groups.data.value?.find((g) => g.name_cs === partFilter.value)?.code ?? null)
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+async function loadCandidates() {
+  pickerLoading.value = true
+  pickerError.value = null
+  try {
+    candidates.value = await searchExercises(query.value.trim(), partCode.value)
+  } catch (e) {
+    pickerError.value = errorMessage(e)
+  } finally {
+    pickerLoading.value = false
+  }
+}
+watch([query, partCode], () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => void loadCandidates(), 250)
+})
+
+function openPicker() {
+  selected.clear()
+  pickerOpen.value = true
+  void loadCandidates()
+}
+
+const selectionModel = computed<WorkoutExerciseItem[]>({
+  get: () =>
+    candidates.value
+      .filter((c) => !plan.value.some((p) => p.exercise_id === c.id))
+      .map((c) => ({
+        id: String(c.id),
+        name: c.name,
+        description: `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
+        sets: 3,
+        restSeconds: 90,
+        selected: selected.has(c.id),
+      })),
+  set: (items) => {
+    for (const item of items) {
+      const exercise = candidates.value.find((c) => String(c.id) === item.id)
+      if (!exercise) continue
+      if (item.selected) selected.set(exercise.id, exercise)
+      else selected.delete(exercise.id)
+    }
+  },
+})
+
+function confirmSelection() {
+  const added = [...selected.values()].map((e) => ({ exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, sets: 3, rest_seconds: 90 }))
+  plan.value = [...plan.value, ...added]
+  pickerOpen.value = false
+}
+
+const newExercise = reactive({ name: '', muscle: '' })
+const newExerciseError = ref<string | null>(null)
+async function addCustomExercise() {
+  newExerciseError.value = null
+  if (!newExercise.name.trim() || !newExercise.muscle) {
+    newExerciseError.value = 'Zadej název a partii.'
+    return
+  }
+  try {
+    const created = await createExercise({ name: newExercise.name.trim(), muscle_group: newExercise.muscle, equipment: null, description: null })
+    selected.set(created.id, created)
+    candidates.value = [created, ...candidates.value]
+    newExercise.name = ''
+  } catch (e) {
+    newExerciseError.value = errorMessage(e)
+  }
+}
+
+// Save --------------------------------------------------------------------------
+const nameError = computed(() => (submitted.value && (name.value.trim().length < 1 || name.value.length > 80) ? 'Zadej název (max. 80 znaků).' : null))
+const planError = computed(() => (submitted.value && plan.value.length === 0 ? 'Přidej alespoň jeden cvik.' : null))
+
+const save = useMutation((requestId: string) => saveWorkout(requestId, editId.value, name.value.trim(), plan.value))
+
+async function submit() {
+  submitted.value = true
+  if (nameError.value || planError.value) return
+  const id = await save.run()
+  if (!id) return
+  writeUserItem(userId.value ?? undefined, draftKey.value, null)
+  await router.push(`/trenink/${id}`)
+}
+
+function discard() {
+  writeUserItem(userId.value ?? undefined, draftKey.value, null)
+  void router.push(editId.value ? `/trenink/${editId.value}` : '/trenink')
+}
+</script>
+
+<template>
+  <div class="stack">
+    <PageHeader :title="editId ? 'Upravit trénink' : 'Sestavit trénink'" :back="editId ? `/trenink/${editId}` : '/trenink'" back-label="Zpět" />
+    <PageState :loading="loading" :error="loadError" @retry="load">
+      <form class="stack" novalidate @submit.prevent="submit">
+        <section class="card">
+          <AppField v-model="name" label="Název tréninku" :maxlength="80" :error="nameError" />
+        </section>
+
+        <section class="card" aria-labelledby="plan-title">
+          <div class="row-between">
+            <h2 id="plan-title" class="text-body-md-semibold">Cviky</h2>
+            <AppButton variant="secondary" @click="openPicker">+ Přidat cviky</AppButton>
+          </div>
+          <WorkoutExerciseList v-model:exercises="listModel" mode="routine" label="Cviky v tréninku" />
+          <p v-if="planError" class="danger-text text-body-sm" role="alert">{{ planError }}</p>
+          <details v-if="plan.length > 1">
+            <summary class="text-body-sm-semibold">Změnit pořadí</summary>
+            <ol class="list-reset">
+              <li v-for="(p, i) in plan" :key="p.exercise_id" class="list-row">
+                <span class="text-body-sm">{{ i + 1 }}. {{ p.name }}</span>
+                <span class="row">
+                  <button type="button" class="link-button" :disabled="i === 0" :aria-label="`Posunout ${p.name} nahoru`" @click="move(i, -1)">↑</button>
+                  <button type="button" class="link-button" :disabled="i === plan.length - 1" :aria-label="`Posunout ${p.name} dolů`" @click="move(i, 1)">↓</button>
+                </span>
+              </li>
+            </ol>
+          </details>
+        </section>
+
+        <div class="form-actions">
+          <AppButton type="submit" :busy="save.state.value === 'pending'">Uložit trénink</AppButton>
+          <AppButton variant="secondary" @click="discard">Zahodit změny</AppButton>
+        </div>
+        <SaveStatus :state="save.state.value" :error="save.error.value" @retry="submit" />
+        <p class="muted text-body-xs">Rozpracovaná sestava se průběžně ukládá v tomto zařízení.</p>
+      </form>
+    </PageState>
+
+    <AppDialog v-model:open="pickerOpen" title="Vybrat cviky" size="md">
+      <div class="stack-sm">
+        <WorkoutBodyPartFilter v-model="partFilter" v-model:open="partOpen" label="Partie" :options="partOptions" />
+        <AppField v-model="query" label="Hledat cvik" type="search" />
+        <PageState :loading="pickerLoading && !candidates.length" :error="pickerError" :empty="!pickerLoading && !selectionModel.length" empty-title="Žádný cvik neodpovídá" @retry="loadCandidates">
+          <WorkoutExerciseList v-model:exercises="selectionModel" mode="selection" label="Dostupné cviky" />
+        </PageState>
+        <details>
+          <summary class="text-body-sm-semibold">Vytvořit vlastní cvik</summary>
+          <div class="stack-sm">
+            <AppField v-model="newExercise.name" label="Název cviku" :maxlength="80" />
+            <label class="stack-sm">
+              <span class="text-body-sm-semibold">Partie</span>
+              <select v-model="newExercise.muscle" class="select">
+                <option value="" disabled>Vyber partii</option>
+                <option v-for="g in groups.data.value ?? []" :key="g.code" :value="g.code">{{ g.name_cs }}</option>
+              </select>
+            </label>
+            <p v-if="newExerciseError" class="danger-text text-body-xs" role="alert">{{ newExerciseError }}</p>
+            <AppButton variant="secondary" @click="addCustomExercise">Vytvořit a vybrat</AppButton>
+          </div>
+        </details>
+      </div>
+      <template #actions>
+        <AppButton :disabled="selected.size === 0" @click="confirmSelection">Přidat vybrané ({{ selected.size }})</AppButton>
+      </template>
+    </AppDialog>
+  </div>
+</template>

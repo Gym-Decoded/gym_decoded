@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { admin, anonClient, befriend, createUser, deleteUser, must, sql, type TestUser } from './env'
+
+// #7, #17, #43, #44, #46 settings persisted per account.
+describe('settings, consent and reminders', () => {
+  let user: TestUser
+  let other: TestUser
+
+  beforeAll(async () => {
+    ;[user, other] = await Promise.all([createUser('settings'), createUser('settings-other')])
+  })
+
+  afterAll(async () => {
+    await Promise.all([deleteUser(user), deleteUser(other)])
+  })
+
+  it('enforces a unique handle in the database (#17)', async () => {
+    const [{ username }] = must(await other.client.from('profiles').select('username').eq('id', other.id))
+    const taken = await user.client.from('profiles').update({ username }).eq('id', user.id)
+    expect(taken.error?.code).toBe('23505')
+    const bad = await user.client.from('profiles').update({ username: 'Bad Name!' }).eq('id', user.id)
+    expect(bad.error).not.toBeNull()
+  })
+
+  it('rejects an unknown time zone and keeps the profile private (#17)', async () => {
+    const tz = await user.client.from('profile_details').update({ timezone: 'Mars/Olympus' }).eq('user_id', user.id)
+    expect(tz.error).not.toBeNull()
+    expect(must(await other.client.from('profile_details').select('user_id').eq('user_id', user.id))).toEqual([])
+  })
+
+  it('uses body data for recommendations only with consent, which can be revoked (#44)', async () => {
+    must(await user.client.from('profile_details').update({ sex: 'female', age_years: 30, height_cm: 168, activity_level: 'active', goals: ['build_muscle'] }).eq('user_id', user.id).select())
+    must(await user.client.from('weight_entries').insert({ measured_on: '2026-11-01', weight_kg: 62 }).select())
+
+    const without = await user.client.rpc('suggest_nutrition_targets')
+    expect(without.error?.code).toBe('42501')
+
+    must(await user.client.from('consent_events').insert({ kind: 'personalization', granted: true, source: 'settings' }).select())
+    const suggestion = must(await user.client.rpc('suggest_nutrition_targets')) as { energy_kcal: number }
+    expect(suggestion.energy_kcal).toBeGreaterThan(1200)
+    expect(must(await user.client.from('my_consents').select('kind, granted').eq('kind', 'personalization'))).toEqual([{ kind: 'personalization', granted: true }])
+
+    must(await user.client.from('consent_events').insert({ kind: 'personalization', granted: false, source: 'settings' }).select())
+    expect((await user.client.rpc('suggest_nutrition_targets')).error?.code).toBe('42501')
+    const details = must(await user.client.from('profile_details').select('personalization_consent').eq('user_id', user.id).single())
+    expect(details.personalization_consent).toBe(false)
+
+    const forged = await user.client.from('profile_details').update({ personalization_consent: true } as never).eq('user_id', user.id)
+    expect(forged.error).not.toBeNull()
+    // Consent does not touch community sharing.
+    const sharing = must(await user.client.from('sharing_settings').select('share_weight, share_energy, share_macros, share_streak').eq('user_id', user.id).single())
+    expect(Object.values(sharing).every((v) => v === false)).toBe(true)
+  })
+
+  it('stores reminders per account and schedules them in local time without duplicates (#43)', async () => {
+    const reminders = must(await user.client.from('reminders').select('id, kind, enabled, times, weekdays'))
+    expect(reminders.map((r) => r.kind).sort()).toEqual(['daily_check', 'meal', 'meal', 'meal', 'meal', 'water', 'workout'])
+    const check = reminders.find((r) => r.kind === 'daily_check')!
+    must(await user.client.from('profile_details').update({ timezone: 'America/New_York' }).eq('user_id', user.id).select())
+    must(await user.client.from('reminders').update({ enabled: true, times: ['21:00'], weekdays: [1, 2, 3, 4, 5, 6, 7] }).eq('id', check.id).select())
+
+    expect(must(await other.client.from('reminders').select('id').eq('id', check.id))).toEqual([])
+    const foreign = await other.client.from('reminders').update({ enabled: false }).eq('id', check.id).select()
+    expect(foreign.data ?? []).toEqual([])
+
+    // 21:02 in New York (EST, UTC-5) is 02:02 UTC the next day.
+    const due = must(await admin.rpc('claim_due_reminders', { p_now: '2026-11-21T02:02:00Z' }))
+    expect(due.filter((r) => r.user_id === user.id).map((r) => r.kind)).toEqual(['daily_check'])
+    const again = must(await admin.rpc('claim_due_reminders', { p_now: '2026-11-21T02:03:00Z' }))
+    expect(again.filter((r) => r.user_id === user.id)).toEqual([])
+    // The same wall-clock time in Prague is not due for a New York user.
+    const prague = must(await admin.rpc('claim_due_reminders', { p_now: '2026-11-22T20:02:00Z' }))
+    expect(prague.filter((r) => r.user_id === user.id)).toEqual([])
+
+    must(await user.client.from('reminders').update({ enabled: false }).eq('id', check.id).select())
+    const off = must(await admin.rpc('claim_due_reminders', { p_now: '2026-11-23T02:02:00Z' }))
+    expect(off.filter((r) => r.user_id === user.id)).toEqual([])
+
+    expect((await user.client.rpc('claim_due_reminders', {})).error).not.toBeNull()
+  })
+
+  it('keeps a delivery address private to its owner (#46)', async () => {
+    const saved = must(
+      await user.client
+        .from('shipping_addresses')
+        .insert({ full_name: 'Jana Nováková', email: 'jana@example.test', street: 'Dlouhá 1', city: 'Praha', postal_code: '110 00', country_code: 'CZ', is_default: true })
+        .select()
+        .single(),
+    )
+    const invalid = await user.client.from('shipping_addresses').update({ postal_code: '1100' }).eq('id', saved.id)
+    expect(invalid.error).not.toBeNull()
+    expect(must(await other.client.from('shipping_addresses').select('id').eq('id', saved.id))).toEqual([])
+    expect((await anonClient().from('shipping_addresses').select('id')).data ?? []).toEqual([])
+  })
+})
+
+// #32: portable export and complete, verified deletion.
+describe('data export and account deletion', () => {
+  let user: TestUser
+  let friend: TestUser
+
+  beforeAll(async () => {
+    ;[user, friend] = await Promise.all([createUser('leaver'), createUser('leaver-friend')])
+    await befriend(user, friend)
+    must(await user.client.from('weight_entries').insert({ measured_on: '2026-11-02', weight_kg: 90 }).select())
+    must(await friend.client.from('weight_entries').insert({ measured_on: '2026-11-02', weight_kg: 70 }).select())
+    must(await user.client.rpc('record_activity'))
+  })
+
+  afterAll(async () => {
+    await Promise.all([deleteUser(user), deleteUser(friend)])
+  })
+
+  it('exports own data without other people’s private data', async () => {
+    const data = must(await user.client.rpc('export_my_data')) as Record<string, unknown>
+    expect(data.user_id).toBe(user.id)
+    expect((data.weight_entries as { weight_kg: number }[]).map((w) => Number(w.weight_kg))).toEqual([90])
+    const friends = data.friends as Record<string, unknown>[]
+    expect(friends).toHaveLength(1)
+    expect(Object.keys(friends[0]!).sort()).toEqual(['created_at', 'direction', 'display_name', 'responded_at', 'status', 'username'])
+    expect(JSON.stringify(data)).not.toContain(friend.id)
+    expect((await anonClient().rpc('export_my_data')).error).not.toBeNull()
+  })
+
+  it('requires the confirmation text', async () => {
+    const result = await user.client.rpc('delete_my_account', { p_confirmation: 'smazat' })
+    expect(result.error?.code).toBe('22023')
+  })
+
+  it('deletes the account, its sessions and private rows, keeping the shared catalogue', async () => {
+    const [{ count: foodsBefore }] = await sql<{ count: string }>(`select count(*) from public.foods where owner_id is null`)
+    const refreshToken = (await user.client.auth.getSession()).data.session!.refresh_token
+    must(await user.client.rpc('delete_my_account', { p_confirmation: 'SMAZAT' }))
+
+    expect((await admin.auth.admin.getUserById(user.id)).data.user).toBeNull()
+    const [leftovers] = await sql<{ rows: string }>(
+      `select (select count(*) from public.profiles where id = $1) + (select count(*) from public.weight_entries where user_id = $1)
+            + (select count(*) from public.friend_requests where $1 in (requester_id, addressee_id))
+            + (select count(*) from public.login_streaks where user_id = $1)
+            + (select count(*) from auth.sessions where user_id = $1) as rows`,
+      [user.id],
+    )
+    expect(Number(leftovers!.rows)).toBe(0)
+    const refreshed = await anonClient().auth.refreshSession({ refresh_token: refreshToken })
+    expect(refreshed.error).not.toBeNull()
+    expect(must(await friend.client.rpc('get_friends'))).toEqual([])
+    const [{ count: foodsAfter }] = await sql<{ count: string }>(`select count(*) from public.foods where owner_id is null`)
+    expect(foodsAfter).toBe(foodsBefore)
+  })
+})

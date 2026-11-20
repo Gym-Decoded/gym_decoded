@@ -1,28 +1,20 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { supabase } from './utils/supabase'
-
-interface Todo {
-  id: number
-  name: string
-}
-
-const todos = ref<Todo[]>([])
-
-async function getTodos() {
-  const { data } = await supabase.from('todos').select()
-  todos.value = data ?? []
-}
-
-onMounted(() => {
-  getTodos()
-})
+import { supabaseConfigured } from './utils/supabase'
 </script>
 
 <template>
-  <main>
-    <ul>
-      <li v-for="todo in todos" :key="todo.id">{{ todo.name }}</li>
-    </ul>
-  </main>
+  <div v-if="!supabaseConfigured" class="config-error" role="alert">
+    <p class="text-body-lg-semibold">Aplikace není nastavená</p>
+    <p class="text-body-sm">Chybí VITE_SUPABASE_URL nebo VITE_SUPABASE_PUBLISHABLE_KEY.</p>
+  </div>
+  <RouterView v-else />
 </template>
+
+<style scoped>
+.config-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-2xl);
+}
+</style>
