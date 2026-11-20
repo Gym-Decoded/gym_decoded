@@ -12,6 +12,14 @@ export interface E1rmRecordDetail {
   e1rmKg: number | null
 }
 
+export interface ExerciseStatistics {
+  id: string
+  name: string
+  lastLoadKg?: number | null
+  lastReps?: number | null
+  favorite?: boolean
+}
+
 const numberFormat = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 })
 
 /** Czech number with at most one decimal place, e.g. 72.4 → "72,4", 20 → "20". */

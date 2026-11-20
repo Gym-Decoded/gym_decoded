@@ -11,6 +11,13 @@ export interface MealItem {
   kcal: number
 }
 
+export interface DiaryDay {
+  date: string
+  dateLabel: string
+  label: string
+  logged: boolean
+}
+
 export interface MacroDetailItem {
   label: string
   current: number

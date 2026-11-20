@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticsDropdown from './StatisticsDropdown.vue'
 import { handleTablistKeydown } from './tablistKeyboard'
 
 type NutritionPeriodValue = 'day' | 'week'
@@ -9,7 +10,10 @@ const PERIODS: { value: NutritionPeriodValue; label: string }[] = [
 ]
 const VALUES = PERIODS.map((period) => period.value)
 
-withDefaults(defineProps<{ label?: string }>(), { label: 'Období' })
+withDefaults(defineProps<{ label?: string; presentation?: 'dropdown' | 'tabs' }>(), {
+  label: 'Období',
+  presentation: 'dropdown',
+})
 
 const active = defineModel<NutritionPeriodValue>({ default: 'day' })
 
@@ -19,7 +23,8 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="nutrition-period" role="tablist" :aria-label="label" @keydown="onKeydown">
+  <StatisticsDropdown v-if="presentation === 'dropdown'" v-model="active" :label="label" :options="PERIODS" />
+  <div v-else class="nutrition-period" role="tablist" :aria-label="label" @keydown="onKeydown">
     <button
       v-for="period in PERIODS"
       :key="period.value"

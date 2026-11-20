@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '../base/AppIcon.vue'
+import foodSelectedCheckUrl from '../../assets/logging/food-selected-check.svg'
 
 withDefaults(
   defineProps<{
@@ -28,7 +28,7 @@ const selected = defineModel<boolean>('selected', { default: false })
       <span class="food-selector-row__meta text-body-xs">{{ portionAndEnergy }}</span>
     </span>
     <span v-if="selected" class="food-selector-row__check" aria-hidden="true">
-      <AppIcon name="check" />
+      <img :src="foodSelectedCheckUrl" width="16" height="16" alt="" />
     </span>
     <span v-else class="food-selector-row__add" aria-hidden="true">＋</span>
   </button>
@@ -92,8 +92,8 @@ const selected = defineModel<boolean>('selected', { default: false })
   align-items: center;
   justify-content: center;
   width: 40px;
-  height: 38px;
-  border-radius: var(--radius-lg);
+  height: 40px;
+  border-radius: var(--radius-full);
   background: var(--color-primary-main);
   color: var(--color-white);
 }

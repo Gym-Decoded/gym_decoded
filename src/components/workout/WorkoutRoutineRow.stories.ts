@@ -47,6 +47,9 @@ export const Default: Story = {
 
 export const Readonly: Story = {
   args: { readonly: true },
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=339-94' },
+  },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.queryByRole('combobox')).toBeNull()
     await expect(canvas.queryByRole('button')).toBeNull()

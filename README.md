@@ -30,16 +30,18 @@ src/
     brand/         BrandSymbol, BrandHorizontal, BrandStacked, BrandAppIcon (logo; colors brand / inverse / mono)
     auth/          AuthButton
     nutrition/     DayNavigator, KcalStat, KcalHeader, MacroProgress, MacroDetails, WaterCounter, FoodItemRow, MealSection,
-                   DiaryQuickLog
+                   DiaryQuickLog, DiaryCalendar, MealCompositionHeader, MealIngredientRow, MealIngredientTotals,
+                   MealDaySelectionRow, MyMealsQuickLog, LoggedCompositeMeal
     logging/       FoodSelectorRow, FoodAndDrinkSelector, LoggingMenu, WeightLog, LoggingDayPicker, LoggingMealPicker
-    workout/       WorkoutCard, WorkoutExercise, WorkoutRestTimer, WorkoutLiveRestTimer, ExerciseLoadInput,
+    workout/       WorkoutCard, WorkoutCardActions, WorkoutOverviewMetadata, WorkoutExercise, WorkoutRestTimer, WorkoutLiveRestTimer, ExerciseLoadInput,
                    CustomWorkoutCountInput, ActualExerciseRepsInput, WorkoutRoutineRow, WorkoutSelectionRow,
                    WorkoutExerciseList, WorkoutBodyPartOption, WorkoutBodyPartFilter, WorkoutRecoveryLength
     shop/          ShopProductIllustration, ShopProductCard, ShopCartItem, ShopOrderField, ShopPriceSummary,
                    ShopSizePicker, ShopCollectionHeader, ShopCollectionLink, ShopColorChoice, ShopTextLink,
                    ShopOrderRow, ShopSecondaryButton, ShopBackButton (catalogue in shop.ts)
-    statistics/    StatisticsExerciseCard, StatisticsHistoryRow, StatisticsPagination, StatisticsWeightChart (mobile + desktop),
-                   InfoIcon, E1rmHistoryRow, StatisticsTabs, NutritionPeriod, NutritionLegendRow, NutritionChartSelector
+    statistics/    StatisticsExerciseCard, StatisticsExerciseRow, StatisticsExerciseTable, StatisticsHistoryRow,
+                   StatisticsPagination, StatisticsWeightChart (mobile + desktop), InfoIcon, E1rmHistoryRow,
+                   StatisticsDropdown, StatisticsTabs, NutritionPeriod, NutritionLegendRow, NutritionChartSelector
     navigation/    BottomNavbar
     desktop/       DesktopSidebar
     onboarding/    OnboardingOption, OnboardingPhoto

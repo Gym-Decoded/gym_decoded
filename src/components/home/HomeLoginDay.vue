@@ -14,7 +14,7 @@ withDefaults(
 </script>
 
 <template>
-  <div
+  <span
     class="home-login-day"
     :class="{ 'home-login-day--today': today, 'home-login-day--missed': !loggedIn }"
     :aria-current="today ? 'date' : undefined"
@@ -24,7 +24,7 @@ withDefaults(
       <AppIcon v-if="loggedIn" name="check-sm" />
       <span class="visually-hidden">{{ loggedIn ? 'přihlášeno' : 'bez přihlášení' }}</span>
     </span>
-  </div>
+  </span>
 </template>
 
 <style scoped>

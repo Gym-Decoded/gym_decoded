@@ -35,7 +35,7 @@ export const Default: Story = {
     await expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
     await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await expect(trigger.getBoundingClientRect().height).toBe(32)
-    const label = canvasElement.querySelector('.nutrition-chart-selector__label') as HTMLElement
+    const label = canvasElement.querySelector('.statistics-dropdown__label') as HTMLElement
     await expect(getComputedStyle(label).color).toBe('rgb(26, 26, 26)')
     await expect(getComputedStyle(label).fontWeight).toBe('600')
     const chevron = trigger.querySelector('img') as HTMLImageElement
@@ -51,11 +51,15 @@ export const Default: Story = {
 }
 
 export const Open: Story = {
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=151-1932' },
+  },
   args: { open: true },
   play: async ({ canvas }) => {
     const menu = canvas.getByRole('menu', { name: 'Metrika grafu' })
-    await expect(getComputedStyle(menu).backgroundColor).toBe('rgb(248, 249, 252)')
-    await expect(getComputedStyle(menu).borderRadius).toBe('16px')
+    await expect(getComputedStyle(menu).backgroundColor).toBe('rgb(255, 255, 255)')
+    await expect(getComputedStyle(menu).borderRadius).toBe('8px')
+    await expect(menu.getBoundingClientRect().height).toBe(236)
     const items = canvas.getAllByRole('menuitemradio')
     await expect(items.map((i) => i.textContent?.trim())).toEqual(OPTIONS)
     await expect(items[0]).toHaveAttribute('aria-checked', 'true')

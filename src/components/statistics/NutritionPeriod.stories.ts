@@ -13,7 +13,7 @@ const meta = {
   argTypes: {
     modelValue: { control: 'inline-radio', options: ['day', 'week'] },
   },
-  args: { modelValue: 'day', 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'day', presentation: 'tabs', 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof NutritionPeriod>
 
@@ -49,6 +49,21 @@ export const Week: Story = {
     await expect(week).toHaveAttribute('tabindex', '0')
     await expect(getComputedStyle(week).backgroundColor).toBe('rgb(1, 103, 238)')
     await expect(canvas.getByRole('tab', { name: 'Den' })).toHaveAttribute('tabindex', '-1')
+  },
+}
+
+export const MobileDropdown: Story = {
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=462-5583' },
+  },
+  args: { presentation: 'dropdown' },
+  play: async ({ canvas, userEvent, args }) => {
+    const trigger = canvas.getByRole('button', { name: 'Období: Den' })
+    await userEvent.click(trigger)
+    await expect(canvas.getByRole('menuitemradio', { name: 'Den' })).toHaveFocus()
+    await userEvent.click(canvas.getByRole('menuitemradio', { name: 'Týden' }))
+    await expect(args['onUpdate:modelValue']).toHaveBeenLastCalledWith('week')
+    await expect(trigger).toHaveFocus()
   },
 }
 

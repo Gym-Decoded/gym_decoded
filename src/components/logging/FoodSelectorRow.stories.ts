@@ -29,7 +29,7 @@ export const Unselected: Story = {
     await expect(row).toHaveAttribute('aria-pressed', 'false')
     await expect(canvas.getByText('150 g · 146 kcal')).toBeVisible()
     await expect(row.querySelector('.food-selector-row__add')).toHaveTextContent('＋')
-    await expect(row.querySelector('[data-icon="check"]')).toBeNull()
+    await expect(row.querySelector('.food-selector-row__check')).toBeNull()
     await expect(getComputedStyle(row).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     const add = row.querySelector('.food-selector-row__add') as HTMLElement
     await expect(getComputedStyle(add).backgroundColor).toBe('rgb(237, 240, 247)')
@@ -48,12 +48,12 @@ export const Selected: Story = {
     await expect(row).toHaveClass('food-selector-row--selected')
     await expect(getComputedStyle(row).backgroundColor).toBe('rgb(237, 240, 247)')
     const check = row.querySelector('.food-selector-row__check') as HTMLElement
-    const checkIcon = check.querySelector<HTMLElement>('[data-icon="check"]')!
+    const checkIcon = check.querySelector('img')!
     await expect(checkIcon).toBeInTheDocument()
-    await expect(checkIcon.getBoundingClientRect().width).toBe(24)
-    await expect(checkIcon.getBoundingClientRect().height).toBe(22)
+    await expect(checkIcon.getBoundingClientRect().width).toBe(16)
+    await expect(checkIcon.getBoundingClientRect().height).toBe(16)
     await expect(check.getBoundingClientRect().width).toBe(40)
-    await expect(check.getBoundingClientRect().height).toBe(38)
+    await expect(check.getBoundingClientRect().height).toBe(40)
     await expect(getComputedStyle(check).backgroundColor).toBe('rgb(1, 103, 238)')
     await expect(getComputedStyle(check).color).toBe('rgb(255, 255, 255)')
     await expect(row.querySelector('.food-selector-row__add')).toBeNull()
@@ -84,7 +84,7 @@ export const ToggleWithVModel: Story = {
     await userEvent.click(row)
     await expect(row).toHaveAttribute('aria-pressed', 'true')
     await expect(canvas.getByTestId('state')).toHaveTextContent('true')
-    await expect(row.querySelector('[data-icon="check"]')).toBeInTheDocument()
+    await expect(row.querySelector('.food-selector-row__check img')).toBeInTheDocument()
 
     // Keyboard toggle via Space.
     row.focus()

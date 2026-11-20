@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StatisticsDropdown from './StatisticsDropdown.vue'
 import { handleTablistKeydown } from './tablistKeyboard'
 
 type StatisticsTab = 'weight' | 'nutrition' | 'exercises'
@@ -10,7 +11,10 @@ const TABS: { value: StatisticsTab; label: string }[] = [
 ]
 const VALUES = TABS.map((tab) => tab.value)
 
-withDefaults(defineProps<{ label?: string }>(), { label: 'Statistiky' })
+withDefaults(defineProps<{ label?: string; presentation?: 'dropdown' | 'tabs' }>(), {
+  label: 'Statistiky',
+  presentation: 'dropdown',
+})
 
 const active = defineModel<StatisticsTab>({ default: 'weight' })
 
@@ -20,7 +24,8 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="statistics-tabs" role="tablist" :aria-label="label" @keydown="onKeydown">
+  <StatisticsDropdown v-if="presentation === 'dropdown'" v-model="active" :label="label" :options="TABS" />
+  <div v-else class="statistics-tabs" role="tablist" :aria-label="label" @keydown="onKeydown">
     <button
       v-for="tab in TABS"
       :key="tab.value"

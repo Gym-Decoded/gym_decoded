@@ -13,7 +13,7 @@ const meta = {
   argTypes: {
     modelValue: { control: 'inline-radio', options: ['weight', 'nutrition', 'exercises'] },
   },
-  args: { modelValue: 'weight', 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'weight', presentation: 'tabs', 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof StatisticsTabs>
 
@@ -63,6 +63,27 @@ export const Exercises: Story = {
   args: { modelValue: 'exercises' },
   play: async ({ canvas }) => {
     await expectActive(canvas.getAllByRole('tab'), 2)
+  },
+}
+
+export const MobileDropdown: Story = {
+  parameters: {
+    design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=462-5579' },
+  },
+  args: { modelValue: 'exercises', presentation: 'dropdown' },
+  play: async ({ canvas, userEvent, args }) => {
+    const trigger = canvas.getByRole('button', { name: 'Statistiky: Cviky' })
+    await expect(trigger.getBoundingClientRect().height).toBe(44)
+    await userEvent.click(trigger)
+    const menu = canvas.getByRole('menu', { name: 'Statistiky' })
+    await expect(menu.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom).toBe(4)
+    const exercises = canvas.getByRole('menuitemradio', { name: 'Cviky' })
+    await expect(exercises).toHaveAttribute('aria-checked', 'true')
+    await expect(exercises.querySelector('[data-icon="check-sm"]')).toBeInTheDocument()
+    await userEvent.keyboard('{Home}{Enter}')
+    await expect(args['onUpdate:modelValue']).toHaveBeenLastCalledWith('weight')
+    await expect(trigger).toHaveFocus()
+    await expect(canvas.queryByRole('menu')).not.toBeInTheDocument()
   },
 }
 

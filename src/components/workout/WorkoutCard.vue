@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
 import AppIcon from '../base/AppIcon.vue'
+import WorkoutCardActions from './WorkoutCardActions.vue'
+import WorkoutOverviewMetadata from './WorkoutOverviewMetadata.vue'
 
 const props = withDefaults(
   defineProps<{
     title?: string
     meta?: string
+    workoutType?: string
+    durationEstimate?: string
+    calorieEstimate?: string
+    showEstimates?: boolean
     /** Recovery countdown copy; an empty string hides the badge. */
     recovery?: string
     /**
@@ -21,6 +28,10 @@ const props = withDefaults(
   {
     title: 'Celé tělo A',
     meta: '3 cviky · pauzy podle nastavení',
+    workoutType: 'Síla',
+    durationEstimate: '65 min',
+    calorieEstimate: '~460 kcal',
+    showEstimates: true,
     recovery: 'Třídenní odpočet · ještě 2 dny',
     recoveryStatus: 'info',
     recoveryDays: 3,
@@ -30,7 +41,33 @@ const props = withDefaults(
 
 const favorite = defineModel<boolean>('favorite', { default: true })
 
-defineEmits<{ open: [] }>()
+const emit = defineEmits<{ open: []; overview: []; edit: [] }>()
+
+const actions = useTemplateRef('actions')
+const actionsId = useId()
+const actionsOpen = ref(false)
+const summary = computed(() => {
+  const values = props.showEstimates ? [props.workoutType, props.durationEstimate, props.calorieEstimate] : [props.workoutType]
+  return values.filter(Boolean).join('  ·  ')
+})
+
+async function showActions() {
+  actionsOpen.value = true
+  await nextTick()
+  actions.value?.showModal()
+}
+
+function closeActions(event?: MouseEvent) {
+  if (event && event.target !== actions.value) return
+  actions.value?.close()
+  actionsOpen.value = false
+}
+
+function selectAction(action: 'overview' | 'edit') {
+  closeActions()
+  if (action === 'overview') emit('overview')
+  else emit('edit')
+}
 
 const showRecovery = computed(
   () =>
@@ -41,6 +78,20 @@ const showRecovery = computed(
 
 <template>
   <article class="workout-card">
+    <div class="workout-card__parameters">
+      <WorkoutOverviewMetadata :summary="summary" />
+      <button
+        type="button"
+        class="workout-card__more"
+        :aria-label="`Další možnosti tréninku ${title}`"
+        :aria-controls="actionsId"
+        :aria-expanded="actionsOpen"
+        aria-haspopup="dialog"
+        @click="showActions"
+      >
+        <img :src="ellipsisUrl" width="14" alt="" />
+      </button>
+    </div>
     <div class="workout-card__header">
       <button type="button" class="workout-card__open" @click="$emit('open')">
         <span class="workout-card__title text-body-md-semibold">{{ title }}</span>
@@ -64,6 +115,22 @@ const showRecovery = computed(
     >
       {{ recovery }}
     </p>
+    <dialog
+      :id="actionsId"
+      ref="actions"
+      :aria-label="`Možnosti tréninku ${title}`"
+      class="workout-card__actions"
+      @cancel.prevent="closeActions()"
+      @click="closeActions"
+    >
+      <WorkoutCardActions
+        v-if="actionsOpen"
+        :title="title"
+        @overview="selectAction('overview')"
+        @edit="selectAction('edit')"
+        @close="closeActions()"
+      />
+    </dialog>
   </article>
 </template>
 
@@ -78,10 +145,41 @@ const showRecovery = computed(
   background: var(--color-neutral-100);
 }
 
-.workout-card__header {
+.workout-card__header,
+.workout-card__parameters {
   display: flex;
   align-items: center;
   gap: var(--space-md);
+}
+
+.workout-card__parameters {
+  justify-content: space-between;
+}
+
+.workout-card__more {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.workout-card__actions {
+  width: min(310px, calc(100% - 32px));
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+
+.workout-card__actions::backdrop {
+  background: rgb(0 0 0 / 12%);
 }
 
 .workout-card__open {
@@ -126,6 +224,7 @@ const showRecovery = computed(
 }
 
 .workout-card__open:focus-visible,
+.workout-card__more:focus-visible,
 .workout-card__favorite:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;

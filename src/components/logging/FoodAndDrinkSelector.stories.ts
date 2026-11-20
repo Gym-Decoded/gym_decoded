@@ -16,6 +16,8 @@ const meta = {
   },
   args: {
     onBack: fn(),
+    onCompose: fn(),
+    onMoreMethods: fn(),
     onSubmit: fn(),
     'onUpdate:type': fn(),
     'onUpdate:search': fn(),
@@ -44,6 +46,11 @@ export const Jidlo: Story = {
     await expect(getComputedStyle(canvas.getByRole('button', { name: 'Zpět' })).borderRadius).toBe('16px')
     await expect(canvas.getByRole('tab', { name: 'Pití' })).toHaveAttribute('aria-selected', 'false')
     await expect(canvas.getByRole('searchbox')).toHaveAttribute('placeholder', 'Hledat potravinu…')
+    await expect(canvas.getByRole('heading', { name: 'Moje jídla' })).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Sestavit vlastní jídlo' }))
+    await expect(args.onCompose).toHaveBeenCalledOnce()
+    await userEvent.click(canvas.getByRole('button', { name: 'Další způsoby zápisu' }))
+    await expect(args.onMoreMethods).toHaveBeenCalledOnce()
 
     const list = within(canvas.getByText('Často zapisované').nextElementSibling as HTMLElement)
     const rows = list.getAllByRole('button')
@@ -76,6 +83,7 @@ export const Piti: Story = {
     await expect(getComputedStyle(drinkTab).color).toBe('rgb(255, 255, 255)')
     await expect(getComputedStyle(canvas.getByRole('tab', { name: 'Jídlo' })).color).toBe('rgb(25, 74, 138)')
     await expect(canvas.getByRole('searchbox')).toHaveAttribute('placeholder', 'Hledat nápoj…')
+    await expect(canvas.queryByRole('heading', { name: 'Moje jídla' })).not.toBeInTheDocument()
     await expect(canvas.getByRole('button', { name: /Voda neperlivá/ })).toHaveAttribute('aria-pressed', 'true')
     for (const name of ['Káva s mlékem', 'Čaj neslazený', 'Pomerančový džus']) {
       await expect(canvas.getByRole('button', { name: new RegExp(name) })).toHaveAttribute('aria-pressed', 'false')

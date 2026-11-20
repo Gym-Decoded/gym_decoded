@@ -15,6 +15,8 @@ const meta = {
     meta: '3 cviky · pauzy podle nastavení',
     recovery: 'Třídenní odpočet · ještě 2 dny',
     onOpen: fn(),
+    onOverview: fn(),
+    onEdit: fn(),
   },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof WorkoutCard>
@@ -38,7 +40,7 @@ export const Default: Story = {
     await expect(getComputedStyle(favorite).color).toBe('rgb(255, 179, 62)')
     await expect(favorite.getBoundingClientRect().width).toBe(44)
 
-    await userEvent.click(canvas.getByRole('button', { name: /Celé tělo A/ }))
+    await userEvent.click(canvas.getByRole('button', { name: /^Celé tělo A/ }))
     await expect(args.onOpen).toHaveBeenCalledOnce()
   },
 }
@@ -76,9 +78,42 @@ export const ToggleFavorite: Story = {
 export const KeyboardOpen: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.tab()
-    await expect(canvas.getByRole('button', { name: /Celé tělo A/ })).toHaveFocus()
+    await userEvent.tab()
+    await expect(canvas.getByRole('button', { name: /^Celé tělo A/ })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await expect(args.onOpen).toHaveBeenCalledOnce()
+  },
+}
+
+export const CardActions: Story = {
+  play: async ({ canvas, userEvent, args }) => {
+    const trigger = canvas.getByRole('button', { name: 'Další možnosti tréninku Celé tělo A' })
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(trigger)
+    const dialog = canvas.getByRole('dialog', { name: 'Možnosti tréninku Celé tělo A' })
+    await expect(dialog).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Otevřít přehled' }))
+    await expect(args.onOverview).toHaveBeenCalledOnce()
+    await expect(dialog).not.toBeVisible()
+    await expect(trigger).toHaveFocus()
+
+    await userEvent.click(trigger)
+    await userEvent.click(canvas.getByRole('button', { name: 'Upravit sestavu' }))
+    await expect(args.onEdit).toHaveBeenCalledOnce()
+
+    await userEvent.click(trigger)
+    await userEvent.keyboard('{Escape}')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    await expect(args.onOpen).not.toHaveBeenCalled()
+  },
+}
+
+export const WithoutEstimates: Story = {
+  args: { showEstimates: false },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Síla')).toBeVisible()
+    await expect(canvas.queryByText(/65 min/i)).not.toBeInTheDocument()
   },
 }
 

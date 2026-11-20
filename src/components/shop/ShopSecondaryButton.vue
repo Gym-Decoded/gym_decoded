@@ -4,6 +4,7 @@ withDefaults(
     label?: string
     type?: 'button' | 'submit'
     disabled?: boolean
+    compact?: boolean
   }>(),
   { label: 'Pokračovat', type: 'button', disabled: false },
 )
@@ -12,7 +13,13 @@ defineEmits<{ click: [event: MouseEvent] }>()
 </script>
 
 <template>
-  <button :type="type" class="shop-secondary-button text-body-md-semibold" :disabled="disabled" @click="$emit('click', $event)">
+  <button
+    :type="type"
+    class="shop-secondary-button text-body-md-semibold"
+    :class="{ 'shop-secondary-button--compact': compact }"
+    :disabled="disabled"
+    @click="$emit('click', $event)"
+  >
     {{ label }}
   </button>
 </template>
@@ -36,6 +43,10 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .shop-secondary-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.shop-secondary-button--compact {
+  height: 44px;
 }
 
 .shop-secondary-button:focus-visible {

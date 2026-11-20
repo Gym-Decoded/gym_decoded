@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
+import MyMealsQuickLog from '../nutrition/MyMealsQuickLog.vue'
 import FoodSelectorRow from './FoodSelectorRow.vue'
 import { SAMPLE_ITEMS, type FoodSelectorItem, type FoodSelectorType } from './logging'
 
@@ -30,6 +31,8 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   back: []
+  compose: []
+  moreMethods: []
   submit: [selectedIds: string[], portions: number]
 }>()
 
@@ -111,6 +114,12 @@ function changePortions(delta: 1 | -1) {
       />
     </label>
 
+    <MyMealsQuickLog
+      v-if="type === 'food'"
+      @compose="emit('compose')"
+      @more-methods="emit('moreMethods')"
+    />
+
     <h3 class="food-drink-selector__section-title text-body-md-semibold">Často zapisované</h3>
     <div class="food-drink-selector__list">
       <FoodSelectorRow
@@ -170,7 +179,7 @@ function changePortions(delta: 1 | -1) {
   width: 100%;
   height: 100%;
   padding: var(--space-lg);
-  overflow: hidden;
+  overflow-y: auto;
   background: var(--color-neutral-100);
 }
 
