@@ -40,6 +40,12 @@
   --desktop-surface: #f8f9fc;
   --desktop-radius: 16px;
   --desktop-gap: 16px;
+  /* Centered desktop layout: sidebar + gap + content column. */
+  --desktop-sidebar-width: 240px;
+  --desktop-column-gap: 32px;
+  --desktop-content-width: 720px;
+  /* Horizontal offset of the content column centre from the viewport centre. */
+  --desktop-content-shift: calc((var(--desktop-sidebar-width) + var(--desktop-column-gap)) / 2);
 
   /* Brand (logo) */
   --brand-blue: #0167ee;

@@ -88,19 +88,27 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(page).toHaveURL(/den=\d{4}-\d{2}-\d{2}/)
     await expect(other).toHaveAttribute('aria-pressed', 'true')
 
-    if (isMobile) {
-      await page.getByRole('button', { name: 'Přidat jídlo: Snídaně' }).click()
-      const sheet = page.getByRole('dialog', { name: 'Rychlý zápis' })
-      await expect(sheet).toBeVisible()
-      await expect(sheet.getByRole('button', { name: 'Voda' })).toHaveCount(0)
-      const handle = sheet.locator('[data-sheet-handle]')
-      const box = (await handle.boundingBox())!
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await page.mouse.down()
-      await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 })
-      await page.mouse.up()
-      await expect(sheet).toBeHidden()
+    // The sheet slides up on both layouts and is dismissed by dragging its handle down.
+    await page.getByRole('button', { name: 'Přidat jídlo: Snídaně' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Rychlý zápis' })
+    await expect(sheet).toBeVisible()
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    if (!isMobile) {
+      // Desktop keeps a narrow centered column and the sheet slides up over it.
+      const main = (await page.locator('#main').boundingBox())!
+      const panel = (await sheet.boundingBox())!
+      expect(main.width).toBeLessThanOrEqual(720)
+      expect(Math.abs(main.x + main.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(2)
+      expect(panel.y + panel.height).toBeCloseTo(page.viewportSize()!.height, 0)
     }
+    await expect(sheet.getByRole('button', { name: 'Voda' })).toHaveCount(0)
+    const handle = sheet.locator('[data-sheet-handle]')
+    const box = (await handle.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 })
+    await page.mouse.up()
+    await expect(sheet).toBeHidden()
 
     await page.goto('/nastaveni')
     if (isMobile) await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button', { name: 'Deník' }).click()

@@ -143,17 +143,23 @@ onBeforeUnmount(() => {
 }
 
 @media (min-width: 1024px) {
+  /* Sidebar and content form one centered block instead of spanning the whole screen. */
   .app-shell {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-columns: var(--desktop-sidebar-width) minmax(0, var(--desktop-content-width));
+    justify-content: center;
+    column-gap: var(--desktop-column-gap);
+    align-items: start;
     background: var(--color-white);
   }
 
   .app-shell__sidebar {
     display: flex;
     position: sticky;
-    top: 0;
-    height: 100dvh;
+    top: var(--space-xl);
+    height: calc(100dvh - 2 * var(--space-xl));
+    margin-top: var(--space-xl);
+    border-radius: var(--desktop-radius);
   }
 
   .app-shell__bottom {
@@ -161,8 +167,8 @@ onBeforeUnmount(() => {
   }
 
   .app-shell__main {
-    max-width: 1040px;
-    padding: var(--space-2xl) var(--space-2xl) var(--space-3xl);
+    max-width: none;
+    padding: var(--space-2xl) 0 var(--space-3xl);
   }
 }
 </style>

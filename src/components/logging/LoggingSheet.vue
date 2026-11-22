@@ -100,6 +100,26 @@ function onPointerEnd() {
   transition: transform 0.2s ease;
 }
 
+.logging-sheet[open] {
+  animation: logging-sheet-in 0.25s ease-out;
+}
+
+.logging-sheet[open]::backdrop {
+  animation: logging-sheet-fade 0.25s ease-out;
+}
+
+@keyframes logging-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes logging-sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 .logging-sheet--dragging {
   transition: none;
 }
@@ -109,15 +129,23 @@ function onPointerEnd() {
 }
 
 @media (min-width: 1024px) {
+  /* Slides up over the centered content column instead of spanning the whole screen. */
   .logging-sheet {
-    width: 440px;
-    margin: auto;
-    border-radius: var(--radius-lg);
-    box-shadow: 0 16px 48px rgb(0 0 0 / 20%);
-  }
+    --sheet-width: 560px;
 
-  .logging-sheet :deep(.logging-menu__handle) {
-    display: none;
+    width: var(--sheet-width);
+    max-height: calc(100dvh - 64px);
+    margin: auto 0 0 calc(50% + var(--desktop-content-shift) - var(--sheet-width) / 2);
+    box-shadow: 0 -8px 40px rgb(0 0 0 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logging-sheet,
+  .logging-sheet[open],
+  .logging-sheet[open]::backdrop {
+    animation: none;
+    transition: none;
   }
 }
 </style>

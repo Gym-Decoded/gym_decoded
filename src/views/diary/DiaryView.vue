@@ -371,6 +371,7 @@ function openActivity(item: ActivityItem) {
 
 @media (min-width: 1024px) {
   .diary__toast {
+    left: calc(50% + var(--desktop-content-shift));
     bottom: var(--space-2xl);
   }
 }
