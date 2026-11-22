@@ -1,16 +1,43 @@
 <!doctype html>
 <html lang="cs">
-  <body style="margin:0;padding:24px;background:#edf0f7;font-family:Poppins,Arial,sans-serif;color:#1a1a1a">
-    <div style="max-width:480px;margin:0 auto;padding:32px;border-radius:16px;background:#ffffff">
-      <p style="margin:0 0 4px;color:#768198;font-size:14px;font-weight:600">Vítej v</p>
-      <p style="margin:0 0 24px;color:#0167ee;font-size:24px;font-weight:600">GYM DECODED</p>
-      <h1 style="margin:0 0 12px;font-size:24px">Ověř svůj e-mail</h1>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.4">Zadej v aplikaci tento šestimístný kód a pokračuj k nastavení účtu:</p>
-      <p style="margin:0 0 24px;color:#1c3f6d;font-size:32px;font-weight:600;letter-spacing:8px">{{ .Token }}</p>
-      <p style="margin:0 0 16px;font-size:14px;line-height:1.4">
-        Nebo účet potvrď tímto odkazem: <a href="{{ .ConfirmationURL }}" style="color:#0167ee">Potvrdit e-mail</a>
-      </p>
-      <p style="margin:0;color:#636979;font-size:12px;line-height:1.4">Pokud sis účet v Gym Decoded nezakládal(a), e-mail ignoruj.</p>
-    </div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ověř svůj e-mail | Gym Decoded</title>
+  </head>
+  <body style="margin:0;padding:0;background:#edf0f7;color:#1a1a1a;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#edf0f7" style="background:#edf0f7">
+      <tr>
+        <td align="center" style="padding:24px 12px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
+            <tr>
+              <td bgcolor="#1c3f6d" style="padding:24px 24px 28px;background:#1c3f6d;border-top:4px solid #2582fe;border-radius:16px 16px 0 0">
+                <p style="margin:0 0 20px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold">GYM <span style="color:#bdd9ff">DECODED</span></p>
+                <h1 style="margin:0;color:#ffffff;font-size:30px;line-height:36px;font-weight:bold">Ověř svůj e-mail</h1>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding:26px 24px 28px;background:#ffffff">
+                <p style="margin:0 0 22px;color:#1a1a1a;font-size:16px;line-height:25px">Zadej šestimístný kód v aplikaci Gym Decoded a dokonči registraci.</p>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#edf0f7" style="background:#edf0f7;border:1px solid #e0e5f0;border-radius:12px">
+                  <tr>
+                    <td align="center" style="padding:18px 12px 20px">
+                      <p style="margin:0 0 6px;color:#194a8a;font-size:13px;line-height:20px;font-weight:bold">Registrační kód</p>
+                      <p style="margin:0;color:#1c3f6d;font-family:'Courier New',monospace;font-size:32px;line-height:42px;font-weight:bold;letter-spacing:5px">{{ .Token }}</p>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:20px 0 0;font-size:15px;line-height:24px"><a href="{{ .ConfirmationURL }}" style="color:#1454a9;font-weight:bold;text-decoration:underline">Potvrdit e-mail odkazem</a></p>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#f8f9fc" style="padding:16px 24px;background:#f8f9fc;border-top:1px solid #e0e5f0;border-radius:0 0 16px 16px">
+                <p style="margin:0;color:#59657a;font-size:13px;line-height:20px">Pokud sis účet v Gym Decoded nezakládal(a), můžeš tento e-mail ignorovat.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>

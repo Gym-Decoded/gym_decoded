@@ -88,7 +88,7 @@ Registrace posílá kód pro `/potvrzeni` i potvrzovací odkaz. Lokální Supaba
      for template in confirmation recovery email_change reauthentication; do
        gdcompose exec -T auth wget -T 5 -O /dev/null "http://auth-email-templates/$template.html"
      done
-     gdcompose up -d --no-deps --wait --wait-timeout 60 auth
+     gdcompose up -d --no-deps --force-recreate --wait --wait-timeout 60 auth
      gdcompose ps auth auth-email-templates
    )
    ```

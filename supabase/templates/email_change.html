@@ -1,12 +1,41 @@
 <!doctype html>
 <html lang="cs">
-  <body style="margin:0;padding:24px;background:#edf0f7;font-family:Poppins,Arial,sans-serif;color:#1a1a1a">
-    <div style="max-width:480px;margin:0 auto;padding:32px;border-radius:16px;background:#ffffff">
-      <p style="margin:0 0 24px;color:#0167ee;font-size:24px;font-weight:600">GYM DECODED</p>
-      <h1 style="margin:0 0 12px;font-size:24px">Potvrď změnu e-mailu</h1>
-      <p style="margin:0 0 20px;font-size:14px;line-height:1.4">Někdo z tvého účtu v Gym Decoded požádal o změnu přihlašovacího e-mailu. Pokud jsi to byl(a) ty, potvrď změnu odkazem v této zprávě.</p>
-      <p style="margin:0 0 24px;font-size:14px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:12px 18px;border-radius:8px;background:#0167ee;color:#ffffff;font-weight:600;text-decoration:none">Potvrdit změnu e-mailu</a></p>
-      <p style="margin:0;color:#636979;font-size:12px;line-height:1.4">Pokud jsi změnu nevyžádal(a), e-mail ignoruj.</p>
-    </div>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Potvrď změnu e-mailu | Gym Decoded</title>
+  </head>
+  <body style="margin:0;padding:0;background:#edf0f7;color:#1a1a1a;font-family:Arial,Helvetica,sans-serif">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#edf0f7" style="background:#edf0f7">
+      <tr>
+        <td align="center" style="padding:24px 12px">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px">
+            <tr>
+              <td bgcolor="#1c3f6d" style="padding:24px 24px 28px;background:#1c3f6d;border-top:4px solid #2582fe;border-radius:16px 16px 0 0">
+                <p style="margin:0 0 20px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold">GYM <span style="color:#bdd9ff">DECODED</span></p>
+                <h1 style="margin:0;color:#ffffff;font-size:30px;line-height:36px;font-weight:bold">Potvrď změnu e-mailu</h1>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#ffffff" style="padding:26px 24px 28px;background:#ffffff">
+                <p style="margin:0 0 22px;color:#1a1a1a;font-size:16px;line-height:25px">Přišla nám žádost o změnu přihlašovacího e-mailu k tvému účtu. Pokud jsi ji poslal(a) ty, potvrď změnu odkazem níže.</p>
+                <table role="presentation" cellspacing="0" cellpadding="0">
+                  <tr>
+                    <td bgcolor="#1454a9" style="background:#1454a9;border-radius:8px;mso-padding-alt:13px 20px">
+                      <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:13px 20px;color:#ffffff;font-size:15px;line-height:20px;font-weight:bold;text-decoration:none;mso-padding-alt:0">Potvrdit změnu e-mailu</a>
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#f8f9fc" style="padding:16px 24px;background:#f8f9fc;border-top:1px solid #e0e5f0;border-radius:0 0 16px 16px">
+                <p style="margin:0;color:#59657a;font-size:13px;line-height:20px">Pokud jsi o změnu e-mailu nežádal(a), můžeš tento e-mail ignorovat.</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
   </body>
 </html>
