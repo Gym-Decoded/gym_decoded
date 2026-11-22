@@ -22,7 +22,6 @@ const meta = {
     onVoiceLog: fn(),
     onScanFood: fn(),
     onLogWeight: fn(),
-    onLogExercise: fn(),
     onCreateFood: fn(),
     onStartWorkout: fn(),
     'onUpdate:meal': fn(),
@@ -56,11 +55,9 @@ export const Default: Story = {
       await expect(getComputedStyle(iconEl.parentElement as HTMLElement).backgroundColor).toBe(color)
       await expect(getComputedStyle(iconEl).backgroundColor).toBe('rgb(255, 255, 255)')
     }
-    const optionIcons: [string, string, string][] = [
-      ['Váha', 'scale', 'rgb(43, 187, 176)'],
-      ['Cvičení', 'fire', 'rgb(255, 179, 62)'],
-    ]
+    const optionIcons: [string, string, string][] = [['Váha', 'scale', 'rgb(43, 187, 176)']]
     await expect(canvas.queryByRole('button', { name: 'Voda' })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Cvičení' })).toBeNull()
     for (const [name, icon, color] of optionIcons) {
       const iconEl = canvas.getByRole('button', { name }).querySelector(`[data-icon="${icon}"]`) as HTMLElement
       await expect(getComputedStyle(iconEl).backgroundColor).toBe(color)
@@ -92,8 +89,6 @@ export const ActionEvents: Story = {
     await expect(args.onScanFood).toHaveBeenCalledWith('lunch')
     await userEvent.click(canvas.getByRole('button', { name: 'Váha' }))
     await expect(args.onLogWeight).toHaveBeenCalledOnce()
-    await userEvent.click(canvas.getByRole('button', { name: 'Cvičení' }))
-    await expect(args.onLogExercise).toHaveBeenCalledOnce()
     await expect(canvas.getByRole('heading', { name: 'Další možnosti' })).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Vytvořit vlastní potravinu' }))
     await expect(args.onCreateFood).toHaveBeenCalledOnce()

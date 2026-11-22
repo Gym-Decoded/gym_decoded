@@ -29,7 +29,7 @@ PostgreSQL 17 (jedna databáze): public (API), private (SECURITY DEFINER pomocn�
   žádný secret klíč v prohlížeči.
 - Všechna pravidla přístupu jsou v databázi (RLS, column grants, RPC). Přímé API požadavky mimo aplikaci tedy platí
   stejná omezení; ověřuje je `tests/integration` (vlastník / přítel / cizí účet / nepřihlášený).
-- Zápisy, které počítá server (nutriční snapshot, e1RM, stav tréninku, cena objednávky), jdou přes RPC; klient může
+- Zápisy, které počítá server (nutriční snapshot, e1RM, stav tréninku, energie kardia, cena objednávky), jdou přes RPC; klient může
   měnit jen povolené sloupce. Opakované požadavky nesou `client_request_id`, takže retry nezdvojí data.
 
 ### Ověřený stav produkce (read-only audit 2026-11-20)

@@ -3,7 +3,10 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkoutExerciseList from '../../components/workout/WorkoutExerciseList.vue'
 import WorkoutBodyPartFilter from '../../components/workout/WorkoutBodyPartFilter.vue'
+import CardioPlanItem from '../../components/workout/CardioPlanItem.vue'
+import ExerciseKindFields, { type CardioTypeValue, type ExerciseKindValue } from '../../components/workout/ExerciseKindFields.vue'
 import type { WorkoutExerciseItem } from '../../components/workout/workout'
+import type { CardioTargetsValue } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -74,16 +77,45 @@ const listModel = computed<WorkoutExerciseItem[]>({
       description: groupName(p.muscle_group),
       sets: p.sets,
       restSeconds: p.rest_seconds,
+      kind: p.kind,
     })),
+  // Cardio items are edited in their own card (cardio slot) and removed through it.
   set: (items) => {
-    plan.value = items
-      .map((i) => {
-        const original = plan.value.find((p) => String(p.exercise_id) === i.id)
-        return original ? { ...original, sets: i.sets, rest_seconds: i.restSeconds } : null
-      })
-      .filter((p): p is PlanExercise => p !== null)
+    const byId = new Map(items.map((i) => [i.id, i]))
+    plan.value = plan.value.flatMap((p) => {
+      const item = byId.get(String(p.exercise_id))
+      if (!item) return []
+      return p.kind === 'cardio' ? [p] : [{ ...p, sets: item.sets, rest_seconds: item.restSeconds }]
+    })
   },
 })
+
+const invalidCardio = reactive(new Set<number>())
+
+function cardioTargets(exerciseId: number): CardioTargetsValue {
+  const p = plan.value.find((x) => x.exercise_id === exerciseId)
+  return {
+    cardio_mode: p?.cardio_mode ?? 'stopwatch',
+    target_duration_seconds: p?.target_duration_seconds ?? null,
+    target_speed_kmh: p?.target_speed_kmh ?? null,
+    target_incline_pct: p?.target_incline_pct ?? null,
+    target_level: p?.target_level ?? null,
+  }
+}
+
+function updateCardio(exerciseId: number, targets: CardioTargetsValue) {
+  plan.value = plan.value.map((p) => (p.exercise_id === exerciseId ? { ...p, ...targets } : p))
+}
+
+function setCardioInvalid(exerciseId: number, invalid: boolean) {
+  if (invalid) invalidCardio.add(exerciseId)
+  else invalidCardio.delete(exerciseId)
+}
+
+function removeCardio(exerciseId: number) {
+  invalidCardio.delete(exerciseId)
+  plan.value = plan.value.filter((p) => p.exercise_id !== exerciseId)
+}
 
 function move(index: number, delta: number) {
   const target = index + delta
@@ -138,7 +170,7 @@ const selectionModel = computed<WorkoutExerciseItem[]>({
       .map((c) => ({
         id: String(c.id),
         name: c.name,
-        description: `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
+        description: c.kind === 'cardio' ? `Kardio${c.owner_id ? ' · vlastní cvik' : ''}` : `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
         sets: 3,
         restSeconds: 90,
         selected: selected.has(c.id),
@@ -154,21 +186,44 @@ const selectionModel = computed<WorkoutExerciseItem[]>({
 })
 
 function confirmSelection() {
-  const added = [...selected.values()].map((e) => ({ exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, sets: 3, rest_seconds: 90 }))
+  const added = [...selected.values()].map<PlanExercise>((e) =>
+    e.kind === 'cardio'
+      ? {
+          exercise_id: e.id,
+          name: e.name,
+          muscle_group: e.muscle_group,
+          kind: 'cardio',
+          sets: 1,
+          rest_seconds: 0,
+          cardio_mode: 'stopwatch',
+          target_duration_seconds: null,
+          target_speed_kmh: null,
+          target_incline_pct: null,
+          target_level: null,
+        }
+      : { exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, kind: 'strength', sets: 3, rest_seconds: 90 },
+  )
   plan.value = [...plan.value, ...added]
   pickerOpen.value = false
 }
 
-const newExercise = reactive({ name: '', muscle: '' })
+const newExercise = reactive({ name: '', muscle: '', kind: 'strength' as ExerciseKindValue, cardioType: 'other' as CardioTypeValue })
 const newExerciseError = ref<string | null>(null)
 async function addCustomExercise() {
   newExerciseError.value = null
   if (!newExercise.name.trim() || !newExercise.muscle) {
-    newExerciseError.value = 'Zadej název a partii.'
+    newExerciseError.value = newExercise.kind === 'cardio' ? 'Zadej název.' : 'Zadej název a partii.'
     return
   }
   try {
-    const created = await createExercise({ name: newExercise.name.trim(), muscle_group: newExercise.muscle, equipment: null, description: null })
+    const created = await createExercise({
+      name: newExercise.name.trim(),
+      muscle_group: newExercise.muscle,
+      equipment: null,
+      description: null,
+      kind: newExercise.kind,
+      cardio_type: newExercise.kind === 'cardio' ? newExercise.cardioType : null,
+    })
     selected.set(created.id, created)
     candidates.value = [created, ...candidates.value]
     newExercise.name = ''
@@ -180,7 +235,13 @@ async function addCustomExercise() {
 // Save --------------------------------------------------------------------------
 const NAME_MAX = 16
 const nameError = computed(() => (submitted.value && (name.value.trim().length < 1 || name.value.trim().length > NAME_MAX) ? `Zadej název (max. ${NAME_MAX} znaků).` : null))
-const planError = computed(() => (submitted.value && plan.value.length === 0 ? 'Přidej alespoň jeden cvik.' : null))
+const planError = computed(() =>
+  submitted.value && plan.value.length === 0
+    ? 'Přidej alespoň jeden cvik.'
+    : submitted.value && invalidCardio.size > 0
+      ? 'Oprav nastavení kardia.'
+      : null,
+)
 
 const save = useMutation((requestId: string) => saveWorkout(requestId, editId.value, name.value.trim(), plan.value))
 
@@ -213,7 +274,17 @@ function discard() {
             <h2 id="plan-title" class="text-body-md-semibold">Cviky</h2>
             <AppButton variant="secondary" @click="openPicker">+ Přidat cviky</AppButton>
           </div>
-          <WorkoutExerciseList v-model:exercises="listModel" mode="routine" label="Cviky v tréninku" />
+          <WorkoutExerciseList v-model:exercises="listModel" mode="routine" label="Cviky v tréninku">
+            <template #cardio="{ exercise }">
+              <CardioPlanItem
+                :name="exercise.name"
+                :targets="cardioTargets(Number(exercise.id))"
+                @update:targets="updateCardio(Number(exercise.id), $event)"
+                @update:invalid="setCardioInvalid(Number(exercise.id), $event)"
+                @remove="removeCardio(Number(exercise.id))"
+              />
+            </template>
+          </WorkoutExerciseList>
           <p v-if="planError" class="danger-text text-body-sm" role="alert">{{ planError }}</p>
           <details v-if="plan.length > 1">
             <summary class="text-body-sm-semibold">Změnit pořadí</summary>
@@ -249,13 +320,12 @@ function discard() {
           <summary class="text-body-sm-semibold">Vytvořit vlastní cvik</summary>
           <div class="stack-sm">
             <AppField v-model="newExercise.name" label="Název cviku" :maxlength="80" />
-            <label class="stack-sm">
-              <span class="text-body-sm-semibold">Partie</span>
-              <select v-model="newExercise.muscle" class="select">
-                <option value="" disabled>Vyber partii</option>
-                <option v-for="g in groups.data.value ?? []" :key="g.code" :value="g.code">{{ g.name_cs }}</option>
-              </select>
-            </label>
+            <ExerciseKindFields
+              v-model:kind="newExercise.kind"
+              v-model:cardio-type="newExercise.cardioType"
+              v-model:muscle="newExercise.muscle"
+              :groups="groups.data.value ?? []"
+            />
             <p v-if="newExerciseError" class="danger-text text-body-xs" role="alert">{{ newExerciseError }}</p>
             <AppButton variant="secondary" @click="addCustomExercise">Vytvořit a vybrat</AppButton>
           </div>

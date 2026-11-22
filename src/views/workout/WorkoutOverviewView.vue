@@ -2,9 +2,11 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkoutExerciseList from '../../components/workout/WorkoutExerciseList.vue'
+import CardioPlanItem from '../../components/workout/CardioPlanItem.vue'
 import WorkoutOverviewMetadata from '../../components/workout/WorkoutOverviewMetadata.vue'
 import WorkoutRecoveryLength from '../../components/workout/WorkoutRecoveryLength.vue'
 import type { WorkoutExerciseItem } from '../../components/workout/workout'
+import type { CardioTargetsValue } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -37,20 +39,35 @@ const data = useLoader(async () => {
 })
 void data.reload()
 
+const plan = computed(() => data.data.value?.workout?.exercises ?? [])
 const exercises = computed<WorkoutExerciseItem[]>(() =>
-  (data.data.value?.workout?.exercises ?? []).map((e) => ({
+  plan.value.map((e) => ({
     id: String(e.exercise_id),
     name: e.name,
     description: data.data.value?.groups.find((g) => g.code === e.muscle_group)?.name_cs ?? '',
     sets: e.sets,
     restSeconds: e.rest_seconds,
+    kind: e.kind,
   })),
 )
+const hasCardio = computed(() => plan.value.some((e) => e.kind === 'cardio'))
+
+function cardioTargets(id: string): CardioTargetsValue {
+  const e = plan.value.find((x) => String(x.exercise_id) === id)
+  return {
+    cardio_mode: e?.cardio_mode ?? 'stopwatch',
+    target_duration_seconds: e?.target_duration_seconds ?? null,
+    target_speed_kmh: e?.target_speed_kmh ?? null,
+    target_incline_pct: e?.target_incline_pct ?? null,
+    target_level: e?.target_level ?? null,
+  }
+}
 
 const summary = computed(() => {
   const o = data.data.value?.overview
   if (!o) return ''
-  return `${o.total_sets} sérií · ${duration(o.estimated_duration_seconds)} · ~${num(o.estimated_energy_kcal, 0)} kcal`
+  const sets = o.total_sets > 0 || !hasCardio.value ? `${o.total_sets} sérií · ` : ''
+  return `${sets}${duration(o.estimated_duration_seconds)} · ~${num(o.estimated_energy_kcal, 0)} kcal`
 })
 
 const defaultDays = computed(() => Math.round((details.value?.default_recovery_hours ?? 72) / 24))
@@ -123,7 +140,11 @@ async function archive() {
         </p>
 
         <section class="card">
-          <WorkoutExerciseList :exercises="exercises" mode="overview" label="Cviky, série a pauzy" />
+          <WorkoutExerciseList :exercises="exercises" mode="overview" label="Cviky, série a pauzy">
+            <template #cardio="{ exercise }">
+              <CardioPlanItem readonly :name="exercise.name" :targets="cardioTargets(exercise.id)" />
+            </template>
+          </WorkoutExerciseList>
           <div class="form-actions">
             <AppButton :busy="busy" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start">
               {{ data.data.value.active?.workout_id === id ? 'Pokračovat v tréninku' : 'Spustit trénink' }}

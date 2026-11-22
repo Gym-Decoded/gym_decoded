@@ -124,6 +124,34 @@ export const EditRoutine: Story = {
   },
 }
 
+export const CardioSlot: Story = {
+  args: {
+    mode: 'overview',
+    exercises: [
+      { id: 'squat', name: 'Dřep', sets: 3, restSeconds: 90 },
+      { id: 'treadmill', name: 'Běžecký pás', sets: 1, restSeconds: 0, kind: 'cardio' },
+      { id: 'push-up', name: 'Kliky', sets: 3, restSeconds: 90 },
+    ],
+  },
+  render: (args) => ({
+    components: { WorkoutExerciseList },
+    setup: () => ({ args }),
+    template: `
+      <WorkoutExerciseList v-bind="args">
+        <template #cardio="{ exercise, index }"><p data-testid="cardio">{{ index }}: {{ exercise.name }}</p></template>
+      </WorkoutExerciseList>
+    `,
+  }),
+  play: async ({ canvas }) => {
+    // Cardio keeps its place in the routine and is rendered by the slot instead of the sets/rest row.
+    const rows = canvas.getAllByRole('listitem')
+    await expect(rows).toHaveLength(3)
+    await expect(within(rows[1]!).getByTestId('cardio')).toHaveTextContent('1: Běžecký pás')
+    await expect(rows[1]).not.toHaveTextContent('Série')
+    await expect(rows[2]).toHaveTextContent('Kliky')
+  },
+}
+
 export const ToggleSelection: Story = {
   args: { mode: 'selection' },
   render: (args) => ({

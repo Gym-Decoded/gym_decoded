@@ -7,6 +7,8 @@ export interface WorkoutExerciseItem {
   restSeconds: number
   /** Whether the exercise is picked in the selection mode. */
   selected?: boolean
+  /** Cardio items are rendered through the list's `cardio` slot, keeping their place in the routine. */
+  kind?: 'strength' | 'cardio'
 }
 
 /** Illustrative routine from the Figma design. */

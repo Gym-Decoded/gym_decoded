@@ -5,6 +5,19 @@ import { unwrap } from '../errors'
 export type Exercise = Tables<'exercises'>
 export type MuscleGroup = Tables<'muscle_groups'>
 export type SessionStatus = Database['public']['Enums']['workout_session_status']
+export type ExerciseKind = 'strength' | 'cardio'
+export type CardioType = 'walk_run' | 'other'
+export type CardioMode = 'stopwatch' | 'timer'
+export type CardioEntry = Tables<'workout_cardio_entries'>
+
+/** Optional cardio targets shared by the routine and the running session. */
+export interface CardioTargets {
+  cardio_mode: CardioMode
+  target_duration_seconds: number | null
+  target_speed_kmh: number | null
+  target_incline_pct: number | null
+  target_level: number | null
+}
 
 export interface WorkoutOverview {
   workout_id: number
@@ -23,10 +36,11 @@ export interface WorkoutOverview {
   recovery_remaining_seconds: number
 }
 
-export interface PlanExercise {
+export interface PlanExercise extends Partial<CardioTargets> {
   exercise_id: number
   name: string
   muscle_group: string
+  kind?: ExerciseKind
   sets: number
   rest_seconds: number
 }
@@ -50,7 +64,14 @@ export interface SessionExercise {
   target_reps: number | null
   completed_at: string | null
   skipped: boolean
+  kind: ExerciseKind
+  cardio_mode: CardioMode | null
+  target_duration_seconds: number | null
+  target_speed_kmh: number | null
+  target_incline_pct: number | null
+  target_level: number | null
   sets: SessionSet[]
+  cardio: CardioEntry | null
 }
 
 export interface SessionPayload {
@@ -87,6 +108,8 @@ export interface ExerciseInput {
   muscle_group: string
   equipment: string | null
   description: string | null
+  kind?: ExerciseKind
+  cardio_type?: CardioType | null
 }
 
 export async function createExercise(input: ExerciseInput): Promise<Exercise> {
@@ -107,18 +130,33 @@ export async function getWorkout(id: number) {
   const rows = unwrap(
     await supabase
       .from('workout_exercises')
-      .select('exercise_id, sets, rest_seconds, position, exercises(name, muscle_group)')
+      .select(
+        'exercise_id, sets, rest_seconds, position, cardio_mode, target_duration_seconds, target_speed_kmh, target_incline_pct, target_level, exercises(name, muscle_group, kind)',
+      )
       .eq('workout_id', id)
       .order('position')
       .order('id'),
   )
-  const exercises: PlanExercise[] = (rows ?? []).map((r) => ({
-    exercise_id: r.exercise_id,
-    name: r.exercises?.name ?? 'Cvik',
-    muscle_group: r.exercises?.muscle_group ?? '',
-    sets: r.sets,
-    rest_seconds: r.rest_seconds,
-  }))
+  const exercises: PlanExercise[] = (rows ?? []).map((r) => {
+    const kind = (r.exercises?.kind ?? 'strength') as ExerciseKind
+    return {
+      exercise_id: r.exercise_id,
+      name: r.exercises?.name ?? 'Cvik',
+      muscle_group: r.exercises?.muscle_group ?? '',
+      kind,
+      sets: r.sets,
+      rest_seconds: r.rest_seconds,
+      ...(kind === 'cardio'
+        ? {
+            cardio_mode: (r.cardio_mode ?? 'stopwatch') as CardioMode,
+            target_duration_seconds: r.target_duration_seconds,
+            target_speed_kmh: r.target_speed_kmh,
+            target_incline_pct: r.target_incline_pct,
+            target_level: r.target_level,
+          }
+        : {}),
+    }
+  })
   return { workout, exercises }
 }
 
@@ -128,7 +166,18 @@ export async function saveWorkout(requestId: string, id: number | null, name: st
       // JSON null creates a new routine; the generated type does not model nullable SQL arguments.
       p_workout_id: id as number,
       p_name: name,
-      p_exercises: exercises.map((e) => ({ exercise_id: e.exercise_id, sets: e.sets, rest_seconds: e.rest_seconds })),
+      p_exercises: exercises.map((e) =>
+        e.kind === 'cardio'
+          ? {
+              exercise_id: e.exercise_id,
+              cardio_mode: e.cardio_mode ?? 'stopwatch',
+              target_duration_seconds: e.target_duration_seconds ?? null,
+              target_speed_kmh: e.target_speed_kmh ?? null,
+              target_incline_pct: e.target_incline_pct ?? null,
+              target_level: e.target_level ?? null,
+            }
+          : { exercise_id: e.exercise_id, sets: e.sets, rest_seconds: e.rest_seconds },
+      ),
       p_client_request_id: requestId,
     }),
   ) as number
@@ -171,6 +220,30 @@ export async function logSet(sessionExerciseId: number, setNumber: number, loadK
 
 export async function completeExercise(sessionExerciseId: number, skipped: boolean) {
   return unwrap(await supabase.rpc('complete_session_exercise', { p_session_exercise_id: sessionExerciseId, p_skipped: skipped }))
+}
+
+export interface CardioInput {
+  duration_seconds: number
+  speed_kmh: number | null
+  incline_pct: number | null
+  level: number | null
+  avg_heart_rate: number | null
+  distance_km: number | null
+}
+
+/** Saves the measured block (replacing an earlier one); the server computes distance and energy and completes the exercise. */
+export async function logCardio(sessionExerciseId: number, input: CardioInput): Promise<CardioEntry> {
+  return unwrap(
+    await supabase.rpc('log_cardio', {
+      p_session_exercise_id: sessionExerciseId,
+      p_duration_seconds: input.duration_seconds,
+      p_speed_kmh: input.speed_kmh ?? undefined,
+      p_incline_pct: input.incline_pct ?? undefined,
+      p_level: input.level ?? undefined,
+      p_avg_heart_rate: input.avg_heart_rate ?? undefined,
+      p_distance_km: input.distance_km ?? undefined,
+    }),
+  ) as CardioEntry
 }
 
 export async function pauseSession(id: number): Promise<SessionPayload> {

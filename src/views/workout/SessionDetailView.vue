@@ -10,7 +10,8 @@ import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { formatDate, formatDateTime } from '../../lib/dates'
-import { duration, num, parseDecimal } from '../../lib/format'
+import { clock, duration, num, parseDecimal } from '../../lib/format'
+import { ENERGY_METHOD_LABELS } from '../../components/workout/cardio'
 import { deleteSession, deleteSet, getSession, updateSet, type SessionSet } from '../../lib/api/workouts'
 
 const route = useRoute()
@@ -99,9 +100,22 @@ async function removeSession() {
         <section v-for="e in detail.data.value.exercises" :key="e.id" class="card">
           <div class="row-between">
             <h2 class="text-body-md-semibold">{{ e.name }}</h2>
-            <span class="muted text-body-xs">plán {{ e.planned_sets }} sérií<template v-if="e.skipped"> · přeskočeno</template></span>
+            <span v-if="e.kind === 'cardio'" class="muted text-body-xs">kardio<template v-if="e.skipped"> · přeskočeno</template></span>
+            <span v-else class="muted text-body-xs">plán {{ e.planned_sets }} sérií<template v-if="e.skipped"> · přeskočeno</template></span>
           </div>
-          <p v-if="!e.sets.length" class="muted text-body-sm">Bez zapsaných sérií.</p>
+          <template v-if="e.kind === 'cardio'">
+            <p v-if="!e.cardio" class="muted text-body-sm">Bez naměřeného času.</p>
+            <dl v-else class="cardio-result text-body-sm">
+              <div><dt>Čas</dt><dd>{{ clock(e.cardio.duration_seconds) }}</dd></div>
+              <div v-if="e.cardio.distance_km != null"><dt>Vzdálenost</dt><dd>{{ num(e.cardio.distance_km, 2) }} km</dd></div>
+              <div v-if="e.cardio.speed_kmh != null"><dt>Rychlost</dt><dd>{{ num(e.cardio.speed_kmh) }} km/h</dd></div>
+              <div v-if="e.cardio.incline_pct != null"><dt>Sklon</dt><dd>{{ num(e.cardio.incline_pct) }} %</dd></div>
+              <div v-if="e.cardio.level != null"><dt>Úroveň</dt><dd>{{ e.cardio.level }}</dd></div>
+              <div v-if="e.cardio.avg_heart_rate != null"><dt>Průměrný tep</dt><dd>{{ e.cardio.avg_heart_rate }} tepů/min</dd></div>
+              <div><dt>Energie</dt><dd>~{{ num(e.cardio.energy_kcal, 0) }} kcal <span class="muted text-body-xs">({{ ENERGY_METHOD_LABELS[e.cardio.energy_method] ?? '' }})</span></dd></div>
+            </dl>
+          </template>
+          <p v-else-if="!e.sets.length" class="muted text-body-sm">Bez zapsaných sérií.</p>
           <table v-else class="data-table text-body-sm">
             <thead>
               <tr><th scope="col">Série</th><th scope="col">Zátěž</th><th scope="col">Opakování</th><th scope="col">e1RM</th><th scope="col"><span class="visually-hidden">Akce</span></th></tr>
@@ -143,3 +157,22 @@ async function removeSession() {
     </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.cardio-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-md) var(--space-lg);
+  margin: 0;
+}
+
+.cardio-result dt {
+  color: var(--color-neutral-strong);
+  font-size: 12px;
+}
+
+.cardio-result dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+</style>

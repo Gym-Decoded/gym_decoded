@@ -4,6 +4,7 @@ import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
+import ExerciseKindFields, { type CardioTypeValue, type ExerciseKindValue } from '../../components/workout/ExerciseKindFields.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
@@ -15,13 +16,21 @@ const groups = useLoader(getMuscleGroups)
 void exercises.reload()
 void groups.reload()
 
-const form = reactive({ id: null as number | null, name: '', muscle: '' })
+const form = reactive({
+  id: null as number | null,
+  name: '',
+  muscle: '',
+  kind: 'strength' as ExerciseKindValue,
+  cardioType: 'other' as CardioTypeValue,
+})
 const error = ref<string | null>(null)
 const busy = ref(false)
 
 function edit(e: Exercise) {
   form.id = e.id
   form.name = e.name
+  form.kind = e.kind === 'cardio' ? 'cardio' : 'strength'
+  form.cardioType = e.cardio_type === 'walk_run' ? 'walk_run' : 'other'
   form.muscle = e.muscle_group
 }
 
@@ -29,18 +38,26 @@ function reset() {
   form.id = null
   form.name = ''
   form.muscle = ''
+  form.kind = 'strength'
+  form.cardioType = 'other'
 }
 
 async function save() {
   error.value = null
   if (!form.name.trim() || form.name.length > 80 || !form.muscle) {
-    error.value = 'Zadej název (max. 80 znaků) a partii.'
+    error.value = form.kind === 'cardio' ? 'Zadej název (max. 80 znaků).' : 'Zadej název (max. 80 znaků) a partii.'
     return
   }
   busy.value = true
+  const input = {
+    name: form.name.trim(),
+    muscle_group: form.muscle,
+    kind: form.kind,
+    cardio_type: form.kind === 'cardio' ? form.cardioType : null,
+  }
   try {
-    if (form.id) await updateExercise(form.id, { name: form.name.trim(), muscle_group: form.muscle })
-    else await createExercise({ name: form.name.trim(), muscle_group: form.muscle, equipment: null, description: null })
+    if (form.id) await updateExercise(form.id, input)
+    else await createExercise({ ...input, equipment: null, description: null })
     reset()
     await exercises.reload()
   } catch (e) {
@@ -69,13 +86,7 @@ const groupName = (code: string) => groups.data.value?.find((g) => g.code === co
     <form class="card" novalidate @submit.prevent="save">
       <h2 class="text-body-md-semibold">{{ form.id ? 'Upravit cvik' : 'Nový vlastní cvik' }}</h2>
       <AppField v-model="form.name" label="Název" :maxlength="80" />
-      <label class="stack-sm">
-        <span class="text-body-sm-semibold">Partie</span>
-        <select v-model="form.muscle" class="select">
-          <option value="" disabled>Vyber partii</option>
-          <option v-for="g in groups.data.value ?? []" :key="g.code" :value="g.code">{{ g.name_cs }}</option>
-        </select>
-      </label>
+      <ExerciseKindFields v-model:kind="form.kind" v-model:cardio-type="form.cardioType" v-model:muscle="form.muscle" :groups="groups.data.value ?? []" />
       <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
       <div class="form-actions">
         <AppButton type="submit" :busy="busy">{{ form.id ? 'Uložit' : 'Přidat cvik' }}</AppButton>
@@ -88,7 +99,7 @@ const groupName = (code: string) => groups.data.value?.find((g) => g.code === co
         <li v-for="e in exercises.data.value" :key="e.id" class="list-row">
           <span>
             <span class="text-body-sm-semibold">{{ e.name }}</span>
-            <span class="muted text-body-xs"> · {{ groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
+            <span class="muted text-body-xs"> · {{ e.kind === 'cardio' ? (e.cardio_type === 'walk_run' ? 'Kardio · chůze/běh' : 'Kardio') : groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
           </span>
           <span class="row">
             <button type="button" class="link-button text-body-sm" @click="edit(e)">Upravit</button>

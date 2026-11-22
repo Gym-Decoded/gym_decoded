@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ExerciseLoadInput from '../../components/workout/ExerciseLoadInput.vue'
+import CardioTracker from '../../components/workout/CardioTracker.vue'
+import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -19,6 +21,7 @@ import {
   getActiveSession,
   getSession,
   getWorkoutsOverview,
+  logCardio,
   logSet,
   pauseSession,
   resumeSession,
@@ -135,6 +138,35 @@ async function finishExercise(skipped: boolean) {
   if (!ex) return
   await act(() => completeExercise(ex.id, skipped))
   skipRest()
+  if (ex.kind === 'cardio') clearCardioClock(ex.id)
+  await session.reload()
+}
+
+// Cardio: the stopwatch survives reloads in user storage, keyed by the session exercise.
+const cardioKey = (id: number) => `cardio-${id}`
+const cardioClock = ref<CardioClock>({ ...STOPPED_CLOCK })
+watch(
+  () => (current.value?.kind === 'cardio' ? current.value.id : null),
+  (id) => {
+    cardioClock.value = id ? (readUserItem<CardioClock>(userId.value ?? undefined, cardioKey(id)) ?? { ...STOPPED_CLOCK }) : { ...STOPPED_CLOCK }
+  },
+  { immediate: true },
+)
+watch(cardioClock, (value) => {
+  const ex = current.value
+  if (ex?.kind === 'cardio') writeUserItem(userId.value ?? undefined, cardioKey(ex.id), value)
+})
+
+function clearCardioClock(id: number) {
+  writeUserItem(userId.value ?? undefined, cardioKey(id), null)
+}
+
+async function saveCardio(result: CardioResult) {
+  const ex = current.value
+  if (!ex) return
+  const saved = await act(() => logCardio(ex.id, result))
+  if (!saved) return
+  clearCardioClock(ex.id)
   await session.reload()
 }
 
@@ -175,6 +207,16 @@ async function end(aborted: boolean) {
 }
 
 const incomplete = computed(() => (s.value?.exercises ?? []).filter((e) => !e.completed_at).length)
+
+function finishedSummary(p: SessionPayload): string {
+  const sets = p.exercises.reduce((n, e) => n + e.sets.length, 0)
+  const cardioSeconds = p.exercises.reduce((n, e) => n + (e.cardio?.duration_seconds ?? 0), 0)
+  const parts = [`Délka ${duration(p.duration_seconds)}`]
+  if (sets || !cardioSeconds) parts.push(`${sets} sérií`)
+  if (cardioSeconds) parts.push(`kardio ${duration(cardioSeconds)}`)
+  if (p.energy_kcal) parts.push(`~${num(p.energy_kcal, 0)} kcal`)
+  return parts.join(' · ')
+}
 </script>
 
 <template>
@@ -183,7 +225,7 @@ const incomplete = computed(() => (s.value?.exercises ?? []).filter((e) => !e.co
 
     <section v-if="finished" class="card" role="status">
       <h2 class="text-body-lg-semibold">{{ finished.status === 'completed' ? 'Trénink dokončen' : 'Trénink ukončen předčasně' }}</h2>
-      <p class="text-body-sm">Délka {{ duration(finished.duration_seconds) }} · {{ finished.exercises.reduce((n, e) => n + e.sets.length, 0) }} sérií<template v-if="finished.energy_kcal"> · ~{{ num(finished.energy_kcal, 0) }} kcal</template></p>
+      <p class="text-body-sm">{{ finishedSummary(finished) }}</p>
       <p v-if="recoveryText" class="text-body-sm">{{ recoveryText }}</p>
       <p v-else-if="finished.status === 'aborted'" class="muted text-body-sm">Předčasně ukončený trénink nespouští odpočet regenerace.</p>
       <div class="form-actions">
@@ -222,7 +264,26 @@ const incomplete = computed(() => (s.value?.exercises ?? []).filter((e) => !e.co
           <AppButton variant="secondary" @click="skipRest">Přeskočit pauzu</AppButton>
         </section>
 
-        <section v-if="current" class="card" aria-labelledby="current-title">
+        <section v-if="current && current.kind === 'cardio'" class="card" aria-labelledby="current-title">
+          <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }} · kardio</p>
+          <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
+          <p class="text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
+          <CardioTracker
+            :key="current.id"
+            v-model:clock="cardioClock"
+            :name="current.name"
+            :mode="current.cardio_mode ?? 'stopwatch'"
+            :target-seconds="current.target_duration_seconds"
+            :target-speed-kmh="current.target_speed_kmh"
+            :target-incline-pct="current.target_incline_pct"
+            :target-level="current.target_level"
+            :disabled="s.status === 'paused'"
+            :busy="busy"
+            @save="saveCardio"
+            @skip="finishExercise(true)"
+          />
+        </section>
+        <section v-else-if="current" class="card" aria-labelledby="current-title">
           <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }}</p>
           <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
           <p class="text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ current.rest_seconds }} s</p>

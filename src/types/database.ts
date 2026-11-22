@@ -173,10 +173,12 @@ export type Database = {
       exercises: {
         Row: {
           archived_at: string | null;
+          cardio_type: string | null;
           created_at: string;
           description: string | null;
           equipment: string | null;
           id: number;
+          kind: string;
           met: number;
           muscle_group: string;
           name: string;
@@ -189,10 +191,12 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           archived_at?: string | null;
+          cardio_type?: string | null;
           created_at?: string;
           description?: string | null;
           equipment?: string | null;
           id?: never;
+          kind?: string;
           met?: number;
           muscle_group: string;
           name: string;
@@ -204,10 +208,12 @@ export type Database = {
         };
         Update: {
           archived_at?: string | null;
+          cardio_type?: string | null;
           created_at?: string;
           description?: string | null;
           equipment?: string | null;
           id?: never;
+          kind?: string;
           met?: number;
           muscle_group?: string;
           name?: string;
@@ -2127,41 +2133,123 @@ export type Database = {
           },
         ];
       };
+      workout_cardio_entries: {
+        Row: {
+          avg_heart_rate: number | null;
+          completed_at: string;
+          distance_km: number | null;
+          duration_seconds: number;
+          energy_kcal: number;
+          energy_method: string;
+          exercise_id: number | null;
+          id: number;
+          incline_pct: number | null;
+          level: number | null;
+          performed_on: string;
+          session_exercise_id: number;
+          speed_kmh: number | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          avg_heart_rate?: number | null;
+          completed_at?: string;
+          distance_km?: number | null;
+          duration_seconds: number;
+          energy_kcal: number;
+          energy_method: string;
+          exercise_id?: number | null;
+          id?: never;
+          incline_pct?: number | null;
+          level?: number | null;
+          performed_on: string;
+          session_exercise_id: number;
+          speed_kmh?: number | null;
+          user_id?: string;
+        };
+        Update: {
+          avg_heart_rate?: number | null;
+          completed_at?: string;
+          distance_km?: number | null;
+          duration_seconds?: number;
+          energy_kcal?: number;
+          energy_method?: string;
+          exercise_id?: number | null;
+          id?: never;
+          incline_pct?: number | null;
+          level?: number | null;
+          performed_on?: string;
+          session_exercise_id?: number;
+          speed_kmh?: number | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workout_cardio_entries_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "exercises";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workout_cardio_entries_session_exercise_fkey";
+            columns: ["session_exercise_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_session_exercises";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       workout_exercises: {
         Row: {
+          cardio_mode: string | null;
           created_at: string;
           exercise_id: number;
           id: number;
           position: number;
           rest_seconds: number;
           sets: number;
+          target_duration_seconds: number | null;
+          target_incline_pct: number | null;
+          target_level: number | null;
           target_load_kg: number | null;
           target_reps: number | null;
+          target_speed_kmh: number | null;
           user_id: string;
           workout_id: number;
         };
         ComputedFields: never;
         Insert: {
+          cardio_mode?: string | null;
           created_at?: string;
           exercise_id: number;
           id?: never;
           position?: number;
           rest_seconds?: number;
           sets?: number;
+          target_duration_seconds?: number | null;
+          target_incline_pct?: number | null;
+          target_level?: number | null;
           target_load_kg?: number | null;
           target_reps?: number | null;
+          target_speed_kmh?: number | null;
           user_id?: string;
           workout_id: number;
         };
         Update: {
+          cardio_mode?: string | null;
           created_at?: string;
           exercise_id?: number;
           id?: never;
           position?: number;
           rest_seconds?: number;
           sets?: number;
+          target_duration_seconds?: number | null;
+          target_incline_pct?: number | null;
+          target_level?: number | null;
           target_load_kg?: number | null;
           target_reps?: number | null;
+          target_speed_kmh?: number | null;
           user_id?: string;
           workout_id?: number;
         };
@@ -2184,43 +2272,64 @@ export type Database = {
       };
       workout_session_exercises: {
         Row: {
+          cardio_mode: string | null;
+          cardio_type: string | null;
           completed_at: string | null;
           exercise_id: number | null;
           id: number;
+          kind: string;
           name: string;
           planned_sets: number;
           position: number;
           rest_seconds: number;
           session_id: number;
           skipped: boolean;
+          target_duration_seconds: number | null;
+          target_incline_pct: number | null;
+          target_level: number | null;
           target_reps: number | null;
+          target_speed_kmh: number | null;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
+          cardio_mode?: string | null;
+          cardio_type?: string | null;
           completed_at?: string | null;
           exercise_id?: number | null;
           id?: never;
+          kind?: string;
           name: string;
           planned_sets?: number;
           position?: number;
           rest_seconds?: number;
           session_id: number;
           skipped?: boolean;
+          target_duration_seconds?: number | null;
+          target_incline_pct?: number | null;
+          target_level?: number | null;
           target_reps?: number | null;
+          target_speed_kmh?: number | null;
           user_id?: string;
         };
         Update: {
+          cardio_mode?: string | null;
+          cardio_type?: string | null;
           completed_at?: string | null;
           exercise_id?: number | null;
           id?: never;
+          kind?: string;
           name?: string;
           planned_sets?: number;
           position?: number;
           rest_seconds?: number;
           session_id?: number;
           skipped?: boolean;
+          target_duration_seconds?: number | null;
+          target_incline_pct?: number | null;
+          target_level?: number | null;
           target_reps?: number | null;
+          target_speed_kmh?: number | null;
           user_id?: string;
         };
         Relationships: [
@@ -2582,16 +2691,23 @@ export type Database = {
       complete_session_exercise: {
         Args: { p_session_exercise_id: number; p_skipped?: boolean };
         Returns: {
+          cardio_mode: string | null;
+          cardio_type: string | null;
           completed_at: string | null;
           exercise_id: number | null;
           id: number;
+          kind: string;
           name: string;
           planned_sets: number;
           position: number;
           rest_seconds: number;
           session_id: number;
           skipped: boolean;
+          target_duration_seconds: number | null;
+          target_incline_pct: number | null;
+          target_level: number | null;
           target_reps: number | null;
+          target_speed_kmh: number | null;
           user_id: string;
         };
         SetofOptions: {
@@ -2825,6 +2941,39 @@ export type Database = {
           workout_id: number;
         }[];
       };
+      log_cardio: {
+        Args: {
+          p_avg_heart_rate?: number;
+          p_distance_km?: number;
+          p_duration_seconds: number;
+          p_incline_pct?: number;
+          p_level?: number;
+          p_session_exercise_id: number;
+          p_speed_kmh?: number;
+        };
+        Returns: {
+          avg_heart_rate: number | null;
+          completed_at: string;
+          distance_km: number | null;
+          duration_seconds: number;
+          energy_kcal: number;
+          energy_method: string;
+          exercise_id: number | null;
+          id: number;
+          incline_pct: number | null;
+          level: number | null;
+          performed_on: string;
+          session_exercise_id: number;
+          speed_kmh: number | null;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "workout_cardio_entries";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       log_custom_meal: {
         Args: {
           p_client_request_id?: string;
@@ -2972,10 +3121,12 @@ export type Database = {
         Args: { p_limit?: number; p_muscle_group?: string; p_query?: string };
         Returns: {
           archived_at: string | null;
+          cardio_type: string | null;
           created_at: string;
           description: string | null;
           equipment: string | null;
           id: number;
+          kind: string;
           met: number;
           muscle_group: string;
           name: string;

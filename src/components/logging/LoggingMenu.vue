@@ -29,7 +29,6 @@ const emit = defineEmits<{
   voiceLog: [meal: LoggingMeal | null]
   scanFood: [meal: LoggingMeal | null]
   logWeight: []
-  logExercise: []
   createFood: []
   startWorkout: []
 }>()
@@ -37,7 +36,7 @@ const emit = defineEmits<{
 const meal = defineModel<LoggingMeal | null>('meal', { default: null })
 
 type MethodAction = 'scanBarcode' | 'voiceLog' | 'scanFood'
-type OptionAction = 'logWeight' | 'logExercise' | 'createFood' | 'startWorkout'
+type OptionAction = 'logWeight' | 'createFood' | 'startWorkout'
 interface Option {
   action: OptionAction
   label: string
@@ -54,10 +53,7 @@ const methods: { action: 'logFood' | MethodAction; label: string; icon: IconName
   { action: 'scanFood', label: 'Skenovat jídlo', icon: 'burger', color: 'var(--color-nutrient-proteins)' },
 ]
 
-const options: Option[] = [
-  { action: 'logWeight', label: 'Váha', icon: 'scale', color: 'var(--color-nutrient-carbs)' },
-  { action: 'logExercise', label: 'Cvičení', icon: 'fire', color: 'var(--color-nutrient-proteins)' },
-]
+const options: Option[] = [{ action: 'logWeight', label: 'Váha', icon: 'scale', color: 'var(--color-nutrient-carbs)' }]
 
 const moreOptions: Option[] = [
   { action: 'createFood', label: 'Vytvořit vlastní potravinu', icon: 'plus', color: 'var(--color-primary-main)' },
@@ -78,7 +74,6 @@ function onMethod(action: 'logFood' | MethodAction) {
 
 function onOption(action: OptionAction) {
   if (action === 'logWeight') emit('logWeight')
-  else if (action === 'logExercise') emit('logExercise')
   else if (action === 'createFood') emit('createFood')
   else emit('startWorkout')
 }

@@ -55,8 +55,9 @@ async function remove(id: string, index: number) {
     </p>
     <ul v-else ref="list" class="workout-exercise-list__items">
       <li v-for="(exercise, index) in exercises" :key="exercise.id">
+        <slot v-if="exercise.kind === 'cardio' && $slots.cardio" name="cardio" :exercise="exercise" :index="index" />
         <WorkoutSelectionRow
-          v-if="mode === 'selection'"
+          v-else-if="mode === 'selection'"
           :name="exercise.name"
           :description="exercise.description"
           :selected="exercise.selected ?? false"

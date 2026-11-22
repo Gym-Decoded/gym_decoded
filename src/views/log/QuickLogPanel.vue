@@ -42,7 +42,6 @@ function go(path: string, extra: Record<string, string | undefined> = {}) {
       @voice-log="go('/zapis/ai', { rezim: 'hlas', cast: $event ?? undefined })"
       @scan-food="go('/zapis/ai', { rezim: 'foto', cast: $event ?? undefined })"
       @log-weight="go('/zapis/vaha')"
-      @log-exercise="go('/zapis/aktivita')"
       @create-food="go('/zapis/vlastni-potravina', { cast: meal ?? undefined })"
       @start-workout="router.push('/trenink')"
     />
