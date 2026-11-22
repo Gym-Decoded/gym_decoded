@@ -2,9 +2,17 @@
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 
-export type DesktopSection = 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'shop' | 'settings'
+export type DesktopSection = 'diary' | 'workout' | 'statistics' | 'community' | 'shop' | 'settings'
 
 const active = defineModel<DesktopSection>({ default: 'diary' })
+
+/** Fired on every activation, including the already active section. */
+const emit = defineEmits<{ select: [section: DesktopSection] }>()
+
+function activate(section: DesktopSection) {
+  active.value = section
+  emit('select', section)
+}
 
 withDefaults(
   defineProps<{
@@ -32,7 +40,6 @@ interface SidebarItem {
 const items: SidebarItem[] = [
   { id: 'diary', label: 'Deník', icon: 'house', iconWidth: 22 },
   { id: 'workout', label: 'Trénink', icon: 'dumbbell', iconWidth: 22 },
-  { id: 'log', label: 'Zápis', icon: 'plus', iconWidth: 22 },
   { id: 'statistics', label: 'Statistiky', icon: 'chart', iconWidth: 22 },
   { id: 'community', label: 'Community', icon: 'community', iconWidth: 22 },
   { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive', compact: true },
@@ -57,7 +64,7 @@ const items: SidebarItem[] = [
         ]"
         :aria-current="active === item.id ? 'page' : undefined"
         :data-section="item.id"
-        @click="active = item.id"
+        @click="activate(item.id)"
       >
         <AppIcon :name="active === item.id ? item.icon : (item.inactiveIcon ?? item.icon)" :width="item.iconWidth" />
         <span class="desktop-sidebar__label">{{ item.label }}</span>

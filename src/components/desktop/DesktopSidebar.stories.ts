@@ -13,7 +13,7 @@ const meta = {
   argTypes: {
     modelValue: {
       control: 'select',
-      options: ['diary', 'workout', 'log', 'statistics', 'community', 'shop', 'settings'],
+      options: ['diary', 'workout', 'statistics', 'community', 'shop', 'settings'],
     },
   },
   args: { modelValue: 'diary', 'onUpdate:modelValue': fn() },
@@ -45,12 +45,12 @@ export const Denik: Story = {
     await expect(canvas.getByText('Tvůj prostor pro pokrok')).toBeInTheDocument()
     await expect(canvas.getByText('Každý den o krok dál.')).toBeInTheDocument()
     await expect(canvas.getByRole('navigation', { name: 'Hlavní navigace' })).toBeInTheDocument()
-    await expect(canvas.getAllByRole('button')).toHaveLength(7)
+    await expect(canvas.getAllByRole('button')).toHaveLength(6)
     await expectActive(canvasElement, 'Deník', 'house')
     const shop = canvas.getByRole('button', { name: 'Obchod' })
     await expect(shop.querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
     const order = [...canvasElement.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))
-    await expect(order).toEqual(['diary', 'workout', 'log', 'statistics', 'community', 'shop', 'settings'])
+    await expect(order).toEqual(['diary', 'workout', 'statistics', 'community', 'shop', 'settings'])
     const workout = canvas.getByRole('button', { name: 'Trénink' })
     await expect(getComputedStyle(workout).color).toBe(MUTED)
     await expect(getComputedStyle(workout).backgroundColor).toBe('rgba(0, 0, 0, 0)')
@@ -64,12 +64,6 @@ export const Trenink: Story = {
   name: 'Trénink',
   args: { modelValue: 'workout' },
   play: async ({ canvasElement }) => expectActive(canvasElement, 'Trénink', 'dumbbell'),
-}
-
-export const Zapis: Story = {
-  name: 'Zápis',
-  args: { modelValue: 'log' },
-  play: async ({ canvasElement }) => expectActive(canvasElement, 'Zápis', 'plus'),
 }
 
 export const Statistiky: Story = {

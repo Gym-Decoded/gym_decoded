@@ -56,6 +56,14 @@ export const Carb: Story = {
   },
 }
 
+export const Fill: Story = {
+  args: { macro: 'carb', current: 122, goal: 286, fill: true },
+  decorators: [() => ({ template: '<div style="width: 240px"><story /></div>' })],
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('progressbar', { name: 'Sacharidy' }).getBoundingClientRect().width).toBe(240)
+  },
+}
+
 export const GoalExceeded: Story = {
   args: { macro: 'protein', current: 180, goal: 159 },
   play: async ({ canvas }) => {

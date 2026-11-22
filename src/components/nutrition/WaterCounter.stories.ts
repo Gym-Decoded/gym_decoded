@@ -101,6 +101,22 @@ export const AddableUntilGoal: Story = {
   },
 }
 
+export const HighGoalFitsNarrowCard: Story = {
+  args: { amountMl: 750, goalMl: 3150 },
+  decorators: [() => ({ template: '<div style="width: 220px"><story /></div>' })],
+  play: async ({ canvas, canvasElement }) => {
+    await expect(drops(canvasElement)).toEqual({ filled: 3, empty: 10 })
+    const region = canvas.getByRole('region', { name: 'Pitný režim' }).getBoundingClientRect()
+    const row = canvasElement.querySelector<HTMLElement>('.water-counter__drops')!.getBoundingClientRect()
+    const all = [...canvasElement.querySelectorAll<HTMLElement>('.water-counter__drop')]
+    const last = all.at(-1)!.getBoundingClientRect()
+    await expect(row.right).toBeLessThan(region.right)
+    await expect(last.right).toBeLessThanOrEqual(row.right)
+    await expect(last.width).toBeGreaterThan(0)
+    await expect(last.width).toBeLessThan(16)
+  },
+}
+
 export const CustomGlass: Story = {
   args: { amountMl: 1000, goalMl: 3000, glassMl: 500 },
   play: async ({ canvas, canvasElement }) => {

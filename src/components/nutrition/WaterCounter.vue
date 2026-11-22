@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import AppIcon from '../base/AppIcon.vue'
+import { iconUrl } from '../base/icons'
 
 const amountMl = defineModel<number>('amountMl', { default: 1250 })
 
@@ -32,6 +32,9 @@ const totalDrops = computed(() => Math.max(1, Math.ceil(props.goalMl / props.gla
 const filledDrops = computed(() => Math.min(totalDrops.value, Math.floor(amountMl.value / props.glassMl)))
 const goalReached = computed(() => amountMl.value >= props.goalMl)
 
+const dropMask = `url("${iconUrl('droplet')}") center / 100% 100% no-repeat`
+const dropsStyle = computed(() => ({ '--drop-count': totalDrops.value, '--drop-mask': dropMask }))
+
 const litersFormat = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 2 })
 const liters = (ml: number) => litersFormat.format(ml / 1000)
 
@@ -47,11 +50,10 @@ function add() {
       <h3 class="water-counter__title text-body-md-semibold">{{ title }}</h3>
       <p class="water-counter__amount text-body-sm-semibold">{{ liters(amountMl) }} / {{ liters(goalMl) }} l</p>
     </div>
-    <div class="water-counter__drops" role="img" :aria-label="`${filledDrops} z ${totalDrops} sklenic`">
-      <AppIcon
+    <div class="water-counter__drops" role="img" :aria-label="`${filledDrops} z ${totalDrops} sklenic`" :style="dropsStyle">
+      <span
         v-for="index in totalDrops"
         :key="index"
-        name="droplet"
         class="water-counter__drop"
         :class="index <= filledDrops ? 'water-counter__drop--filled' : 'water-counter__drop--empty'"
       />
@@ -105,15 +107,22 @@ function add() {
   white-space: nowrap;
 }
 
+/* Drops are 16 px wide when they fit and shrink evenly for high goals, so they never overflow the card. */
 .water-counter__drops {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(var(--drop-count), minmax(0, 16px));
   justify-content: space-between;
-  gap: var(--space-md);
+  align-items: center;
+  column-gap: var(--space-xs);
 }
 
 .water-counter__drop {
+  width: 100%;
+  aspect-ratio: 16 / 22;
+  background-color: currentColor;
   color: var(--color-primary-main);
+  mask: var(--drop-mask);
+  -webkit-mask: var(--drop-mask);
 }
 
 .water-counter__drop--empty {

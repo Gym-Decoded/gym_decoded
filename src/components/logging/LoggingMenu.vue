@@ -28,15 +28,24 @@ const emit = defineEmits<{
   scanBarcode: [meal: LoggingMeal | null]
   voiceLog: [meal: LoggingMeal | null]
   scanFood: [meal: LoggingMeal | null]
-  logWater: []
   logWeight: []
   logExercise: []
+  createFood: []
+  startWorkout: []
 }>()
 
 const meal = defineModel<LoggingMeal | null>('meal', { default: null })
 
 type MethodAction = 'scanBarcode' | 'voiceLog' | 'scanFood'
-type OptionAction = 'logWater' | 'logWeight' | 'logExercise'
+type OptionAction = 'logWeight' | 'logExercise' | 'createFood' | 'startWorkout'
+interface Option {
+  action: OptionAction
+  label: string
+  icon: IconName
+  color: string
+  /** Rendered icon width in px; natural size when omitted. */
+  iconWidth?: number
+}
 
 const methods: { action: 'logFood' | MethodAction; label: string; icon: IconName; color: string }[] = [
   { action: 'logFood', label: 'Zapsat jídlo', icon: 'magnifying', color: 'var(--color-primary-main)' },
@@ -45,10 +54,14 @@ const methods: { action: 'logFood' | MethodAction; label: string; icon: IconName
   { action: 'scanFood', label: 'Skenovat jídlo', icon: 'burger', color: 'var(--color-nutrient-proteins)' },
 ]
 
-const options: { action: OptionAction; label: string; icon: IconName; color: string }[] = [
-  { action: 'logWater', label: 'Voda', icon: 'droplet', color: 'var(--color-primary-main)' },
+const options: Option[] = [
   { action: 'logWeight', label: 'Váha', icon: 'scale', color: 'var(--color-nutrient-carbs)' },
   { action: 'logExercise', label: 'Cvičení', icon: 'fire', color: 'var(--color-nutrient-proteins)' },
+]
+
+const moreOptions: Option[] = [
+  { action: 'createFood', label: 'Vytvořit vlastní potravinu', icon: 'plus', color: 'var(--color-primary-main)' },
+  { action: 'startWorkout', label: 'Spustit silový trénink', icon: 'dumbbell', color: 'var(--color-nutrient-fats)', iconWidth: 28 },
 ]
 
 function onMethod(action: 'logFood' | MethodAction) {
@@ -64,15 +77,16 @@ function onMethod(action: 'logFood' | MethodAction) {
 }
 
 function onOption(action: OptionAction) {
-  if (action === 'logWater') emit('logWater')
-  else if (action === 'logWeight') emit('logWeight')
-  else emit('logExercise')
+  if (action === 'logWeight') emit('logWeight')
+  else if (action === 'logExercise') emit('logExercise')
+  else if (action === 'createFood') emit('createFood')
+  else emit('startWorkout')
 }
 </script>
 
 <template>
   <section class="logging-menu" :aria-label="title">
-    <div class="logging-menu__handle" aria-hidden="true">
+    <div class="logging-menu__handle" data-sheet-handle aria-hidden="true">
       <span class="logging-menu__handle-bar" />
     </div>
 
@@ -102,25 +116,38 @@ function onOption(action: OptionAction) {
       </button>
     </div>
 
-    <div class="logging-menu__options">
-      <button
-        v-for="option in options"
-        :key="option.action"
-        type="button"
-        class="logging-menu__option"
-        @click="onOption(option.action)"
-      >
-        <span class="logging-menu__option-icon" :style="{ color: option.color }">
-          <AppIcon :name="option.icon" />
-        </span>
-        <span class="logging-menu__option-label text-body-sm-semibold">{{ option.label }}</span>
-        <AppIcon class="logging-menu__chevron" name="arrow-sm" />
-      </button>
+    <div v-for="(group, index) in [options, moreOptions]" :key="index" class="logging-menu__group">
+      <h3 v-if="index === 1" class="logging-menu__group-title text-body-sm-semibold">Další možnosti</h3>
+      <div class="logging-menu__options">
+        <button
+          v-for="option in group"
+          :key="option.action"
+          type="button"
+          class="logging-menu__option"
+          @click="onOption(option.action)"
+        >
+          <span class="logging-menu__option-icon" :style="{ color: option.color }">
+            <AppIcon :name="option.icon" :width="option.iconWidth" />
+          </span>
+          <span class="logging-menu__option-label text-body-sm-semibold">{{ option.label }}</span>
+          <AppIcon class="logging-menu__chevron" name="arrow-sm" />
+        </button>
+      </div>
     </div>
   </section>
 </template>
 
 <style scoped>
+.logging-menu__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.logging-menu__group-title {
+  color: var(--color-neutral-muted);
+}
+
 .logging-menu {
   display: flex;
   flex-direction: column;
@@ -131,9 +158,14 @@ function onOption(action: OptionAction) {
   background: var(--color-neutral-100);
 }
 
+/* Padding (offset by negative margins) enlarges the drag area of the handle in a bottom sheet. */
 .logging-menu__handle {
   display: flex;
   justify-content: center;
+  margin: calc(-1 * var(--space-lg)) 0 -12px;
+  padding: var(--space-lg) 0 12px;
+  touch-action: none;
+  cursor: grab;
 }
 
 .logging-menu__handle-bar {

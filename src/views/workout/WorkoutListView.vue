@@ -25,13 +25,19 @@ onBeforeUnmount(clock.stop)
 const sorted = computed(() => sortByReadiness(overview.data.value ?? [], clock.now.value))
 const favoriteError = ref<string | null>(null)
 
+// The overview is a shallow ref, so the row is replaced (not mutated) for the star to re-render at once.
+function setFavoriteLocally(workoutId: number, value: boolean) {
+  const rows = overview.data.value
+  if (rows) overview.data.value = rows.map((r) => (r.workout_id === workoutId ? { ...r, is_favorite: value } : r))
+}
+
 async function toggleFavorite(w: WorkoutOverview, value: boolean) {
   favoriteError.value = null
-  w.is_favorite = value
+  setFavoriteLocally(w.workout_id, value)
   try {
     await setWorkoutFavorite(w.workout_id, value)
   } catch (e) {
-    w.is_favorite = !value
+    setFavoriteLocally(w.workout_id, !value)
     favoriteError.value = errorMessage(e)
   }
 }

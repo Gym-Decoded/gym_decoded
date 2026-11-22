@@ -1,18 +1,23 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { computed, useId } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import NutrientBar from './NutrientBar.vue'
-import type { MacroDetailGroup } from './types'
+import type { Macro, MacroDetailGroup } from './types'
 
 const expanded = defineModel<boolean>('expanded', { default: false })
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     groups?: MacroDetailGroup[]
     showLabel?: string
     hideLabel?: string
     notice?: string
     unit?: string
+    /**
+     * Macro order of the progress columns above. When set, each group is shown under its macro's column
+     * and groups marked `fullWidth` follow below as full-width rows.
+     */
+    columns?: readonly Macro[]
   }>(),
   {
     groups: () => [
@@ -47,14 +52,27 @@ withDefaults(
     hideLabel: 'Skrýt podrobnosti',
     notice: 'U některých potravin nevedeme rozšiřující údaje. Podrobné součty proto mohou být neúplné. Berte to prosím v potaz.',
     unit: 'g',
+    columns: undefined,
   },
 )
 
 const panelId = useId()
+
+// Column cells share one grid: items with the same index sit in the same row, so their bars line up
+// even when one label wraps onto more lines.
+const columnCells = computed(() =>
+  (props.columns ?? []).flatMap((macro, column) =>
+    props.groups
+      .filter((g) => g.macro === macro && !g.fullWidth)
+      .flatMap((g) => g.items)
+      .map((item, row) => ({ macro, item, column: column + 1, row: row + 1 })),
+  ),
+)
+const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.fullWidth) : props.groups))
 </script>
 
 <template>
-  <div class="macro-details" :class="{ 'macro-details--expanded': expanded }">
+  <div class="macro-details" :class="{ 'macro-details--expanded': expanded, 'macro-details--columns': columns }">
     <button
       type="button"
       class="macro-details__toggle"
@@ -66,7 +84,20 @@ const panelId = useId()
       <AppIcon name="arrow-sm" class="macro-details__arrow" />
     </button>
     <div v-show="expanded" :id="panelId" class="macro-details__panel">
-      <template v-for="group in groups" :key="group.title">
+      <div v-if="columns" class="macro-details__columns" :style="{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }">
+        <div
+          v-for="cell in columnCells"
+          :key="`${cell.macro}-${cell.item.label}`"
+          class="macro-details__cell"
+          :data-macro="cell.macro"
+          :style="{ gridColumn: cell.column, gridRow: cell.row }"
+        >
+          <span class="macro-details__item-label text-body-xs">{{ cell.item.label }}</span>
+          <NutrientBar class="macro-details__cell-bar" :macro="cell.macro" :current="cell.item.current" :goal="cell.item.goal" :label="cell.item.label" />
+          <span class="macro-details__item-amount text-body-xs-semibold">{{ cell.item.current }} / {{ cell.item.goal }} {{ unit }}</span>
+        </div>
+      </div>
+      <template v-for="group in listGroups" :key="group.title">
         <p class="macro-details__group-title text-body-xs-semibold">{{ group.title }}</p>
         <div v-for="item in group.items" :key="item.label" class="macro-details__item">
           <div class="macro-details__item-row text-body-xs">
@@ -137,6 +168,31 @@ const panelId = useId()
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+}
+
+.macro-details__columns {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+/* Bottom-aligned so a wrapped label grows upwards and the bars of one row stay level. */
+.macro-details__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  min-width: 0;
+  text-align: center;
+}
+
+.macro-details__cell .macro-details__item-label {
+  flex: none;
+}
+
+/* Fills its column like the macro bars above (same 3-column grid and gap), so it grows with the screen. */
+.macro-details__cell-bar {
+  width: 100%;
 }
 
 .macro-details__item-row {

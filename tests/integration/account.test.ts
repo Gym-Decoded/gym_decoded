@@ -20,6 +20,12 @@ describe('settings, consent and reminders', () => {
     expect(taken.error?.code).toBe('23505')
     const bad = await user.client.from('profiles').update({ username: 'Bad Name!' }).eq('id', user.id)
     expect(bad.error).not.toBeNull()
+    // Handles are 3–7 characters; sign-up shortens long e-mail names to fit.
+    expect(username.length).toBeLessThanOrEqual(7)
+    const tooLong = await user.client.from('profiles').update({ username: 'abcdefgh' }).eq('id', user.id)
+    expect(tooLong.error?.code).toBe('23514')
+    const tooShort = await user.client.from('profiles').update({ username: 'ab' }).eq('id', user.id)
+    expect(tooShort.error?.code).toBe('23514')
   })
 
   it('rejects an unknown time zone and keeps the profile private (#17)', async () => {

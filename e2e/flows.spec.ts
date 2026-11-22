@@ -21,7 +21,7 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(page.getByText(food!.name).first()).toBeVisible()
 
     await page.goto('/zapis/jidlo?cast=breakfast')
-    await page.getByRole('tab', { name: /Pití/ }).click()
+    await expect(page.getByRole('tab', { name: /Pití/ })).toHaveCount(0)
     await page.getByRole('searchbox').fill('Voda')
     await page.getByRole('link', { name: /^Voda/ }).first().click()
     await page.getByRole('button', { name: 'Přidat do deníku' }).click()
@@ -45,20 +45,84 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     const rows = await sql<{ weight_kg: string }>(`select weight_kg from public.weight_entries where user_id = $1`, [user.id])
     expect(rows.map((r) => Number(r.weight_kg))).toEqual([80.5])
   })
+
+  test('picks any day from the diary calendar and logs into it from the quick log popup', async ({ page }) => {
+    const user = await readyUser('diary-calendar-e2e')
+    await login(page, user)
+    await expect(page.getByRole('button', { name: 'Zapsat', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zápis', exact: true })).toHaveCount(0)
+
+    const picker = page.getByRole('heading', { level: 1 }).getByRole('button')
+    await picker.click()
+    await expect(picker).toHaveAttribute('aria-expanded', 'true')
+    const calendar = page.getByRole('region', { name: 'Kalendář deníku' })
+    await calendar.getByRole('button', { name: 'Předchozí měsíc' }).click()
+    await calendar.getByRole('button', { name: /^\S+ 15\. / }).click()
+    await expect(calendar).toBeHidden()
+    await expect(page).toHaveURL(/den=\d{4}-\d{2}-15/)
+    const day = new URL(page.url()).searchParams.get('den')
+
+    await page.getByRole('button', { name: 'Přidat jídlo: Oběd' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Rychlý zápis' })
+    await expect(sheet).toBeVisible()
+    await expect(sheet.getByRole('button', { name: 'Čárový kód' })).toBeVisible()
+    await sheet.getByRole('button', { name: 'Zapsat jídlo' }).click()
+    await expect(page).toHaveURL(/\/zapis\/jidlo\?/)
+    const query = new URL(page.url()).searchParams
+    expect([query.get('den'), query.get('cast')]).toEqual([day, 'lunch'])
+
+    await page.goto('/denik')
+    await page.getByRole('region', { name: 'Pohybová aktivita' }).getByRole('button', { name: '+ Přidat trénink' }).click()
+    await expect(page).toHaveURL(/\/trenink$/)
+  })
+
+  test('selects a day from the week circles and returns home from settings', async ({ page, isMobile }) => {
+    const user = await readyUser('diary-week-e2e')
+    await login(page, user)
+    const week = page.getByRole('list', { name: 'Přihlášení v týdnu' })
+    const pressed = week.getByRole('button', { pressed: true })
+    await expect(pressed).toHaveCount(1)
+    const otherName = (await week.getByRole('button', { pressed: false }).first().getAttribute('aria-label'))!
+    const other = week.getByRole('button', { name: otherName })
+    await other.click()
+    await expect(page).toHaveURL(/den=\d{4}-\d{2}-\d{2}/)
+    await expect(other).toHaveAttribute('aria-pressed', 'true')
+
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Přidat jídlo: Snídaně' }).click()
+      const sheet = page.getByRole('dialog', { name: 'Rychlý zápis' })
+      await expect(sheet).toBeVisible()
+      await expect(sheet.getByRole('button', { name: 'Voda' })).toHaveCount(0)
+      const handle = sheet.locator('[data-sheet-handle]')
+      const box = (await handle.boundingBox())!
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 })
+      await page.mouse.up()
+      await expect(sheet).toBeHidden()
+    }
+
+    await page.goto('/nastaveni')
+    if (isMobile) await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button', { name: 'Deník' }).click()
+    else await page.getByRole('link', { name: 'Deník' }).click()
+    await expect(page).toHaveURL(/\/denik$/)
+  })
 })
 
 test.describe('workout flow (#19, #20, #42)', () => {
   test('builds a routine, trains it set by set and shows the recovery countdown', async ({ page }) => {
     const user = await readyUser('workout-e2e')
     await login(page, user, '/trenink/novy')
-    await page.getByLabel('Název tréninku').fill('Push den')
+    await page.getByLabel('Název tréninku').fill('Push den hrudnikX')
+    // Workout names are limited to 16 characters.
+    await expect(page.getByLabel('Název tréninku')).toHaveValue('Push den hrudnik')
     await page.getByRole('button', { name: '+ Přidat cviky' }).click()
     await page.getByRole('button', { name: /^Vybrat cvik / }).first().click()
     await page.getByRole('button', { name: /^Přidat vybrané \(1\)/ }).click()
     await page.getByRole('button', { name: 'Uložit trénink' }).click()
     await expect(page).toHaveURL(/\/trenink\/\d+$/)
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'Push den' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Push den hrudnik' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Spustit trénink' }).click()
     await expect(page).toHaveURL(/\/trenink\/probiha/)
@@ -76,5 +140,18 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     await page.goto('/trenink')
     await expect(page.getByText(/Zbývají 3 dny|Zbývá/).first()).toBeVisible()
+
+    // The star toggles at once, without leaving the page.
+    const star = page.getByRole('button', { name: 'Oblíbený trénink' })
+    const before = await star.getAttribute('aria-pressed')
+    await star.click()
+    await expect(star).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true')
+
+    await page.goto('/trenink/historie')
+    await expect(page.getByRole('link', { name: /^Push den hrudnik/ })).toBeVisible()
+
+    // The finished workout shows up as the day's activity in the diary.
+    await page.goto('/denik')
+    await expect(page.getByRole('region', { name: 'Pohybová aktivita' }).getByRole('button', { name: /^Push den hrudnik/ })).toBeVisible()
   })
 })

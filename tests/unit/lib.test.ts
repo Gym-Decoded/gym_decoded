@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, diffDays, isIsoDate, startOfWeek, todayIn, weekday } from '../../src/lib/dates'
+import { addDays, diffDays, endOfMonth, formatMonthYear, isIsoDate, shiftMonth, startOfWeek, todayIn, weekday } from '../../src/lib/dates'
 import { parseDecimal, plural } from '../../src/lib/format'
 import { recoveryInfo, sortByReadiness } from '../../src/lib/recovery'
 import { averageOfLogged, brzycki, movingAverage } from '../../src/lib/stats'
@@ -23,6 +23,13 @@ describe('dates', () => {
   it('starts weeks on Monday (ISO)', () => {
     expect(weekday('2026-11-22')).toBe(7)
     expect(startOfWeek('2026-11-22')).toBe('2026-11-16')
+  })
+
+  it('moves between months for the diary calendar', () => {
+    expect(shiftMonth('2026-01-31', -1)).toBe('2025-12-01')
+    expect(shiftMonth('2026-11-22', 2)).toBe('2027-01-01')
+    expect(endOfMonth('2028-02-10')).toBe('2028-02-29')
+    expect(formatMonthYear('2026-11-22')).toBe('listopad 2026')
   })
 
   it('rejects impossible dates', () => {

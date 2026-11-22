@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { admin, expectAccessible, latestMail, login, readyUser } from './helpers'
+import { admin, expectAccessible, latestMail, login, readyUser, sql } from './helpers'
 
 test.describe('account and onboarding (#3, #4, #7)', () => {
   test('private pages redirect to sign-in and unknown paths show 404', async ({ page }) => {
@@ -77,7 +77,8 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
     await page.reload()
     await expect(page).toHaveURL(/\/denik/)
 
-    const { data } = await admin.from('profile_details').select('goals, height_cm, personalization_consent, onboarding_completed_at, terms_accepted_at').eq('user_id', (await admin.from('profiles').select('id').ilike('username', `${email.split('@')[0]!.replace(/[^a-z0-9_.]/g, '')}%`).single()).data!.id).single()
+    const [account] = await sql<{ id: string }>('select id from auth.users where email = $1', [email])
+    const { data } = await admin.from('profile_details').select('goals, height_cm, personalization_consent, onboarding_completed_at, terms_accepted_at').eq('user_id', account!.id).single()
     expect(data).toMatchObject({ goals: ['build_muscle'], height_cm: 170, personalization_consent: false })
     expect(data!.onboarding_completed_at).toBeTruthy()
     expect(data!.terms_accepted_at).toBeTruthy()

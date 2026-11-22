@@ -61,6 +61,39 @@ export const CustomGroups: Story = {
   },
 }
 
+export const Columns: Story = {
+  args: {
+    expanded: true,
+    columns: ['protein', 'carb', 'fat'],
+    groups: [
+      { macro: 'carb', title: 'Sacharidy', items: [{ label: 'Cukry', current: 24, goal: 50 }, { label: 'Vláknina', current: 12, goal: 30 }] },
+      { macro: 'fat', title: 'Tuky', items: [{ label: 'Nasycené mastné kyseliny', current: 6, goal: 20 }] },
+      { macro: 'protein', title: 'Další', fullWidth: true, items: [{ label: 'Sůl', current: 3, goal: 5 }] },
+    ],
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const cells = (macro: string) => [...canvasElement.querySelectorAll<HTMLElement>(`.macro-details__cell[data-macro="${macro}"]`)]
+    await expect(cells('protein')).toHaveLength(0)
+    await expect(cells('carb').map((c) => c.textContent)).toEqual([expect.stringContaining('Cukry'), expect.stringContaining('Vláknina')])
+    await expect(cells('fat')[0]).toHaveTextContent('Nasycené mastné kyseliny')
+    const columns = canvasElement.querySelector<HTMLElement>('.macro-details__columns')!
+    const carbLeft = cells('carb')[0]!.getBoundingClientRect().left
+    await expect(cells('fat')[0]!.getBoundingClientRect().left).toBeGreaterThan(carbLeft)
+    // The wrapped fat label must not push its bar below the sugar bar in the same row.
+    const sugarBar = canvas.getByRole('progressbar', { name: 'Cukry' }).getBoundingClientRect()
+    const fatBar = canvas.getByRole('progressbar', { name: 'Nasycené mastné kyseliny' }).getBoundingClientRect()
+    await expect(fatBar.top).toBe(sugarBar.top)
+    // Bars fill their column, so they grow with the available width.
+    await expect(sugarBar.width).toBe(cells('carb')[0]!.getBoundingClientRect().width)
+    // Unrelated nutrients follow the columns as a full-width row.
+    const salt = canvas.getByRole('progressbar', { name: 'Sůl' })
+    await expect(salt.getBoundingClientRect().top).toBeGreaterThan(columns.getBoundingClientRect().bottom)
+    await expect(salt.getBoundingClientRect().width).toBe(columns.getBoundingClientRect().width)
+    await expect(canvas.getByText('Další')).toBeInTheDocument()
+    await expect(canvas.queryByText('Sacharidy')).toBeNull()
+  },
+}
+
 export const ToggleWithVModel: Story = {
   args: { expanded: false },
   render: (args) => ({

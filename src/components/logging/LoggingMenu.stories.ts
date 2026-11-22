@@ -21,9 +21,10 @@ const meta = {
     onScanBarcode: fn(),
     onVoiceLog: fn(),
     onScanFood: fn(),
-    onLogWater: fn(),
     onLogWeight: fn(),
     onLogExercise: fn(),
+    onCreateFood: fn(),
+    onStartWorkout: fn(),
     'onUpdate:meal': fn(),
   },
   decorators: [() => ({ template: '<div style="width: 393px"><story /></div>' })],
@@ -56,10 +57,10 @@ export const Default: Story = {
       await expect(getComputedStyle(iconEl).backgroundColor).toBe('rgb(255, 255, 255)')
     }
     const optionIcons: [string, string, string][] = [
-      ['Voda', 'droplet', 'rgb(1, 103, 238)'],
       ['Váha', 'scale', 'rgb(43, 187, 176)'],
       ['Cvičení', 'fire', 'rgb(255, 179, 62)'],
     ]
+    await expect(canvas.queryByRole('button', { name: 'Voda' })).toBeNull()
     for (const [name, icon, color] of optionIcons) {
       const iconEl = canvas.getByRole('button', { name }).querySelector(`[data-icon="${icon}"]`) as HTMLElement
       await expect(getComputedStyle(iconEl).backgroundColor).toBe(color)
@@ -89,12 +90,15 @@ export const ActionEvents: Story = {
     await expect(args.onVoiceLog).toHaveBeenCalledWith('lunch')
     await userEvent.click(canvas.getByRole('button', { name: 'Skenovat jídlo' }))
     await expect(args.onScanFood).toHaveBeenCalledWith('lunch')
-    await userEvent.click(canvas.getByRole('button', { name: 'Voda' }))
-    await expect(args.onLogWater).toHaveBeenCalledOnce()
     await userEvent.click(canvas.getByRole('button', { name: 'Váha' }))
     await expect(args.onLogWeight).toHaveBeenCalledOnce()
     await userEvent.click(canvas.getByRole('button', { name: 'Cvičení' }))
     await expect(args.onLogExercise).toHaveBeenCalledOnce()
+    await expect(canvas.getByRole('heading', { name: 'Další možnosti' })).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Vytvořit vlastní potravinu' }))
+    await expect(args.onCreateFood).toHaveBeenCalledOnce()
+    await userEvent.click(canvas.getByRole('button', { name: 'Spustit silový trénink' }))
+    await expect(args.onStartWorkout).toHaveBeenCalledOnce()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Předchozí den' }))
     await expect(args.onPrevDay).toHaveBeenCalledOnce()

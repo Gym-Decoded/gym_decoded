@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
-import DiaryQuickLog from '../nutrition/DiaryQuickLog.vue'
 import HomeLoginDay from './HomeLoginDay.vue'
 import LoginStreak from './LoginStreak.vue'
 
 export interface LoginDayData {
   label: string
   loggedIn: boolean
+  /** Highlights the current day. */
   today?: boolean
+  /** Day currently shown in the diary. */
+  selected?: boolean
+  /** ISO date; when set the day is a button that emits `selectDay`. */
+  date?: string
+  /** Accessible name of a selectable day. */
+  ariaLabel?: string
 }
 
 withDefaults(
@@ -18,8 +24,8 @@ withDefaults(
     week?: LoginDayData[]
     streakDays?: number
     accountLabel?: string
-    /** Text of the quick log button (rendered after a decorative "+"). */
-    quickLogLabel?: string
+    /** Whether the calendar opened by the title is currently shown. */
+    dayPickerExpanded?: boolean
   }>(),
   {
     title: 'Dnes',
@@ -34,15 +40,15 @@ withDefaults(
     ],
     streakDays: 7,
     accountLabel: 'Účet',
-    quickLogLabel: 'Zapsat',
+    dayPickerExpanded: false,
   },
 )
 
 const emit = defineEmits<{
   /** Day picker next to the title was activated. */
   pickDay: [event: MouseEvent]
-  /** "+ Zapsat" quick log button was activated. */
-  quickLog: [event: MouseEvent]
+  /** A selectable day of the week overview was activated. */
+  selectDay: [date: string]
   openAccount: [event: MouseEvent]
 }>()
 </script>
@@ -51,21 +57,36 @@ const emit = defineEmits<{
   <header class="home-header">
     <div class="home-header__top">
       <h1 class="home-header__title text-heading-md-m">
-        <button type="button" class="home-header__day-picker" aria-haspopup="dialog" @click="emit('pickDay', $event)">
+        <button
+          type="button"
+          class="home-header__day-picker"
+          :class="{ 'home-header__day-picker--expanded': dayPickerExpanded }"
+          :aria-expanded="dayPickerExpanded"
+          @click="emit('pickDay', $event)"
+        >
           {{ title }}
           <AppIcon class="home-header__chevron" name="arrow-sm" />
         </button>
       </h1>
-      <DiaryQuickLog :label="quickLogLabel" @log="emit('quickLog', $event)" />
       <button type="button" class="home-header__account" :aria-label="accountLabel" @click="emit('openAccount', $event)">
         <AppIcon name="user-inactive" />
       </button>
     </div>
 
     <div class="home-header__week">
-      <ol class="home-header__days" aria-label="Přihlášení v tomto týdnu">
-        <li v-for="day in week" :key="day.label">
-          <HomeLoginDay :label="day.label" :logged-in="day.loggedIn" :today="day.today" />
+      <ol class="home-header__days" aria-label="Přihlášení v týdnu">
+        <li v-for="day in week" :key="day.date ?? day.label">
+          <button
+            v-if="day.date"
+            type="button"
+            class="home-header__day"
+            :aria-label="day.ariaLabel ?? day.label"
+            :aria-pressed="!!day.selected"
+            @click="emit('selectDay', day.date)"
+          >
+            <HomeLoginDay :label="day.label" :logged-in="day.loggedIn" :today="day.today" :selected="day.selected" aria-hidden="true" />
+          </button>
+          <HomeLoginDay v-else :label="day.label" :logged-in="day.loggedIn" :today="day.today" :selected="day.selected" />
         </li>
       </ol>
       <span class="home-header__divider" aria-hidden="true" />
@@ -94,7 +115,6 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 12px;
-  /* Figma reserves a 125 px slot so the quick log button keeps its position for longer titles. */
   min-width: 125px;
   height: 44px;
   padding: 0;
@@ -111,6 +131,11 @@ const emit = defineEmits<{
 
 .home-header__chevron {
   color: var(--color-black-900);
+  transition: transform 0.15s ease;
+}
+
+.home-header__day-picker--expanded .home-header__chevron {
+  transform: rotate(180deg);
 }
 
 .home-header__account {
@@ -128,7 +153,17 @@ const emit = defineEmits<{
   cursor: pointer;
 }
 
+.home-header__day {
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
 .home-header__day-picker:focus-visible,
+.home-header__day:focus-visible,
 .home-header__account:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;
@@ -138,7 +173,8 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   gap: 12px;
-  height: 66px;
+  /* The padding keeps the selected-day pill (8 px above, 4 px below a day) inside the header. */
+  padding: 8px 0 4px;
 }
 
 .home-header__days {

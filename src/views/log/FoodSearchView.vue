@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -17,7 +16,6 @@ import {
   listMyFoods,
   searchFoods,
   type Food,
-  type FoodKind,
   type MealType,
 } from '../../lib/api/diary'
 
@@ -27,7 +25,6 @@ const { today, userId } = useSession()
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
 const meal = computed<MealType>(() => (['breakfast', 'lunch', 'dinner', 'snack'] as const).find((m) => m === route.query.cast) ?? 'snack')
-const kind = ref<FoodKind>(route.query.typ === 'piti' ? 'drink' : 'food')
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 
 const results = shallowRef<Food[]>([])
@@ -37,11 +34,6 @@ const hasMore = ref(false)
 const searched = ref('')
 let controller: AbortController | null = null
 let debounce: ReturnType<typeof setTimeout> | undefined
-
-const TABS = [
-  { value: 'food' as FoodKind, label: 'Jídlo' },
-  { value: 'drink' as FoodKind, label: 'Pití' },
-]
 
 async function runSearch(append = false) {
   const term = query.value.trim()
@@ -58,7 +50,7 @@ async function runSearch(append = false) {
   loading.value = true
   error.value = null
   try {
-    const rows = await searchFoods(term, kind.value, append ? results.value.length : 0, current.signal)
+    const rows = await searchFoods(term, null, append ? results.value.length : 0, current.signal)
     if (current.signal.aborted) return
     results.value = append ? [...results.value, ...rows] : rows
     hasMore.value = rows.length === SEARCH_PAGE
@@ -71,9 +63,9 @@ async function runSearch(append = false) {
   }
 }
 
-watch([query, kind], () => {
+watch(query, () => {
   clearTimeout(debounce)
-  void router.replace({ query: { ...route.query, q: query.value || undefined, typ: kind.value === 'drink' ? 'piti' : undefined } })
+  void router.replace({ query: { ...route.query, q: query.value || undefined } })
   debounce = setTimeout(() => void runSearch(), 300)
 })
 if (query.value) void runSearch()
@@ -83,12 +75,11 @@ onBeforeUnmount(() => {
   controller?.abort()
 })
 
-const frequent = useLoader(() => getFrequentFoods(kind.value))
+// Food and drinks are searched and listed together.
+const frequent = useLoader(() => getFrequentFoods(null))
 const myFoods = useLoader(() => listMyFoods(userId.value!))
-watch(kind, () => void frequent.reload(), { immediate: true })
+void frequent.reload()
 void myFoods.reload()
-
-const myFoodsOfKind = computed(() => (myFoods.data.value ?? []).filter((f) => f.kind === kind.value))
 
 function detailLink(foodId: number, extra: Record<string, string> = {}) {
   return { path: `/zapis/potravina/${foodId}`, query: { den: day.value, cast: meal.value, ...extra } }
@@ -106,17 +97,15 @@ function per100(food: Food): string {
       <p class="muted text-body-sm">{{ MEAL_NAMES[meal] }} · {{ day === today() ? 'dnes' : day.split('-').reverse().join('. ') }}</p>
     </PageHeader>
 
-    <CommunityTabList v-model="kind" :tabs="TABS" label="Typ položky" />
-
     <div class="stack-sm">
-      <label for="food-search" class="text-body-sm-semibold">{{ kind === 'drink' ? 'Hledat nápoj' : 'Hledat potravinu' }}</label>
+      <label for="food-search" class="text-body-sm-semibold">Hledat jídlo nebo pití</label>
       <input
         id="food-search"
         v-model="query"
         class="select"
         type="search"
         autocomplete="off"
-        :placeholder="kind === 'drink' ? 'Např. voda, mléko, džus' : 'Např. jogurt, chléb, kuřecí'"
+        placeholder="Např. jogurt, voda, kuřecí, džus"
         aria-describedby="food-search-hint"
       />
       <p id="food-search-hint" class="muted text-body-xs">Hledá v názvu i značce, nezáleží na diakritice. Alespoň 2 znaky.</p>
@@ -176,9 +165,9 @@ function per100(food: Food): string {
           <h2 id="my-foods-title" class="text-body-md-semibold">Moje potraviny</h2>
           <AppButton variant="text" :to="`/zapis/vlastni-potravina?den=${day}&cast=${meal}`">+ Vytvořit</AppButton>
         </div>
-        <PageState :loading="myFoods.loading.value" :error="myFoods.error.value" :empty="!myFoodsOfKind.length" empty-title="Žádné vlastní potraviny" @retry="myFoods.reload">
+        <PageState :loading="myFoods.loading.value" :error="myFoods.error.value" :empty="!myFoods.data.value?.length" empty-title="Žádné vlastní potraviny" @retry="myFoods.reload">
           <ul class="list-reset">
-            <li v-for="food in myFoodsOfKind" :key="food.id" class="list-row">
+            <li v-for="food in myFoods.data.value" :key="food.id" class="list-row">
               <RouterLink :to="detailLink(food.id)">{{ food.name }}</RouterLink>
               <RouterLink :to="`/zapis/vlastni-potravina/${food.id}`" class="text-body-xs">Upravit</RouterLink>
             </li>

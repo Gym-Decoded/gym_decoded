@@ -47,9 +47,26 @@ export function startOfMonth(iso: string): string {
   return `${iso.slice(0, 7)}-01`
 }
 
+/** First day of the month `months` away from the month containing `iso`. */
+export function shiftMonth(iso: string, months: number): string {
+  const [y, m] = parts(iso)
+  return new Date(Date.UTC(y, m - 1 + months, 1)).toISOString().slice(0, 10)
+}
+
+export function endOfMonth(iso: string): string {
+  return addDays(shiftMonth(iso, 1), -1)
+}
+
 const WEEKDAY_SHORT = ['po', 'út', 'st', 'čt', 'pá', 'so', 'ne']
 const WEEKDAY_LONG = ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle']
 const MONTHS = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince']
+const MONTHS_NOMINATIVE = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec']
+
+/** "listopad 2026" */
+export function formatMonthYear(iso: string): string {
+  const [y, m] = parts(iso)
+  return `${MONTHS_NOMINATIVE[m - 1]} ${y}`
+}
 
 export function weekdayShort(iso: string): string {
   return WEEKDAY_SHORT[weekday(iso) - 1] ?? ''

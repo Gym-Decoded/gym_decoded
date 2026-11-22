@@ -178,7 +178,8 @@ async function addCustomExercise() {
 }
 
 // Save --------------------------------------------------------------------------
-const nameError = computed(() => (submitted.value && (name.value.trim().length < 1 || name.value.length > 80) ? 'Zadej název (max. 80 znaků).' : null))
+const NAME_MAX = 16
+const nameError = computed(() => (submitted.value && (name.value.trim().length < 1 || name.value.trim().length > NAME_MAX) ? `Zadej název (max. ${NAME_MAX} znaků).` : null))
 const planError = computed(() => (submitted.value && plan.value.length === 0 ? 'Přidej alespoň jeden cvik.' : null))
 
 const save = useMutation((requestId: string) => saveWorkout(requestId, editId.value, name.value.trim(), plan.value))
@@ -204,7 +205,7 @@ function discard() {
     <PageState :loading="loading" :error="loadError" @retry="load">
       <form class="stack" novalidate @submit.prevent="submit">
         <section class="card">
-          <AppField v-model="name" label="Název tréninku" :maxlength="80" :error="nameError" />
+          <AppField v-model="name" label="Název tréninku" :maxlength="NAME_MAX" :hint="`${name.length}/${NAME_MAX} znaků`" :error="nameError" />
         </section>
 
         <section class="card" aria-labelledby="plan-title">

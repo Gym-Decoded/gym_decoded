@@ -13,7 +13,7 @@ const meta = {
   argTypes: {
     modelValue: { control: 'inline-radio', options: ['diary', 'workout', 'shop', 'statistics', 'community'] },
   },
-  args: { modelValue: 'diary', 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'diary', 'onUpdate:modelValue': fn(), onSelect: fn() },
   decorators: [() => ({ template: '<div style="width: 393px"><story /></div>' })],
 } satisfies Meta<typeof BottomNavbar>
 
@@ -37,6 +37,15 @@ export const Denik: Story = {
     const workout = canvas.getByRole('button', { name: 'Trénink' })
     await expect(workout.querySelector('[data-icon="dumbbell-inactive"]')).toBeInTheDocument()
     await expect(getComputedStyle(workout).color).toBe(MUTED)
+  },
+}
+
+export const ReselectActive: Story = {
+  args: { modelValue: 'diary' },
+  play: async ({ canvas, userEvent, args }) => {
+    // The active house must still be clickable so it can lead back to the diary start page.
+    await userEvent.click(canvas.getByRole('button', { name: 'Deník' }))
+    await expect(args.onSelect).toHaveBeenCalledWith('diary')
   },
 }
 

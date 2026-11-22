@@ -112,7 +112,7 @@ async function removeSession() {
                 <td>{{ num(set.load_kg) }} kg</td>
                 <td>{{ set.reps }}</td>
                 <td>{{ set.e1rm_kg != null ? `${num(set.e1rm_kg)} kg` : '—' }}</td>
-                <td><button type="button" class="link-button" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" @click="openEdit(set)">Opravit</button></td>
+                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" @click="openEdit(set)">Opravit</button></td>
               </tr>
             </tbody>
           </table>

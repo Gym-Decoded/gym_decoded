@@ -187,6 +187,22 @@ export async function finishSession(id: number, aborted: boolean): Promise<Sessi
 
 export const HISTORY_PAGE = 10
 
+export type DaySession = Pick<Tables<'workout_sessions'>, 'id' | 'name' | 'status' | 'duration_seconds' | 'energy_kcal'>
+
+/** Finished (completed or ended early) workout sessions performed on a diary day. */
+export async function getDaySessions(day: string): Promise<DaySession[]> {
+  return (
+    unwrap(
+      await supabase
+        .from('workout_sessions')
+        .select('id, name, status, duration_seconds, energy_kcal')
+        .eq('performed_on', day)
+        .in('status', ['completed', 'aborted'])
+        .order('started_at'),
+    ) ?? []
+  )
+}
+
 export async function getHistory(page: number) {
   const rows = unwrap(await supabase.rpc('get_workout_history', { p_limit: HISTORY_PAGE, p_offset: (page - 1) * HISTORY_PAGE })) ?? []
   return { rows, total: Number(rows[0]?.total_count ?? 0) }

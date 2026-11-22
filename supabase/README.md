@@ -40,7 +40,8 @@ Storage buckets (objects under `<user id>/…`): `avatars` (public URLs, no list
 All RPCs are called with `supabase.rpc(name, args)`; plain CRUD uses `supabase.from(table)`.
 
 **Account & onboarding.** Sign-up creates the profile, details, sharing settings and default reminders (trigger on
-`auth.users`; `options.data.username` / `full_name` seed the profile). Update onboarding answers on
+`auth.users`; `options.data.username` / `full_name` seed the profile; the username/handle is 3–7 characters
+`[a-z0-9_.]`, shortened or suffixed with digits when taken). Update onboarding answers on
 `profile_details`, insert consents into `consent_events` (`terms`, `privacy`, `personalization`, cookies…),
 `redeem_referral_code(code)`, `suggest_nutrition_targets()` / `apply_suggested_nutrition_targets()` (requires the
 personalization consent; otherwise insert `nutrition_targets` manually), `record_activity()` on app start (streak),

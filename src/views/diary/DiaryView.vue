@@ -3,20 +3,23 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import HomeHeader, { type LoginDayData } from '../../components/home/HomeHeader.vue'
 import DayNavigator from '../../components/nutrition/DayNavigator.vue'
-import DiaryCalendar from '../../components/nutrition/DiaryCalendar.vue'
+import DiaryMonthCalendar from '../../components/nutrition/DiaryMonthCalendar.vue'
 import KcalHeader from '../../components/nutrition/KcalHeader.vue'
 import MacroProgress from '../../components/nutrition/MacroProgress.vue'
 import MacroDetails from '../../components/nutrition/MacroDetails.vue'
 import MealSection from '../../components/nutrition/MealSection.vue'
 import WaterCounter from '../../components/nutrition/WaterCounter.vue'
-import type { DiaryDay as CalendarDay, MacroDetailGroup, MealItem } from '../../components/nutrition/types'
+import ActivitySection, { type ActivityItem } from '../../components/nutrition/ActivitySection.vue'
+import type { Macro, MacroDetailGroup, MealItem } from '../../components/nutrition/types'
+import LoggingSheet from '../../components/logging/LoggingSheet.vue'
+import QuickLogPanel from '../log/QuickLogPanel.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import { useSession, recordActivity } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
-import { addDays, formatDayMonth, isIsoDate, relativeDayLabel, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
-import { num } from '../../lib/format'
+import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
+import { duration, num } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import {
   MEAL_ORDER,
@@ -29,6 +32,7 @@ import {
   type MealType,
 } from '../../lib/api/diary'
 import { getActivityDays } from '../../lib/api/social'
+import { getDaySessions } from '../../lib/api/workouts'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,51 +41,62 @@ const { today, activity, profile } = useSession()
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
 const isToday = computed(() => day.value === today())
 const calendarOpen = ref(false)
+const calendarMonth = ref(day.value)
 
 function goTo(target: string) {
   void router.replace({ query: { ...route.query, den: target === today() ? undefined : target } })
 }
 
 const diary = useLoader(() => getDiaryDay(day.value))
+const sessions = useLoader(() => getDaySessions(day.value))
 const calendar = useLoader(async () => {
-  const from = startOfWeek(day.value)
-  const rows = await getDiaryCalendar(from, addDays(from, 6))
-  return rows.map((r) => ({ day: r.day, logged: r.has_entries }))
+  const from = startOfMonth(calendarMonth.value)
+  const rows = await getDiaryCalendar(from, endOfMonth(from))
+  return rows.filter((r) => r.has_entries).map((r) => r.day)
 })
+const weekStart = computed(() => startOfWeek(day.value))
+const activityRecorded = recordActivity().catch(() => null)
 const loginWeek = useLoader(async () => {
-  await recordActivity().catch(() => null)
-  const from = startOfWeek(today())
-  return getActivityDays(from, addDays(from, 6))
+  await activityRecorded
+  return getActivityDays(weekStart.value, addDays(weekStart.value, 6))
 })
 
-watch(day, () => {
+watch(day, (value) => {
+  calendarMonth.value = value
   void diary.reload()
-  void calendar.reload()
+  void sessions.reload()
 }, { immediate: true })
-void loginWeek.reload()
+watch([calendarOpen, () => startOfMonth(calendarMonth.value)], ([open]) => {
+  if (open) void calendar.reload()
+})
+watch(weekStart, () => void loginWeek.reload(), { immediate: true })
 
+// The circles show the week of the selected day; clicking one opens that day.
 const week = computed<LoginDayData[]>(() => {
-  const from = startOfWeek(today())
   const active = new Set(loginWeek.data.value ?? [])
   return Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(from, i)
-    return { label: weekdayShort(d).toUpperCase(), loggedIn: active.has(d), today: d === today() }
+    const d = addDays(weekStart.value, i)
+    const loggedIn = active.has(d)
+    return {
+      label: weekdayShort(d).toUpperCase(),
+      loggedIn,
+      today: d === today(),
+      selected: d === day.value,
+      date: d,
+      ariaLabel: `${formatLongDate(d)}${d === today() ? ' (dnes)' : ''}, ${loggedIn ? 'přihlášeno' : 'bez přihlášení'}`,
+    }
   })
 })
-
-const calendarDays = computed<CalendarDay[]>(() =>
-  (calendar.data.value ?? []).map((c) => ({
-    date: c.day,
-    dateLabel: formatDayMonth(c.day),
-    label: weekdayShort(c.day),
-    logged: c.logged,
-  })),
-)
 
 const calendarModel = computed({
   get: () => day.value,
   set: (value: string) => goTo(value),
 })
+
+function toggleCalendar() {
+  if (!calendarOpen.value) calendarMonth.value = day.value
+  calendarOpen.value = !calendarOpen.value
+}
 
 // Deferred deletion with undo (#12): the row disappears at once, the server call follows after 5 s.
 const pendingDeletes = ref<Map<string, ReturnType<typeof setTimeout>>>(new Map())
@@ -113,7 +128,7 @@ async function commitDelete(item: DiaryItem) {
     sectionKey.value++
   }
   await diary.reload()
-  void calendar.reload()
+  if (calendarOpen.value) void calendar.reload()
 }
 
 function undo() {
@@ -174,12 +189,27 @@ function onDelete(meal: MealItem) {
   if (item) scheduleDelete(item)
 }
 
+const quickLogOpen = ref(false)
+const quickLogMeal = ref<MealType | null>(null)
+
 function addFood(meal: MealType) {
-  void router.push({ path: '/zapis/jidlo', query: { den: day.value, cast: meal } })
+  quickLogMeal.value = meal
+  quickLogOpen.value = true
 }
 
+const MACRO_COLUMNS: readonly Macro[] = ['protein', 'carb', 'fat']
 const totals = computed(() => diary.data.value?.totals)
 const target = computed(() => diary.data.value?.target ?? null)
+
+const macroRows = computed(() => {
+  const t = totals.value
+  const g = target.value
+  return [
+    { macro: 'protein' as const, label: 'Bílkoviny', current: t?.protein_g ?? 0, goal: g?.protein_g ?? 0 },
+    { macro: 'carb' as const, label: 'Sacharidy', current: t?.carbs_g ?? 0, goal: g?.carbs_g ?? 0 },
+    { macro: 'fat' as const, label: 'Tuky', current: t?.fat_g ?? 0, goal: g?.fat_g ?? 0 },
+  ]
+})
 
 const detailGroups = computed<MacroDetailGroup[]>(() => {
   const t = totals.value
@@ -188,7 +218,7 @@ const detailGroups = computed<MacroDetailGroup[]>(() => {
   return [
     { macro: 'carb', title: 'Sacharidy', items: [{ label: 'Cukry', current: t.sugars_g, goal: g?.sugars_g ?? 0 }, { label: 'Vláknina', current: t.fiber_g, goal: g?.fiber_g ?? 0 }] },
     { macro: 'fat', title: 'Tuky', items: [{ label: 'Nasycené mastné kyseliny', current: t.saturated_fat_g, goal: g?.saturated_fat_g ?? 0 }] },
-    { macro: 'protein', title: 'Další', items: [{ label: 'Sůl', current: t.salt_g, goal: g?.salt_g ?? 0 }] },
+    { macro: 'protein', title: 'Další', fullWidth: true, items: [{ label: 'Sůl', current: t.salt_g, goal: g?.salt_g ?? 0 }] },
   ]
 })
 const detailsExpanded = ref(false)
@@ -198,8 +228,25 @@ const waterMl = computed({
   set: () => undefined,
 })
 
-function openQuickLog() {
-  void router.push({ path: '/zapis', query: { den: day.value } })
+const activityItems = computed<ActivityItem[]>(() => [
+  ...(sessions.data.value ?? []).map((s) => ({
+    id: `session-${s.id}`,
+    name: s.name,
+    detail: duration(s.duration_seconds),
+    kcal: s.energy_kcal,
+    badge: s.status === 'aborted' ? 'Ukončeno předčasně' : undefined,
+  })),
+  ...(diary.data.value?.activities ?? []).map((a) => ({
+    id: `activity-${a.id}`,
+    name: a.activity_type,
+    detail: `${a.duration_minutes} min${a.energy_kcal != null ? ' · vlastní odhad' : ''}`,
+    kcal: a.energy_kcal,
+  })),
+])
+
+function openActivity(item: ActivityItem) {
+  const [type, id] = String(item.id).split('-')
+  void router.push(type === 'session' ? `/trenink/historie/${id}` : `/zapis/aktivita/${id}`)
 }
 </script>
 
@@ -209,11 +256,20 @@ function openQuickLog() {
       :title="profile?.display_name ? `Ahoj, ${profile.display_name}` : 'Deník'"
       :week="week"
       :streak-days="activity?.current_streak ?? 0"
+      :day-picker-expanded="calendarOpen"
       account-label="Nastavení účtu"
-      quick-log-label="Zapsat"
-      @pick-day="calendarOpen = !calendarOpen"
-      @quick-log="openQuickLog"
+      @pick-day="toggleCalendar"
+      @select-day="goTo"
       @open-account="router.push('/nastaveni')"
+    />
+
+    <DiaryMonthCalendar
+      v-if="calendarOpen"
+      v-model="calendarModel"
+      v-model:month="calendarMonth"
+      :today="today()"
+      :logged-days="calendar.data.value ?? []"
+      @close="calendarOpen = false"
     />
 
     <div class="row-between">
@@ -222,8 +278,6 @@ function openQuickLog() {
     </div>
     <p class="visually-hidden" aria-live="polite">Zobrazený den: {{ formatLongDate(day) }}</p>
 
-    <DiaryCalendar v-if="calendarDays.length" v-model="calendarModel" label="Týden" :days="calendarDays" :expanded="calendarOpen" @open="calendarOpen = !calendarOpen" />
-
     <PageState :loading="diary.loading.value && !diary.data.value" :error="diary.error.value" @retry="diary.reload">
       <template v-if="diary.data.value">
         <section class="card" aria-label="Příjem energie">
@@ -231,10 +285,10 @@ function openQuickLog() {
           <p v-if="!target" class="notice text-body-sm">
             Pro tento den nemáš nastavený cíl. <RouterLink to="/nastaveni/cile">Nastavit cíl</RouterLink>
           </p>
-          <MacroProgress macro="protein" label="Bílkoviny" :current="totals?.protein_g ?? 0" :goal="target?.protein_g ?? 0" unit="g" />
-          <MacroProgress macro="carb" label="Sacharidy" :current="totals?.carbs_g ?? 0" :goal="target?.carbs_g ?? 0" unit="g" />
-          <MacroProgress macro="fat" label="Tuky" :current="totals?.fat_g ?? 0" :goal="target?.fat_g ?? 0" unit="g" />
-          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g" />
+          <div class="diary__macros">
+            <MacroProgress v-for="m in macroRows" :key="m.macro" :macro="m.macro" :label="m.label" :current="m.current" :goal="m.goal" unit="g" fill />
+          </div>
+          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" :columns="MACRO_COLUMNS" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g" />
           <p v-if="(totals?.incomplete_entries ?? 0) > 0" class="notice notice--warning text-body-xs">
             {{ totals?.incomplete_entries }} {{ totals?.incomplete_entries === 1 ? 'položka nemá' : 'položky nemají' }} úplné nutriční údaje;
             chybějící hodnoty se do součtů nepočítají jako nula, ale nejsou známé.
@@ -260,25 +314,10 @@ function openQuickLog() {
         <section class="card" aria-labelledby="water-title">
           <h2 id="water-title" class="visually-hidden">Pitný režim</h2>
           <WaterCounter v-model:amount-ml="waterMl" :goal-ml="diary.data.value.water.target_ml" title="Pitný režim" goal-reached-label="Cíl splněn" :addable="false" />
-          <p class="muted text-body-xs">
-            Počítají se nápoje zapsané v deníku v ml s obsahem alkoholu pod 0,5 %. Pití přidáš přes „Přidat do deníku“ na záložce Pití.
-          </p>
         </section>
 
-        <section class="card" aria-labelledby="activity-title">
-          <div class="row-between">
-            <h2 id="activity-title" class="text-body-md-semibold">Pohybová aktivita</h2>
-            <AppButton variant="text" :to="`/zapis/aktivita?den=${day}`">+ Přidat</AppButton>
-          </div>
-          <p v-if="!diary.data.value.activities.length" class="muted text-body-sm">Žádná samostatná aktivita.</p>
-          <ul v-else class="list-reset">
-            <li v-for="a in diary.data.value.activities" :key="a.id" class="list-row">
-              <RouterLink :to="`/zapis/aktivita/${a.id}`">{{ a.activity_type }}</RouterLink>
-              <span class="text-body-sm">{{ a.duration_minutes }} min<template v-if="a.energy_kcal != null"> · {{ num(a.energy_kcal, 0) }} kcal (vlastní odhad)</template></span>
-            </li>
-          </ul>
-          <p class="muted text-body-xs">Aktivita nemění denní cíl příjmu. Silové tréninky se evidují zvlášť v sekci Trénink.</p>
-        </section>
+        <ActivitySection :items="activityItems" note="Odcvičené tréninky se sem zapíšou automaticky. Aktivita nemění denní cíl příjmu." @add="router.push('/trenink')" @open="openActivity" />
+        <p v-if="sessions.error.value" class="danger-text text-body-xs" role="alert">Tréninky se nepodařilo načíst: {{ sessions.error.value }}</p>
       </template>
     </PageState>
 
@@ -295,10 +334,22 @@ function openQuickLog() {
         </li>
       </ul>
     </AppDialog>
+
+    <LoggingSheet v-model:open="quickLogOpen" label="Rychlý zápis">
+      <QuickLogPanel :day="day" :initial-meal="quickLogMeal" variant="sheet" @update:day="goTo" @close="quickLogOpen = false" />
+    </LoggingSheet>
   </div>
 </template>
 
 <style scoped>
+.diary__macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Same columns and gap as the MacroDetails grid, so details stay under their macro at any width. */
+  gap: var(--space-lg);
+  width: 100%;
+}
+
 .diary__toast {
   position: fixed;
   left: 50%;

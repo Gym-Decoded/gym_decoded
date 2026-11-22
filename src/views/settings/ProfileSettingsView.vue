@@ -48,7 +48,7 @@ const errors = computed(() => {
   const age = parseDecimal(form.age)
   const height = parseDecimal(form.height)
   return {
-    username: /^[a-z0-9_.]{3,30}$/.test(form.username) ? null : 'Uživatelské jméno: 3–30 znaků, malá písmena bez diakritiky, číslice, tečka nebo podtržítko.',
+    username: /^[a-z0-9_.]{3,7}$/.test(form.username) ? null : 'Uživatelské jméno: 3–7 znaků, malá písmena bez diakritiky, číslice, tečka nebo podtržítko.',
     display_name: form.display_name.length > 60 ? 'Jméno může mít nejvýš 60 znaků.' : null,
     goals: form.goals.length === 0 ? 'Vyber alespoň jeden cíl.' : null,
     age: form.age && (age == null || !Number.isInteger(age) || age < 13 || age > 120) ? 'Věk zadej v celých letech (13–120).' : null,
@@ -128,7 +128,7 @@ async function redeem() {
     <form class="stack" novalidate @submit.prevent="save">
       <section class="card stack-sm" aria-labelledby="card-heading">
         <h2 id="card-heading" class="text-body-lg-semibold">Profil</h2>
-        <AppField v-model="form.username" label="Uživatelské jméno" autocomplete="username" required :maxlength="30" hint="Podle něj tě najdou přátelé." :error="showErrors ? errors.username : null" />
+        <AppField v-model="form.username" label="Uživatelské jméno" autocomplete="username" required :maxlength="7" hint="3–7 znaků. Podle něj tě najdou přátelé." :error="showErrors ? errors.username : null" />
         <AppField v-model="form.display_name" label="Zobrazované jméno" autocomplete="name" :maxlength="60" :error="showErrors ? errors.display_name : null" />
       </section>
       <section class="card stack-sm" aria-labelledby="goals-heading">

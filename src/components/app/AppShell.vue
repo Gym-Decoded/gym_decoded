@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type RouteMeta } from 'vue-router'
 import BottomNavbar, { type BottomNavTab } from '../navigation/BottomNavbar.vue'
 import DesktopSidebar, { type DesktopSection } from '../desktop/DesktopSidebar.vue'
 import AppButton from './AppButton.vue'
@@ -9,32 +9,31 @@ import { errorMessage } from '../../lib/errors'
 const route = useRoute()
 const router = useRouter()
 
-export type AppSection = DesktopSection
+export type AppSection = NonNullable<RouteMeta['section']>
 
-const SECTION_PATHS: Record<AppSection, string> = {
+const SECTION_PATHS: Record<DesktopSection, string> = {
   diary: '/denik',
   workout: '/trenink',
-  log: '/zapis',
   statistics: '/statistiky',
   community: '/komunita',
   shop: '/obchod',
   settings: '/nastaveni',
 }
 
-const section = computed<AppSection>(() => (route.meta.section as AppSection | undefined) ?? 'diary')
+const section = computed<AppSection>(() => route.meta.section ?? 'diary')
 
-const desktopSection = computed<DesktopSection>({
-  get: () => section.value,
-  set: (value) => void router.push(SECTION_PATHS[value]),
+// Logging screens have no navigation item of their own; they open from the diary.
+const desktopSection = computed<DesktopSection>(() => (section.value === 'log' ? 'diary' : section.value))
+
+const mobileTab = computed<BottomNavTab>(() => {
+  const s = section.value
+  return s === 'log' || s === 'settings' ? 'diary' : s
 })
 
-const mobileTab = computed<BottomNavTab>({
-  get: () => {
-    const s = section.value
-    return s === 'log' || s === 'settings' ? 'diary' : s
-  },
-  set: (value) => void router.push(SECTION_PATHS[value]),
-})
+// Navigates even when the item is already active, so e.g. the house always leads back to /denik.
+function openSection(value: DesktopSection) {
+  void router.push(SECTION_PATHS[value])
+}
 
 // Application error boundary: a failing screen shows a recoverable error instead of a blank app.
 const crash = ref<string | null>(null)
@@ -63,7 +62,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell">
     <a href="#main" class="app-shell__skip">Přeskočit na obsah</a>
-    <DesktopSidebar v-model="desktopSection" class="app-shell__sidebar" />
+    <DesktopSidebar :model-value="desktopSection" class="app-shell__sidebar" @select="openSection" />
     <div class="app-shell__content">
       <p v-if="!online" class="app-shell__offline text-body-sm" role="status">
         Jsi offline. Rozepsané údaje zůstanou zachované, uložit je půjde po obnovení připojení.
@@ -77,7 +76,7 @@ onBeforeUnmount(() => {
         <RouterView v-else />
       </main>
     </div>
-    <BottomNavbar v-model="mobileTab" class="app-shell__bottom" />
+    <BottomNavbar :model-value="mobileTab" class="app-shell__bottom" @select="openSection" />
   </div>
 </template>
 

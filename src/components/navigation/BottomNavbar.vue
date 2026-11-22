@@ -6,6 +6,14 @@ export type BottomNavTab = 'diary' | 'workout' | 'shop' | 'statistics' | 'commun
 
 const active = defineModel<BottomNavTab>({ default: 'diary' })
 
+/** Fired on every activation, including the already active tab (e.g. to return to its start page). */
+const emit = defineEmits<{ select: [tab: BottomNavTab] }>()
+
+function activate(tab: BottomNavTab) {
+  active.value = tab
+  emit('select', tab)
+}
+
 interface NavItem {
   id: BottomNavTab
   label: string
@@ -34,7 +42,7 @@ const items: NavItem[] = [
         :aria-label="item.label"
         :aria-current="active === item.id ? 'page' : undefined"
         :data-tab="item.id"
-        @click="active = item.id"
+        @click="activate(item.id)"
       >
         <AppIcon :name="active === item.id ? item.icon : item.inactiveIcon" />
       </button>

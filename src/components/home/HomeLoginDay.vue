@@ -8,15 +8,17 @@ withDefaults(
     loggedIn?: boolean
     /** Highlights the current day. */
     today?: boolean
+    /** Marks the day currently shown in the diary. */
+    selected?: boolean
   }>(),
-  { label: 'Po', loggedIn: true, today: false },
+  { label: 'Po', loggedIn: true, today: false, selected: false },
 )
 </script>
 
 <template>
   <span
     class="home-login-day"
-    :class="{ 'home-login-day--today': today, 'home-login-day--missed': !loggedIn }"
+    :class="{ 'home-login-day--today': today, 'home-login-day--missed': !loggedIn, 'home-login-day--selected': selected }"
     :aria-current="today ? 'date' : undefined"
   >
     <span class="home-login-day__label text-body-xs">{{ label }}</span>
@@ -61,5 +63,29 @@ withDefaults(
 
 .home-login-day--missed .home-login-day__status {
   background: var(--color-neutral-200);
+}
+
+/* The pill follows the 24 px circle at a constant 4 px offset, so both curves line up. */
+.home-login-day--selected {
+  position: relative;
+  isolation: isolate;
+}
+
+.home-login-day--selected::before {
+  position: absolute;
+  inset: -8px 0 -4px;
+  z-index: -1;
+  border-radius: 16px;
+  background: var(--color-primary-100);
+  content: '';
+}
+
+.home-login-day--selected .home-login-day__label {
+  color: var(--color-primary-main);
+  font-weight: var(--font-weight-medium);
+}
+
+.home-login-day--selected.home-login-day--missed .home-login-day__status {
+  background: var(--color-white);
 }
 </style>

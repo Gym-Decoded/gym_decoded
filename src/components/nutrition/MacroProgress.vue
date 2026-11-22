@@ -11,15 +11,17 @@ const props = withDefaults(
     /** Overrides the default Czech macro name. */
     label?: string
     unit?: string
+    /** Stretches the component and its bar to the full width of the parent instead of a fixed 100 px bar. */
+    fill?: boolean
   }>(),
-  { macro: 'protein', current: 51, goal: 159, label: undefined, unit: 'g' },
+  { macro: 'protein', current: 51, goal: 159, label: undefined, unit: 'g', fill: false },
 )
 
 const title = computed(() => props.label ?? MACRO_LABELS[props.macro])
 </script>
 
 <template>
-  <div class="macro-progress" :class="`macro-progress--${macro}`">
+  <div class="macro-progress" :class="[`macro-progress--${macro}`, { 'macro-progress--fill': fill }]">
     <p class="macro-progress__label text-body-sm">{{ title }}</p>
     <NutrientBar class="macro-progress__bar" :macro="macro" :current="current" :goal="goal" :label="title" />
     <p class="macro-progress__value text-body-sm-semibold">{{ current }} / {{ goal }}{{ unit }}</p>
@@ -41,6 +43,15 @@ const title = computed(() => props.label ?? MACRO_LABELS[props.macro])
 
 .macro-progress__bar {
   width: 100px;
+}
+
+.macro-progress--fill {
+  display: flex;
+  width: 100%;
+}
+
+.macro-progress--fill .macro-progress__bar {
+  width: 100%;
 }
 
 .macro-progress__value {

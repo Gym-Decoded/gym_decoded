@@ -28,6 +28,8 @@ export interface MacroDetailGroup {
   macro: Macro
   title: string
   items: MacroDetailItem[]
+  /** In the column layout, list the group across all columns instead of under its macro. */
+  fullWidth?: boolean
 }
 
 export const MACRO_LABELS: Record<Macro, string> = {

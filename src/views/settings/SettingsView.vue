@@ -37,7 +37,7 @@ async function logout() {
 
 <template>
   <div class="stack">
-    <PageHeader title="Nastavení">
+    <PageHeader title="Nastavení" back="/denik" back-label="Deník">
       <p class="text-body-sm muted">{{ profile?.display_name ?? profile?.username }} · {{ user?.email }}</p>
     </PageHeader>
     <nav aria-label="Nastavení">
