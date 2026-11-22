@@ -61,11 +61,41 @@ nic neodesílají (záměrně bezpečný výchozí stav).
 - TLS certifikát s automatickou obnovou; alert 14 dní před expirací.
 - Rotace `JWT_SECRET`/klíčů a hesla `postgres` mimo repozitář; read-only přístup přes roli `gym_auditor`.
 - SMTP (transakční e-maily Auth) s SPF/DKIM; do té doby nelze ověřit doručení potvrzení a resetu hesla (#5).
-- Potvrzovací e-mail musí obsahovat šestimístný kód `{{ .Token }}`, který uživatel zadává na `/potvrzeni`
-  (Figma: Účet / Ověření e-mailu). Lokálně a v CI ho dodává `supabase/templates/confirmation.html`
-  (`[auth.email.template.confirmation]` v `config.toml`). Na VPS šablonu zveřejnit na HTTPS adrese a nastavit
-  `GOTRUE_MAILER_TEMPLATES_CONFIRMATION=<URL>` a `GOTRUE_MAILER_SUBJECTS_CONFIRMATION="Ověř svůj e-mail v Gym Decoded"`
-  v kontejneru `auth`. Bez toho e-mail obsahuje jen odkaz, který aplikace také přijme.
+
+### Šablony e-mailů Auth na VPS
+
+Šablony v [`supabase/templates`](../supabase/templates) pokrývají registraci, obnovu hesla, změnu e-mailu a opětovné ověření.
+Registrace posílá kód pro `/potvrzeni` i potvrzovací odkaz. Lokální Supabase CLI používá stejné soubory z `config.toml`.
+
+1. Do `/opt/gym-decoded/supabase-project` na VPS nahraj `supabase/docker-compose.auth-emails.yml`.
+   Soubory `confirmation.html`, `recovery.html`, `email_change.html` a `reauthentication.html` nahraj do
+   `volumes/auth-email-templates/` uvnitř stejného adresáře.
+2. Spusť server šablon, ověř dostupnost všech souborů z běžícího `auth` a aplikuj konfiguraci.
+   Server šablon nemá port zveřejněný na VPS. Přidej jeho Compose soubor i při dalších změnách této instalace.
+
+   ```bash
+   (
+     set -e
+     cd /opt/gym-decoded/supabase-project
+     gdcompose() {
+       docker compose -p supabase \
+         -f docker-compose.yml -f docker-compose.caddy.yml \
+         -f docker-compose.private.yml -f docker-compose.mcp-tunnel.yml \
+         -f docker-compose.auth-emails.yml "$@"
+     }
+     gdcompose config --quiet
+     gdcompose up -d --no-deps --wait --wait-timeout 60 auth-email-templates
+     for template in confirmation recovery email_change reauthentication; do
+       gdcompose exec -T auth wget -T 5 -O /dev/null "http://auth-email-templates/$template.html"
+     done
+     gdcompose up -d --no-deps --wait --wait-timeout 60 auth
+     gdcompose ps auth auth-email-templates
+   )
+   ```
+
+3. Na testovacím účtu ověř doručení, odesílatele, předmět, registrační kód a odkaz pro nastavení nového hesla.
+   Při návratu k původní konfiguraci spusť `up -d --no-deps --wait auth` se čtyřmi původními Compose soubory.
+   Službu `auth-email-templates` pak zastav příkazem `stop auth-email-templates` s pěti soubory.
 
 ## 4. Zálohy a obnova (#39) **[vlastník]**
 

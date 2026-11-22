@@ -1,0 +1,26 @@
+services:
+  auth:
+    depends_on:
+      auth-email-templates:
+        condition: service_healthy
+    environment:
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://auth-email-templates/confirmation.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Ověř svůj e-mail v Gym Decoded
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-email-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Obnov si heslo v Gym Decoded
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://auth-email-templates/email_change.html
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: Potvrď změnu e-mailu v Gym Decoded
+      GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION: http://auth-email-templates/reauthentication.html
+      GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: Tvůj ověřovací kód pro Gym Decoded
+
+  auth-email-templates:
+    image: caddy:2.11.9-alpine
+    command: [caddy, file-server, --root, /templates, --listen, ':80']
+    restart: unless-stopped
+    volumes:
+      - ./volumes/auth-email-templates:/templates:ro
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1/confirmation.html']
+      interval: 5s
+      timeout: 3s
+      retries: 5
