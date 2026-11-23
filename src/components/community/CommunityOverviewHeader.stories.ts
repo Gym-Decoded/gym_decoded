@@ -11,7 +11,7 @@ const meta = {
   },
   globals: { backgrounds: { value: 'surface' } },
   argTypes: { platform: { control: 'inline-radio', options: ['mobile', 'desktop'] } },
-  args: { onAdd: fn(), onSharing: fn() },
+  args: { onSharing: fn() },
   decorators: [
     (_, { args }) => ({
       template: `<div style="width: ${args.platform === 'desktop' ? 1104 : 361}px"><story /></div>`,
@@ -36,15 +36,11 @@ export const Mobile: Story = {
     await expect(getComputedStyle(heading).color).toBe('rgb(28, 63, 109)')
     await expect(heading.scrollWidth).toBe(heading.clientWidth)
 
-    const add = canvas.getByRole('button', { name: 'Přidat' })
     const sharing = canvas.getByRole('button', { name: 'Moje sdílení' })
-    await expect(add.getBoundingClientRect().width).toBe(88)
+    await expect(canvas.getAllByRole('button')).toEqual([sharing])
     await expect(sharing.getBoundingClientRect().width).toBe(112)
-    await expect(sharing.getBoundingClientRect().left - add.getBoundingClientRect().right).toBe(7)
     await expect(header.getBoundingClientRect().right - sharing.getBoundingClientRect().right).toBe(0)
 
-    await userEvent.click(add)
-    await expect(args.onAdd).toHaveBeenCalledOnce()
     await userEvent.click(sharing)
     await expect(args.onSharing).toHaveBeenCalledOnce()
   },
@@ -57,11 +53,11 @@ export const Desktop: Story = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1795' },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('banner').getBoundingClientRect().height).toBe(44)
+    const header = canvas.getByRole('banner')
+    await expect(header.getBoundingClientRect().height).toBe(44)
     await expect(getComputedStyle(canvas.getByRole('heading', { level: 1 })).fontSize).toBe('36px')
-    const add = canvas.getByRole('button', { name: 'Přidat přítele' })
     const sharing = canvas.getByRole('button', { name: 'Moje sdílení' })
-    await expect(add.getBoundingClientRect().width).toBe(144)
-    await expect(sharing.getBoundingClientRect().left - add.getBoundingClientRect().right).toBe(12)
+    await expect(canvas.getAllByRole('button')).toEqual([sharing])
+    await expect(header.getBoundingClientRect().right - sharing.getBoundingClientRect().right).toBe(0)
   },
 }

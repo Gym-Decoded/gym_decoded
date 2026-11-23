@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import CommunityAddButton from './CommunityAddButton.vue'
 import CommunityMySharingButton from './CommunityMySharingButton.vue'
 import type { CommunityPlatform } from './community'
 
@@ -12,7 +11,6 @@ withDefaults(
 )
 
 const emit = defineEmits<{
-  add: [event: MouseEvent]
   sharing: [event: MouseEvent]
 }>()
 </script>
@@ -25,14 +23,7 @@ const emit = defineEmits<{
     >
       {{ title }}
     </h1>
-    <div class="community-overview-header__actions">
-      <CommunityAddButton
-        class="community-overview-header__add"
-        :label="platform === 'desktop' ? 'Přidat přítele' : 'Přidat'"
-        @click="emit('add', $event)"
-      />
-      <CommunityMySharingButton @click="emit('sharing', $event)" />
-    </div>
+    <CommunityMySharingButton @click="emit('sharing', $event)" />
   </header>
 </template>
 
@@ -59,23 +50,5 @@ const emit = defineEmits<{
   color: var(--color-primary-900);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.community-overview-header__actions {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-}
-
-.community-overview-header--mobile .community-overview-header__actions {
-  gap: 7px;
-}
-
-.community-overview-header--desktop .community-overview-header__actions {
-  gap: 12px;
-}
-
-.community-overview-header--desktop .community-overview-header__add {
-  min-width: 144px;
 }
 </style>

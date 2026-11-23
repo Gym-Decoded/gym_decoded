@@ -1,372 +1,703 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import BrandSymbol from '../components/brand/BrandSymbol.vue'
-import OnboardingOption from '../components/onboarding/OnboardingOption.vue'
-import AppButton from '../components/app/AppButton.vue'
 import AppField from '../components/app/AppField.vue'
-import { loadProfile, signOut, useSession, browserTimeZone } from '../lib/session'
-import { readUserItem, writeUserItem, newRequestId } from '../lib/storage'
-import { errorMessage } from '../lib/errors'
-import { parseDecimal } from '../lib/format'
-import { addWeight } from '../lib/api/diary'
+import AuthButton from '../components/auth/AuthButton.vue'
+import AuthLegalLinks from '../components/auth/AuthLegalLinks.vue'
+import OnboardingOption from '../components/onboarding/OnboardingOption.vue'
+import backIcon from '../assets/auth/chevron-auth.svg'
+import lightBackIcon from '../assets/onboarding/back-light.svg'
+import habitsIllustration from '../assets/onboarding/habits.svg'
+import calendarIllustration from '../assets/onboarding/calendar.svg'
+import proteinDot from '../assets/onboarding/protein.svg'
+import carbsDot from '../assets/onboarding/carbs.svg'
+import fatDot from '../assets/onboarding/fat.svg'
+import { addWeight, deleteWeight, updateWeight } from '../lib/api/diary'
 import {
-  applySuggestedTargets,
-  recordConsent,
-  redeemReferralCode,
-  saveTarget,
-  suggestTargets,
-  updateProfileDetails,
+  applySuggestedTargets, getConsents, getCurrentTarget, getLegalDocuments, recordConsent, redeemReferralCode,
+  saveTarget, suggestTargets, updateProfileCard, updateProfileDetails, type TargetInput,
 } from '../lib/api/settings'
-import { ACTIVITIES, GOALS, PLANNING, type Activity, type Goal, type Planning, type Sex } from '../lib/profileOptions'
+import { todayIn } from '../lib/dates'
+import { errorMessage } from '../lib/errors'
+import { grams, num, parseDecimal } from '../lib/format'
+import { ACTIVITIES, GOALS, MAX_GOALS, PLANNING, SEXES, type Activity, type Goal, type Planning, type Sex } from '../lib/profileOptions'
+import { browserTimeZone, loadProfile, signOut, useSession } from '../lib/session'
+import { newRequestId, readUserItem, writeUserItem } from '../lib/storage'
+
+const STEPS = [
+  'Vítej', 'Tvoje cíle', 'První krok', 'Malé návyky', 'Plánování jídla', 'Tvůj styl',
+  'Denní aktivita', 'O tobě', 'Tvoje míry', 'Doporučení', 'Podmínky', 'Tvoje data',
+] as const
+const CONSENT_STEP = STEPS.length
+const COMPLETE_STEP = CONSENT_STEP + 1
+
+const goalLabels: Partial<Record<Goal, string>> = {
+  maintain_weight: 'Udržet si hmotnost',
+  improve_diet: 'Upravit jídelníček',
+  manage_stress: 'Lépe zvládat stres',
+}
+const activityDescriptions: Record<Activity, string> = {
+  sedentary: 'Většinu dne sedíš, například při práci u počítače.',
+  light: 'Část dne stojíš nebo chodíš, například při výuce či prodeji.',
+  active: 'Velkou část dne se pohybuješ, například při obsluze nebo doručování.',
+  very_active: 'Většinu dne se věnuješ fyzicky náročné práci, například na stavbě.',
+}
+const planGoals = {
+  lose_weight: 'Hubnutí', gain_weight: 'Nabírání hmotnosti', maintain_weight: 'Udržování hmotnosti',
+}
+const macros = [
+  { key: 'protein_g', label: 'Protein', dot: proteinDot },
+  { key: 'carbs_g', label: 'Sacharidy', dot: carbsDot },
+  { key: 'fat_g', label: 'Tuky', dot: fatDot },
+] as const
+const defaultTarget: TargetInput = { energy_kcal: 2500, protein_g: 160, carbs_g: 285, fat_g: 80, water_ml: 2500 }
+
+interface Plan {
+  target: TargetInput
+  source: 'suggested' | 'existing' | 'manual'
+  goal?: string
+  note: string
+}
 
 interface Draft {
+  version: 2
   step: number
+  name: string
   goals: Goal[]
   activity: Activity | null
   planning: Planning | null
   sex: Sex | null
   age: string
+  country: string
   height: string
   weight: string
   timezone: string
-  consent: boolean | null
-  referral: string
   weightRequestId: string
-  target: { energy_kcal: string; protein_g: string; carbs_g: string; fat_g: string; water_ml: string }
+  weightEntryId: number | null
+  referral: string
+  terms: boolean
+  consent: boolean | null
+  plan: Plan | null
+  previousTarget: TargetInput | null
 }
 
 const route = useRoute()
 const router = useRouter()
-const { userId, details, today } = useSession()
-
-const STEPS = ['Cíle', 'Životní styl', 'Tvoje data', 'Denní cíl', 'Doporučení']
-const draft = reactive<Draft>({
-  step: 0,
-  goals: [],
-  activity: null,
-  planning: null,
-  sex: null,
-  age: '',
-  height: '',
-  weight: '',
-  timezone: browserTimeZone(),
-  consent: null,
-  referral: '',
-  weightRequestId: newRequestId(),
-  target: { energy_kcal: '2000', protein_g: '120', carbs_g: '220', fat_g: '70', water_ml: '2500' },
+const { userId, profile, details } = useSession()
+const destination = computed(() => {
+  const redirect = route.query.redirect
+  return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') && router.resolve(redirect).path !== '/uvod'
+    ? redirect
+    : '/denik'
 })
+const draft = reactive<Draft>({
+  version: 2, step: 1,
+  name: profile.value?.display_name ?? '',
+  goals: [...(details.value?.goals ?? [])],
+  activity: details.value?.activity_level ?? null,
+  planning: details.value?.meal_planning ?? null,
+  sex: details.value?.sex ?? null,
+  age: details.value?.age_years?.toString() ?? '',
+  country: details.value?.country_code ?? 'CZ',
+  height: details.value?.height_cm?.toString() ?? '',
+  weight: '', timezone: browserTimeZone(), weightRequestId: newRequestId(), weightEntryId: null,
+  referral: details.value?.referral_code ?? '',
+  terms: Boolean(details.value?.terms_accepted_at),
+  consent: details.value?.personalization_consent ? true : null,
+  plan: null, previousTarget: null,
+})
+
+const saved = readUserItem<Partial<Draft> & { target?: Record<keyof TargetInput, string> }>(userId.value ?? undefined, 'onboarding')
+if (saved?.version === 2) {
+  Object.assign(draft, saved)
+  if (!Number.isInteger(draft.step) || draft.step < 1 || draft.step > COMPLETE_STEP) draft.step = 1
+  if (draft.step === COMPLETE_STEP && !draft.plan) draft.step = CONSENT_STEP
+} else if (saved) {
+  // The five-step form used a different step order. Keep its answers and collect the new fields.
+  const { target, step: oldStep, ...answers } = saved
+  Object.assign(draft, answers, { step: 1, version: 2 })
+  if (oldStep !== undefined && oldStep >= 3 && saved.consent !== null && target) {
+    const energy = parseDecimal(target.energy_kcal)
+    const protein = parseDecimal(target.protein_g)
+    const carbs = parseDecimal(target.carbs_g)
+    const fat = parseDecimal(target.fat_g)
+    const water = parseDecimal(target.water_ml)
+    if (energy !== null && energy >= 800 && energy <= 6000 && protein !== null && protein >= 0 &&
+        carbs !== null && carbs >= 0 && fat !== null && fat >= 0 && water !== null && water >= 0) {
+      draft.previousTarget = {
+        energy_kcal: Math.round(energy), protein_g: Math.round(protein), carbs_g: Math.round(carbs),
+        fat_g: Math.round(fat), water_ml: Math.round(water),
+      }
+    }
+  }
+}
+if (details.value?.referral_code) draft.referral = details.value.referral_code
+
+const heading = useTemplateRef<HTMLElement>('heading')
+const content = useTemplateRef<HTMLElement>('content')
 const busy = ref(false)
-const error = ref<string | null>(null)
-const suggestion = ref<{ energy_kcal: number; protein_g: number; carbs_g: number; fat_g: number } | null>(null)
+const error = ref('')
+const submitted = ref(false)
+const complete = computed(() => draft.step === COMPLETE_STEP)
+const blueScreen = computed(() => draft.step === 3 || draft.step === 4 || draft.step === 6)
+const appliedReferral = computed(() => details.value?.referral_code)
+const sexes = [...SEXES].reverse()
+const countryNames = new Intl.DisplayNames('cs', { type: 'region', fallback: 'none' })
+const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+const countries = letters.flatMap((first) => letters.flatMap((second) => {
+  const value = first + second
+  const label = countryNames.of(value)
+  return label ? [{ value, label }] : []
+})).sort((a, b) => a.label.localeCompare(b.label, 'cs'))
 
 onMounted(() => {
-  const saved = readUserItem<Draft>(userId.value ?? undefined, 'onboarding')
-  if (saved) Object.assign(draft, saved)
-  else if (details.value) {
-    draft.goals = [...(details.value.goals ?? [])]
-    draft.activity = details.value.activity_level
-    draft.planning = details.value.meal_planning
-    draft.sex = details.value.sex
-    draft.age = details.value.age_years?.toString() ?? ''
-    draft.height = details.value.height_cm?.toString() ?? ''
-  }
+  if (details.value?.onboarding_completed_at) void router.replace(destination.value)
 })
 
 watch(draft, (value) => writeUserItem(userId.value ?? undefined, 'onboarding', value), { deep: true })
+watch(() => draft.step, () => {
+  submitted.value = false
+  error.value = ''
+  if (content.value) content.value.scrollTop = 0
+  heading.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
 
-function toggleGoal(goal: Goal, on: boolean) {
-  if (on && !draft.goals.includes(goal)) {
-    if (draft.goals.length >= 3) return
-    draft.goals.push(goal)
-  } else if (!on) {
-    draft.goals = draft.goals.filter((g) => g !== goal)
-  }
-}
-
-const dataErrors = computed(() => {
-  const age = parseDecimal(draft.age)
-  const height = parseDecimal(draft.height)
-  const weight = parseDecimal(draft.weight)
-  return {
-    age: draft.age && (age == null || !Number.isInteger(age) || age < 13 || age > 120) ? 'Věk zadej v celých letech (13–120).' : null,
-    height: draft.height && (height == null || height < 80 || height > 260) ? 'Výška musí být 80–260 cm.' : null,
-    weight: draft.weight && (weight == null || weight < 20 || weight > 400) ? 'Hmotnost musí být 20–400 kg.' : null,
+const age = computed(() => parseDecimal(draft.age))
+const height = computed(() => parseDecimal(draft.height))
+const weight = computed(() => parseDecimal(draft.weight))
+const nameError = computed(() => !draft.name.trim() ? 'Doplň jméno nebo přezdívku.' : null)
+const ageError = computed(() => draft.age && (age.value === null || !Number.isInteger(age.value) || age.value < 13 || age.value > 120)
+  ? 'Věk zadej v celých letech (13–120).' : null)
+const heightError = computed(() => draft.height && (height.value === null || height.value < 80 || height.value > 260)
+  ? 'Výška musí být 80–260 cm.' : null)
+const weightError = computed(() => draft.weight && (weight.value === null || weight.value < 20 || weight.value > 400)
+  ? 'Hmotnost musí být 20–400 kg.' : null)
+const validationMessage = computed(() => {
+  switch (draft.step) {
+    case 2: return !draft.goals.length || draft.goals.length > MAX_GOALS ? 'Vyber alespoň 1 a nejvýše 3 cíle.' : ''
+    case 5: return draft.planning === null ? 'Vyber, jak často plánuješ jídla.' : ''
+    case 7: return draft.activity === null ? 'Vyber jednu úroveň aktivity.' : ''
+    case 8: return draft.sex === null ? 'Vyber pohlaví pro výpočet energetické potřeby.' : ''
+    case 11: return !draft.terms ? 'Pro pokračování potvrď podmínky používání.' : ''
+    case CONSENT_STEP: return draft.consent === null ? 'Potvrď souhlas, nebo pokračuj bez personalizace.' : ''
+    default: return ''
   }
 })
 
-async function next() {
-  error.value = null
+function toggleGoal(goal: Goal, checked: boolean) {
+  if (!checked) draft.goals = draft.goals.filter((value) => value !== goal)
+  else if (!draft.goals.includes(goal) && draft.goals.length < MAX_GOALS) draft.goals.push(goal)
+}
+
+async function saveMeasurements(uid: string) {
+  details.value = await updateProfileDetails(uid, { height_cm: height.value })
+  if (weight.value === null) {
+    if (draft.weightEntryId !== null) await deleteWeight(draft.weightEntryId)
+    draft.weightEntryId = null
+    return
+  }
+  const day = todayIn(draft.timezone)
+  const entry = draft.weightEntryId === null
+    ? await addWeight(draft.weightRequestId, day, weight.value)
+    : await updateWeight(draft.weightEntryId, day, weight.value)
+  if (entry.weight_kg !== weight.value && draft.weightEntryId === null) {
+    await updateWeight(entry.id, day, weight.value)
+  }
+  draft.weightEntryId = entry.id
+}
+
+async function saveLegalConsents() {
+  const [documents, consents] = await Promise.all([getLegalDocuments(), getConsents()])
+  const legal = [['terms', 'terms_of_use'], ['privacy', 'privacy_policy']] as const
+  for (const [kind, documentKind] of legal) {
+    const version = documents.find((document) => document.kind === documentKind)?.version ?? null
+    if (!consents.some((event) => event.kind === kind && event.granted && event.document_version === version)) {
+      await recordConsent(kind, true, 'onboarding', version)
+    }
+  }
+}
+
+async function useReferral(): Promise<boolean> {
+  const code = draft.referral.trim()
+  if (!code) return false
+  const applied = await redeemReferralCode(code).catch(async (cause: unknown) => {
+    // The code may have been redeemed before the response was lost.
+    await loadProfile(true)
+    if (!details.value?.referral_code) throw cause
+    return true
+  })
+  if (!applied) {
+    error.value = 'Doporučovací kód není platný. Oprav ho nebo pokračuj bez kódu.'
+    return false
+  }
+  draft.referral = details.value?.referral_code ?? code.toUpperCase()
+  if (details.value) details.value.referral_code = draft.referral
+  return true
+}
+
+async function preparePlan(granted: boolean): Promise<Plan> {
+  const consents = await getConsents()
+  if (!consents.some((event) => event.kind === 'personalization' && event.granted === granted)) {
+    await recordConsent('personalization', granted, 'onboarding')
+  }
+  const suggested = granted ? await suggestTargets() : null
+  if (suggested) {
+    const { energy_kcal, protein_g, carbs_g, fat_g, water_ml = defaultTarget.water_ml, basis, goal } = suggested
+    return {
+      source: 'suggested',
+      target: { energy_kcal, protein_g, carbs_g, fat_g, water_ml },
+      goal: goal ? planGoals[goal] : undefined,
+      note: basis
+        ? `Odhad podle tvých údajů: ${basis.age} let, ${num(basis.height_cm)} cm a ${num(basis.weight_kg)} kg. Cíle můžeš kdykoli upravit.`
+        : 'Cíle můžeš kdykoli upravit.',
+    }
+  }
+  const existing = await getCurrentTarget(todayIn(draft.timezone))
+  if (existing?.source === 'manual') {
+    return { source: 'existing', target: existing, note: 'Cíle můžeš kdykoli upravit.' }
+  }
+  if (draft.previousTarget) {
+    return { source: 'manual', target: draft.previousTarget, note: 'Cíle můžeš kdykoli upravit.' }
+  }
+  return {
+    source: 'manual',
+    target: defaultTarget,
+    goal: planGoals.maintain_weight,
+    note: 'Odhad podle výchozích údajů: 25 let, 180 cm a 80 kg. Cíle můžeš kdykoli upravit.',
+  }
+}
+
+async function finish(uid: string) {
+  const plan = draft.plan
+  if (!plan) {
+    draft.step = CONSENT_STEP
+    return
+  }
+  const day = todayIn(draft.timezone)
+  if (plan.source === 'suggested') await applySuggestedTargets(day)
+  if (plan.source === 'manual') await saveTarget(uid, day, plan.target)
+  details.value = await updateProfileDetails(uid, { onboarding_completed_at: new Date().toISOString() })
+  writeUserItem(uid, 'onboarding', null)
+  await router.replace(destination.value)
+}
+
+async function advance(action: 'next' | 'skip-referral' | 'skip-personalization' = 'next') {
   const uid = userId.value
-  if (!uid) return
+  if (busy.value || !uid) return
+  submitted.value = true
+  error.value = ''
+  if (action === 'skip-personalization') draft.consent = false
+  else if (validationMessage.value) {
+    await nextTick()
+    content.value?.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' })
+    return
+  }
+  if (draft.step === 1 && nameError.value) return
+  if (draft.step === 8 && ageError.value) return
+  if (draft.step === 9 && (heightError.value || weightError.value)) return
+
   busy.value = true
   try {
-    if (draft.step === 0) {
-      if (draft.goals.length === 0) throw new Error('goals')
-      await updateProfileDetails(uid, { goals: draft.goals })
-    } else if (draft.step === 1) {
-      await updateProfileDetails(uid, { activity_level: draft.activity, meal_planning: draft.planning })
-    } else if (draft.step === 2) {
-      if (dataErrors.value.age || dataErrors.value.height || dataErrors.value.weight) throw new Error('data')
-      await updateProfileDetails(uid, {
-        sex: draft.sex,
-        age_years: draft.age ? Number(parseDecimal(draft.age)) : null,
-        height_cm: draft.height ? parseDecimal(draft.height) : null,
-        timezone: draft.timezone,
-      })
-      const weight = parseDecimal(draft.weight)
-      if (weight != null) await addWeight(draft.weightRequestId, today(), weight)
-    } else if (draft.step === 3) {
-      await saveTargets()
-    } else if (draft.step === 4) {
-      await finish()
-      return
+    switch (draft.step) {
+      case 1:
+        profile.value = await updateProfileCard(uid, { display_name: draft.name.trim() })
+        break
+      case 2:
+        details.value = await updateProfileDetails(uid, { goals: [...draft.goals] })
+        break
+      case 5:
+        details.value = await updateProfileDetails(uid, { meal_planning: draft.planning })
+        break
+      case 7:
+        details.value = await updateProfileDetails(uid, { activity_level: draft.activity })
+        break
+      case 8:
+        details.value = await updateProfileDetails(uid, {
+          sex: draft.sex, age_years: age.value, country_code: draft.country, timezone: draft.timezone,
+        })
+        break
+      case 9:
+        await saveMeasurements(uid)
+        break
+      case 10:
+        if (!appliedReferral.value) {
+          if (action === 'skip-referral') draft.referral = ''
+          else if (!(await useReferral())) return
+        }
+        break
+      case 11:
+        await saveLegalConsents()
+        break
+      case CONSENT_STEP:
+        draft.plan = await preparePlan(draft.consent === true)
+        break
+      case COMPLETE_STEP:
+        await finish(uid)
+        return
     }
     draft.step += 1
-  } catch (e) {
-    const message = (e as Error).message
-    error.value =
-      message === 'goals'
-        ? 'Vyber alespoň jeden cíl.'
-        : message === 'data'
-          ? 'Oprav prosím zvýrazněné údaje.'
-          : errorMessage(e, 'Krok se nepodařilo uložit. Zkus to prosím znovu.')
+  } catch (cause) {
+    error.value = errorMessage(cause, 'Krok se nepodařilo uložit. Zkus to prosím znovu.')
   } finally {
     busy.value = false
   }
 }
 
-async function setConsent(granted: boolean) {
-  error.value = null
+async function back() {
+  if (busy.value) return
+  if (draft.step > 1) {
+    draft.step -= 1
+    return
+  }
   busy.value = true
   try {
-    await recordConsent('personalization', granted, 'onboarding')
-    draft.consent = granted
-    suggestion.value = null
-    if (granted) {
-      const s = await suggestTargets()
-      if (s) {
-        suggestion.value = s
-        draft.target = {
-          energy_kcal: String(s.energy_kcal),
-          protein_g: String(s.protein_g),
-          carbs_g: String(s.carbs_g),
-          fat_g: String(s.fat_g),
-          water_ml: String(s.water_ml ?? 2500),
-        }
-      } else {
-        error.value = 'Pro návrh chybí věk, výška, váha, pohlaví nebo aktivita. Cíle můžeš zadat ručně.'
-      }
-    }
-  } catch (e) {
-    error.value = errorMessage(e)
+    await signOut()
+    await router.replace('/prihlaseni')
+  } catch (cause) {
+    error.value = errorMessage(cause)
   } finally {
     busy.value = false
   }
-}
-
-async function saveTargets() {
-  const uid = userId.value!
-  const values = {
-    energy_kcal: parseDecimal(draft.target.energy_kcal),
-    protein_g: parseDecimal(draft.target.protein_g),
-    carbs_g: parseDecimal(draft.target.carbs_g),
-    fat_g: parseDecimal(draft.target.fat_g),
-    water_ml: parseDecimal(draft.target.water_ml),
-  }
-  if (Object.values(values).some((v) => v == null || v < 0) || values.energy_kcal! < 800 || values.energy_kcal! > 6000) {
-    throw Object.assign(new Error('targets'), { code: '22023' })
-  }
-  const unchanged =
-    suggestion.value &&
-    values.energy_kcal === suggestion.value.energy_kcal &&
-    values.protein_g === suggestion.value.protein_g &&
-    values.carbs_g === suggestion.value.carbs_g &&
-    values.fat_g === suggestion.value.fat_g
-  if (unchanged && draft.consent) await applySuggestedTargets(today())
-  else
-    await saveTarget(uid, today(), {
-      energy_kcal: Math.round(values.energy_kcal!),
-      protein_g: Math.round(values.protein_g!),
-      carbs_g: Math.round(values.carbs_g!),
-      fat_g: Math.round(values.fat_g!),
-      water_ml: Math.round(values.water_ml!),
-    })
-}
-
-async function finish() {
-  const uid = userId.value!
-  if (draft.referral.trim()) {
-    const ok = await redeemReferralCode(draft.referral.trim()).catch(() => false)
-    if (!ok) {
-      error.value = 'Doporučovací kód není platný. Oprav ho nebo pole nech prázdné.'
-      return
-    }
-  }
-  if (!details.value?.terms_accepted_at) {
-    await recordConsent('terms', true, 'onboarding')
-    await recordConsent('privacy', true, 'onboarding')
-  }
-  if (!details.value?.onboarding_completed_at) {
-    await updateProfileDetails(uid, { onboarding_completed_at: new Date().toISOString() })
-  }
-  await loadProfile(true)
-  writeUserItem(uid, 'onboarding', null)
-  const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : '/denik'
-  await router.replace(redirect)
-}
-
-async function logout() {
-  await signOut()
-  await router.replace('/prihlaseni')
 }
 </script>
 
 <template>
-  <div class="auth-page">
-    <BrandSymbol :size="40" label="Gym Decoded" />
-    <div class="auth-page__card onboarding">
-      <p class="muted text-body-xs">Krok {{ draft.step + 1 }} z {{ STEPS.length }} · {{ STEPS[draft.step] }}</p>
-      <div class="onboarding__progress" role="progressbar" :aria-valuenow="draft.step + 1" aria-valuemin="1" :aria-valuemax="STEPS.length">
-        <span :style="{ width: `${((draft.step + 1) / STEPS.length) * 100}%` }" />
+  <main class="onboarding" :class="{ 'onboarding--blue': blueScreen }">
+    <form class="onboarding__form" novalidate @submit.prevent="advance()">
+      <header class="onboarding__header">
+        <p class="text-body-sm-semibold">{{ complete ? 'Vše připraveno' : STEPS[draft.step - 1] }}</p>
+        <p v-if="!complete" class="onboarding__muted text-body-xs" aria-hidden="true">{{ draft.step }} / {{ STEPS.length }}</p>
+      </header>
+      <div
+        v-if="!complete"
+        class="onboarding__progress"
+        role="progressbar"
+        aria-label="Průběh úvodního nastavení"
+        aria-valuemin="0"
+        :aria-valuemax="STEPS.length"
+        :aria-valuenow="draft.step"
+      >
+        <span v-for="part in STEPS.length" :key="part" :class="{ 'is-filled': part <= draft.step }" />
       </div>
 
-      <section v-if="draft.step === 0" class="stack-sm" aria-labelledby="ob-goals">
-        <h1 id="ob-goals" class="text-heading-xs-m">Co je tvým cílem?</h1>
-        <p class="muted text-body-sm">Vyber až tři cíle.</p>
-        <OnboardingOption
-          v-for="goal in GOALS"
-          :key="goal.value"
-          kind="checkbox"
-          :label="goal.label"
-          :model-value="draft.goals.includes(goal.value)"
-          :disabled="!draft.goals.includes(goal.value) && draft.goals.length >= 3"
-          @update:model-value="toggleGoal(goal.value, $event)"
-        />
-      </section>
+      <div ref="content" class="onboarding__scroll">
+        <fieldset :key="draft.step" class="onboarding__content" :class="{ 'onboarding__content--centered': blueScreen }" :disabled="busy">
+          <template v-if="draft.step === 1">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak ti máme říkat?</h1>
+            <p class="onboarding__muted text-body-sm">Rádi tě poznáme. Stačí jméno nebo přezdívka.</p>
+            <AppField v-model="draft.name" appearance="onboarding" label="Jméno nebo přezdívka" placeholder="Tvoje jméno"
+              autocomplete="nickname" :maxlength="60" :error="submitted ? nameError : null" />
+          </template>
 
-      <section v-else-if="draft.step === 1" class="stack-sm" aria-labelledby="ob-life">
-        <h1 id="ob-life" class="text-heading-xs-m">Běžný den</h1>
-        <fieldset class="stack-sm onboarding__fieldset">
-          <legend class="text-body-sm-semibold">Jak jsi aktivní?</legend>
-          <OnboardingOption
-            v-for="a in ACTIVITIES"
-            :key="a.value"
-            kind="radio"
-            name="activity"
-            :value="a.value"
-            :label="a.label"
-            :description="a.description"
-            show-description
-            :model-value="draft.activity === a.value"
-            @update:model-value="$event && (draft.activity = a.value)"
-          />
+          <template v-else-if="draft.step === 2">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Čeho chceš dosáhnout?</h1>
+            <p class="onboarding__muted text-body-sm">Vyber 1 až 3 cíle, které jsou pro tebe nejdůležitější.</p>
+            <OnboardingOption v-for="goal in GOALS" :key="goal.value" :label="goalLabels[goal.value] ?? goal.label"
+              :model-value="draft.goals.includes(goal.value)" :disabled="!draft.goals.includes(goal.value) && draft.goals.length >= MAX_GOALS"
+              @update:model-value="toggleGoal(goal.value, $event)" />
+          </template>
+
+          <template v-else-if="draft.step === 3">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Skvělé! <br />První velký krok <br />máš za sebou.</h1>
+            <p class="text-body-sm">Pomůžeme ti rozumět jídlu, pohybu i vlastnímu pokroku. Začneme jednoduše a další kroky zvládneme společně.</p>
+          </template>
+
+          <template v-else-if="draft.step === 4">
+            <div class="onboarding__illustration"><img :src="habitsIllustration" alt="" width="220" height="190" /></div>
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Malé návyky. <br />Velké změny.</h1>
+            <p class="text-body-sm">Každý malý krok se počítá. Pomůžeme ti vybudovat rutinu, která ti sedne — a oslavit pokrok po cestě.</p>
+          </template>
+
+          <template v-else-if="draft.step === 5">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak často plánuješ <br />jídlo dopředu?</h1>
+            <p class="onboarding__muted text-body-sm">Vyber jednu možnost.</p>
+            <OnboardingOption v-for="option in PLANNING" :key="option.value" kind="radio" name="planning" :value="option.value"
+              :label="option.label" :model-value="draft.planning === option.value" @update:model-value="$event && (draft.planning = option.value)" />
+          </template>
+
+          <template v-else-if="draft.step === 6">
+            <div class="onboarding__illustration"><img :src="calendarIllustration" alt="" width="220" height="190" /></div>
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">
+              {{ draft.planning === 'never' || draft.planning === 'rarely' ? 'Najdi si svůj rytmus.' : 'Jsi pravidelný plánovač.' }}
+            </h1>
+            <p class="text-body-md">Pomůžeme ti plánování jídla zjednodušit a přidat do něj více chuti i rozmanitosti.</p>
+          </template>
+
+          <template v-else-if="draft.step === 7">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak aktivní je tvůj <br />běžný den?</h1>
+            <p class="onboarding__muted text-body-sm">Nezapočítávej tréninky. Ty budeme sledovat zvlášť.</p>
+            <OnboardingOption v-for="option in ACTIVITIES" :key="option.value" kind="radio" name="activity" :value="option.value"
+              :label="option.value === 'sedentary' ? 'Málo aktivní' : option.label" :description="activityDescriptions[option.value]"
+              show-description :model-value="draft.activity === option.value" @update:model-value="$event && (draft.activity = option.value)" />
+          </template>
+
+          <template v-else-if="draft.step === 8">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Řekni nám něco <br />o sobě.</h1>
+            <p class="onboarding__muted text-body-sm">Pohlaví a věk použijeme pro odhad tvé energetické potřeby.</p>
+            <OnboardingOption v-for="option in sexes" :key="option.value" kind="radio" name="sex" :value="option.value"
+              :label="option.label" :model-value="draft.sex === option.value" @update:model-value="$event && (draft.sex = option.value)" />
+            <AppField v-model="draft.age" appearance="onboarding" label="Kolik ti je let?"
+              inputmode="numeric" :error="submitted ? ageError : null" />
+            <AppField v-model="draft.country" appearance="onboarding" label="Kde žiješ?" autocomplete="country" :select-options="countries" />
+          </template>
+
+          <template v-else-if="draft.step === 9">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Ještě tvoje míry.</h1>
+            <p class="onboarding__muted text-body-sm">Pomohou nám nastavit výchozí energetický cíl.</p>
+            <AppField v-model="draft.height" appearance="onboarding" label="Jak jsi vysoký/á?" placeholder="180 cm"
+              inputmode="decimal" :error="submitted ? heightError : null" />
+            <AppField v-model="draft.weight" appearance="onboarding" label="Kolik vážíš?" placeholder="80 kg"
+              inputmode="decimal" :error="submitted ? weightError : null" />
+            <p class="onboarding__muted text-body-xs">Údaje můžeš později upravit v profilu.</p>
+          </template>
+
+          <template v-else-if="draft.step === 10">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Máš doporučovací <br />kód?</h1>
+            <p class="onboarding__muted text-body-sm">{{ appliedReferral ? 'Doporučovací kód je uložený.' : 'Pokud ne, tento krok můžeš přeskočit.' }}</p>
+            <AppField v-model="draft.referral" appearance="onboarding" label="Doporučovací kód" placeholder="Zadej kód"
+              :maxlength="32" :disabled="!!appliedReferral" :error="error" />
+            <AuthButton v-if="!appliedReferral" type="submit" label="Použít kód" :disabled="!draft.referral.trim()" :busy="busy" />
+          </template>
+
+          <template v-else-if="draft.step === 11">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Než dokončíš <br />registraci.</h1>
+            <p class="onboarding__muted text-body-sm">Před dokončením registrace si přečti podmínky používání a informace o ochraně soukromí.</p>
+            <AuthLegalLinks class="onboarding__legal" />
+            <OnboardingOption v-model="draft.terms" label="Souhlasím s podmínkami používání" />
+          </template>
+
+          <template v-else-if="draft.step === CONSENT_STEP">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Tvoje data. <br />Tvoje rozhodnutí.</h1>
+            <p class="onboarding__muted text-body-sm">Pro osobní doporučení potřebujeme tvůj výslovný souhlas se zpracováním údajů o těle a aktivitě.</p>
+            <div class="onboarding__card">
+              <h2 class="text-body-sm-semibold">K čemu údaje použijeme</h2>
+              <p class="onboarding__muted text-body-sm">Věk, pohlaví, výšku, hmotnost a běžnou aktivitu použijeme k odhadu energie a makroživin.</p>
+            </div>
+            <OnboardingOption :model-value="draft.consent === true" label="Souhlasím s personalizací"
+              description="Souhlas můžeš kdykoli změnit v nastavení účtu." show-description @update:model-value="draft.consent = $event ? true : null" />
+            <AuthButton variant="secondary" :provider-icon="null" label="Pokračovat bez personalizace"
+              :busy="busy" @click="advance('skip-personalization')" />
+          </template>
+
+          <template v-else-if="draft.plan">
+            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Účet je vytvořený!</h1>
+            <p class="onboarding__muted text-body-sm">Gratulujeme. Tvoje cesta s Gym Decoded začíná právě teď.</p>
+            <section class="onboarding__card" aria-labelledby="onboarding-plan-title">
+              <h2 id="onboarding-plan-title" class="text-body-sm-semibold">Tvůj výchozí denní plán</h2>
+              <p class="onboarding__energy text-heading-lg-m">{{ num(draft.plan.target.energy_kcal, 0) }}</p>
+              <p class="onboarding__muted text-body-sm">kcal za den</p>
+              <p v-if="draft.plan.goal" class="text-body-xs-semibold">{{ draft.plan.goal }}</p>
+              <dl class="onboarding__macros">
+                <div v-for="macro in macros" :key="macro.key" class="onboarding__macro">
+                  <dt class="text-body-sm"><img :src="macro.dot" alt="" width="10" height="10" />{{ macro.label }}</dt>
+                  <dd class="text-body-sm-semibold">{{ grams(draft.plan.target[macro.key]) }}</dd>
+                </div>
+              </dl>
+              <p class="onboarding__muted text-body-xs">{{ draft.plan.note }}</p>
+            </section>
+          </template>
+
+          <p v-if="submitted && validationMessage && !busy" class="danger-text text-body-xs" role="alert">{{ validationMessage }}</p>
+          <p v-if="error && draft.step !== 10" class="danger-text text-body-xs" role="alert">{{ error }}</p>
         </fieldset>
-        <fieldset class="stack-sm onboarding__fieldset">
-          <legend class="text-body-sm-semibold">Jak často si plánuješ jídla?</legend>
-          <div class="row">
-            <button
-              v-for="p in PLANNING"
-              :key="p.value"
-              type="button"
-              class="chip"
-              :aria-pressed="draft.planning === p.value"
-              @click="draft.planning = p.value"
-            >
-              {{ p.label }}
-            </button>
-          </div>
-        </fieldset>
-      </section>
-
-      <section v-else-if="draft.step === 2" class="stack-sm" aria-labelledby="ob-data">
-        <h1 id="ob-data" class="text-heading-xs-m">Tvoje data</h1>
-        <p class="muted text-body-sm">Údaje jsou soukromé. Bez souhlasu s personalizací se pro doporučení nepoužijí.</p>
-        <fieldset class="onboarding__fieldset">
-          <legend class="text-body-sm-semibold">Pohlaví (pro výpočet energie)</legend>
-          <div class="row">
-            <button type="button" class="chip" :aria-pressed="draft.sex === 'female'" @click="draft.sex = 'female'">Žena</button>
-            <button type="button" class="chip" :aria-pressed="draft.sex === 'male'" @click="draft.sex = 'male'">Muž</button>
-            <button type="button" class="chip" :aria-pressed="draft.sex === null" @click="draft.sex = null">Neuvádět</button>
-          </div>
-        </fieldset>
-        <AppField v-model="draft.age" label="Věk" inputmode="numeric" suffix="let" :error="dataErrors.age" />
-        <AppField v-model="draft.height" label="Výška" inputmode="decimal" suffix="cm" :error="dataErrors.height" />
-        <AppField v-model="draft.weight" label="Hmotnost" inputmode="decimal" suffix="kg" :error="dataErrors.weight" hint="Uloží se jako dnešní měření." />
-        <AppField v-model="draft.timezone" label="Časové pásmo" hint="Podle něj se počítá dnešní den v deníku." />
-      </section>
-
-      <section v-else-if="draft.step === 3" class="stack-sm" aria-labelledby="ob-target">
-        <h1 id="ob-target" class="text-heading-xs-m">Denní cíl</h1>
-        <p class="text-body-sm">
-          Smíme z tvých údajů o těle a aktivitě navrhnout výchozí denní cíl kalorií a maker? Souhlas můžeš kdykoli odvolat v Nastavení.
-          Nesouvisí se sdílením s přáteli ani s AI zpracováním.
-        </p>
-        <div class="row">
-          <AppButton :variant="draft.consent === true ? 'primary' : 'secondary'" :disabled="busy" @click="setConsent(true)">Ano, navrhnout</AppButton>
-          <AppButton :variant="draft.consent === false ? 'primary' : 'secondary'" :disabled="busy" @click="setConsent(false)">Pokračovat bez personalizace</AppButton>
-        </div>
-        <details class="text-body-xs muted">
-          <summary>Jak výpočet funguje</summary>
-          Bazální metabolismus podle Mifflin-St Jeor × koeficient aktivity (1,2 / 1,375 / 1,55 / 1,725). Pro hubnutí −20 %, pro nabírání
-          +10 %. Bílkoviny 2 g/kg, tuky 1 g/kg, zbytek sacharidy. Vstupy: věk 13–120 let, výška 80–260 cm, hmotnost 20–400 kg.
-        </details>
-        <template v-if="draft.consent !== null">
-          <p class="text-body-sm-semibold">{{ suggestion ? 'Navržený cíl – můžeš ho upravit' : 'Zadej vlastní cíl' }}</p>
-          <div class="grid-2">
-            <AppField v-model="draft.target.energy_kcal" label="Energie" inputmode="numeric" suffix="kcal" />
-            <AppField v-model="draft.target.protein_g" label="Bílkoviny" inputmode="numeric" suffix="g" />
-            <AppField v-model="draft.target.carbs_g" label="Sacharidy" inputmode="numeric" suffix="g" />
-            <AppField v-model="draft.target.fat_g" label="Tuky" inputmode="numeric" suffix="g" />
-            <AppField v-model="draft.target.water_ml" label="Pitný režim" inputmode="numeric" suffix="ml" />
-          </div>
-        </template>
-      </section>
-
-      <section v-else class="stack-sm" aria-labelledby="ob-ref">
-        <h1 id="ob-ref" class="text-heading-xs-m">Máš doporučovací kód?</h1>
-        <p class="muted text-body-sm">Nepovinné. Kód od kamaráda nebo partnera.</p>
-        <AppField v-model="draft.referral" label="Doporučovací kód" :maxlength="32" />
-      </section>
-
-      <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
-      <div class="row-between">
-        <AppButton v-if="draft.step > 0" variant="text" :disabled="busy" @click="draft.step -= 1">Zpět</AppButton>
-        <span v-else />
-        <AppButton :busy="busy" :disabled="draft.step === 3 && draft.consent === null" @click="next">
-          {{ draft.step === STEPS.length - 1 ? 'Dokončit' : 'Pokračovat' }}
-        </AppButton>
       </div>
-      <button type="button" class="link-button text-body-xs" @click="logout">Odhlásit se</button>
-    </div>
-  </div>
+
+      <div class="onboarding__navigation">
+        <button type="button" class="onboarding__back" aria-label="Zpět" :disabled="busy" @click="back">
+          <img :src="blueScreen ? lightBackIcon : backIcon" alt="" width="20" height="20" />
+        </button>
+        <AuthButton v-if="draft.step === 10 && !appliedReferral" label="Pokračovat bez kódu" :busy="busy" @click="advance('skip-referral')" />
+        <AuthButton v-else type="submit" :variant="blueScreen ? 'inverse' : 'primary'" :busy="busy"
+          :label="complete ? 'Otevřít deník' : 'Pokračovat'" />
+      </div>
+    </form>
+  </main>
 </template>
 
 <style scoped>
 .onboarding {
-  max-width: 520px;
+  --onboarding-gap: 20px;
+  --onboarding-ink: var(--color-primary-900);
+  --onboarding-muted: var(--color-neutral-muted);
+  --onboarding-track: var(--color-neutral-main);
+  --onboarding-filled: var(--color-primary-main);
+  --onboarding-back: var(--color-neutral-100);
+  background: var(--color-neutral-200);
+}
+
+.onboarding--blue {
+  --onboarding-ink: var(--color-white);
+  --onboarding-muted: var(--color-white);
+  --onboarding-track: var(--color-primary-400);
+  --onboarding-filled: var(--color-white);
+  --onboarding-back: var(--color-primary-700);
+  background: var(--color-primary-main);
+  color: var(--color-white);
+}
+
+.onboarding__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--onboarding-gap);
+  width: 100%;
+  max-width: calc(var(--desktop-content-width) + 2 * var(--space-xl));
+  height: 100dvh;
+  min-height: 300px;
+  margin-inline: auto;
+  padding: var(--space-2xl) var(--space-xl) max(var(--space-xl), env(safe-area-inset-bottom));
+}
+
+.onboarding__header {
+  display: flex;
+  flex: 0 0 24px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--onboarding-ink);
+}
+
+.onboarding__muted {
+  color: var(--onboarding-muted);
 }
 
 .onboarding__progress {
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-neutral-200);
-  overflow: hidden;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  flex: 0 0 4px;
 }
 
 .onboarding__progress span {
-  display: block;
-  height: 100%;
-  background: var(--color-primary-main);
+  border-radius: var(--radius-full);
+  background: var(--onboarding-track);
 }
 
-.onboarding__fieldset {
+.onboarding__progress .is-filled {
+  background: var(--onboarding-filled);
+}
+
+.onboarding__scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* Leave space for focus outlines without moving the content out of alignment. */
+  margin: calc(-1 * var(--space-sm));
+  padding: var(--space-sm);
+  scroll-padding: var(--space-sm);
+  overflow: auto;
+  scrollbar-width: none;
+}
+
+.onboarding__content {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.onboarding__fieldset legend {
-  margin-bottom: var(--space-md);
+.onboarding__content--centered {
+  margin-block: auto;
+}
+
+.onboarding__content h1:focus {
+  outline: none;
+}
+
+.onboarding__illustration {
+  display: grid;
+  place-items: center;
+  height: 220px;
+}
+
+.onboarding__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
+  color: var(--color-primary-900);
+}
+
+.onboarding__energy {
+  color: var(--color-primary-main);
+}
+
+.onboarding__macros {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+}
+
+.onboarding__macro,
+.onboarding__macro dt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.onboarding__macro {
+  justify-content: space-between;
+  min-height: 30px;
+}
+
+.onboarding__macro dt {
+  color: var(--color-black-800);
+}
+
+.onboarding__macro dd {
+  margin: 0;
+}
+
+.onboarding__legal :deep(.auth-legal__link) {
+  flex: 1 1 0;
+}
+
+.onboarding__navigation {
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+}
+
+.onboarding__navigation :deep(.auth-button),
+.onboarding__content :deep(.auth-button) {
+  min-width: 0;
+  white-space: normal;
+}
+
+.onboarding__back {
+  display: grid;
+  flex: 0 0 48px;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--onboarding-back);
+  cursor: pointer;
+}
+
+.onboarding__back:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.onboarding__back:focus-visible {
+  outline: 2px solid var(--onboarding-filled);
+  outline-offset: 2px;
+}
+
+@media (min-width: 768px) {
+  .onboarding__content h1 br {
+    display: none;
+  }
 }
 </style>

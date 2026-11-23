@@ -50,6 +50,8 @@ export async function suggestTargets() {
     carbs_g: number
     fat_g: number
     water_ml?: number
+    goal?: 'lose_weight' | 'gain_weight' | 'maintain_weight'
+    basis?: { age: number; height_cm: number; weight_kg: number }
     bmr_kcal?: number
     tdee_kcal?: number
   } | null

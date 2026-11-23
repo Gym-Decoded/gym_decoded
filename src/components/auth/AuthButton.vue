@@ -6,9 +6,9 @@ import type { IconName } from '../base/icons'
 withDefaults(
   defineProps<{
     label?: string
-    variant?: 'primary' | 'secondary' | 'text'
+    variant?: 'primary' | 'secondary' | 'text' | 'inverse'
     /** Provider icon shown before the label in the secondary variant. */
-    providerIcon?: IconName
+    providerIcon?: IconName | null
     type?: 'button' | 'submit'
     disabled?: boolean
     busy?: boolean
@@ -31,9 +31,9 @@ defineEmits<{ click: [event: MouseEvent] }>()
 
 <template>
   <RouterLink v-if="to && !disabled" :to="to" class="auth-button text-body-md-semibold" :class="`auth-button--${variant}`">
-    <span v-if="variant === 'secondary'" class="auth-button__icon">
+    <span v-if="variant === 'secondary' && (providerIcon || $slots.icon)" class="auth-button__icon">
       <slot name="icon">
-        <AppIcon :name="providerIcon" />
+        <AppIcon v-if="providerIcon" :name="providerIcon" />
       </slot>
     </span>
     <span class="auth-button__label">{{ label }}</span>
@@ -47,9 +47,9 @@ defineEmits<{ click: [event: MouseEvent] }>()
     :aria-busy="busy || undefined"
     @click="$emit('click', $event)"
   >
-    <span v-if="variant === 'secondary'" class="auth-button__icon">
+    <span v-if="variant === 'secondary' && (providerIcon || $slots.icon)" class="auth-button__icon">
       <slot name="icon">
-        <AppIcon :name="providerIcon" />
+        <AppIcon v-if="providerIcon" :name="providerIcon" />
       </slot>
     </span>
     <span class="auth-button__label">{{ label }}</span>
@@ -85,6 +85,11 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .auth-button--primary {
   background: var(--color-primary-main);
   color: var(--color-white);
+}
+
+.auth-button--inverse {
+  background: var(--color-white);
+  color: var(--color-primary-main);
 }
 
 .auth-button--secondary {

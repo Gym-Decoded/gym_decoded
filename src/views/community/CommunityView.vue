@@ -118,7 +118,7 @@ function menuRemove() {
 
 <template>
   <div class="stack">
-    <CommunityOverviewHeader title="Komunita" @add="router.push('/komunita/pridat')" @sharing="router.push('/komunita/sdileni')" />
+    <CommunityOverviewHeader title="Komunita" @sharing="router.push('/komunita/sdileni')" />
     <CommunityOverviewTabs v-model="tab" label="Komunita" :request-count="received.length || null" />
     <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
 

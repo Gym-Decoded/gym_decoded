@@ -128,7 +128,12 @@ function onChange(event: Event) {
 }
 
 .onboarding-option--radio .onboarding-option__control {
+  border-color: transparent;
   border-radius: 50%;
+}
+
+.onboarding-option--radio .onboarding-option__indicator {
+  background: url('../../assets/onboarding/radio.svg') center no-repeat;
 }
 
 .onboarding-option--checkbox.onboarding-option--checked .onboarding-option__control {

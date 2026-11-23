@@ -17,8 +17,8 @@ withDefaults(
     maxlength?: number
     suffix?: string
     multiline?: boolean
-    /** `filled` is the borderless account-screen field from Figma (Účet / Přihlášení). */
-    appearance?: 'default' | 'filled'
+    appearance?: 'default' | 'filled' | 'onboarding'
+    selectOptions?: readonly { value: string; label: string }[]
     /** Keeps the label for assistive technology only. */
     hideLabel?: boolean
   }>(),
@@ -33,7 +33,7 @@ const id = useId()
     <label
       :for="id"
       class="app-field__label"
-      :class="[appearance === 'filled' ? 'text-body-xs-semibold' : 'text-body-sm-semibold', { 'visually-hidden': hideLabel }]"
+      :class="[appearance === 'default' ? 'text-body-sm-semibold' : 'text-body-xs-semibold', { 'visually-hidden': hideLabel }]"
     >
       {{ label }}<span v-if="required" aria-hidden="true"> *</span>
     </label>
@@ -51,6 +51,19 @@ const id = useId()
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="error || hint ? `${id}-msg` : undefined"
       />
+      <select
+        v-else-if="selectOptions"
+        :id="id"
+        v-model="model"
+        class="app-field__input text-body-md"
+        :autocomplete="autocomplete"
+        :required="required"
+        :disabled="disabled"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="error || hint ? `${id}-msg` : undefined"
+      >
+        <option v-for="option in selectOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+      </select>
       <input
         v-else
         :id="id"
@@ -110,21 +123,43 @@ const id = useId()
   border-color: var(--color-state-danger-strong);
 }
 
-.app-field--filled {
+.app-field--filled,
+.app-field--onboarding {
   gap: var(--space-md);
 }
 
-.app-field--filled .app-field__label {
+.app-field--filled .app-field__label,
+.app-field--onboarding .app-field__label {
   color: var(--color-primary-900);
 }
 
-.app-field--filled .app-field__input {
+.app-field--filled .app-field__input,
+.app-field--onboarding .app-field__input {
   height: 48px;
   padding: 0 16px;
   border-color: transparent;
   border-radius: 12px;
   background: var(--color-neutral-100);
   color: var(--color-black-800);
+}
+
+.app-field--onboarding .app-field__input {
+  height: 52px;
+  border: 0;
+  appearance: none;
+}
+
+.app-field--onboarding.app-field--error .app-field__input {
+  box-shadow: inset 0 0 0 1px var(--color-state-danger-strong);
+}
+
+.app-field--onboarding .app-field__input::placeholder {
+  color: var(--color-black-800);
+  opacity: 1;
+}
+
+.app-field--onboarding .app-field__hint {
+  color: var(--color-neutral-muted);
 }
 
 .app-field--filled .app-field__input::placeholder {
