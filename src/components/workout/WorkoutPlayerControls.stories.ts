@@ -15,6 +15,10 @@ type Story = StoryObj<typeof meta>
 
 export const Running: Story = {
   play: async ({ canvas, userEvent, args }) => {
+    // Each button carries a short visible label.
+    await expect(canvas.getByText('Zpět')).toBeVisible()
+    await expect(canvas.getByText('Pauza')).toBeVisible()
+    await expect(canvas.getByText('Další')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Předchozí cvik' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Pozastavit trénink' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Další cvik' }))
@@ -29,6 +33,7 @@ export const PausedOnFirstExercise: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Předchozí cvik' })).toBeDisabled()
     await expect(canvas.getByRole('button', { name: 'Pokračovat v tréninku' })).toBeEnabled()
+    await expect(canvas.getByText('Pokračovat')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Další cvik' })).toBeEnabled()
   },
 }

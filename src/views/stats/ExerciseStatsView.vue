@@ -40,8 +40,8 @@ const infoOpen = computed({ get: () => info.value !== null, set: (v) => { if (!v
           <StatisticsWeightChart
             metric="e1rm"
             :points="points"
-            :date-from="points[0] ? formatDate(points[0].date) : undefined"
-            :date-to="points.length ? formatDate(points[points.length - 1]!.date) : undefined"
+            :date-from="points[0]?.date"
+            :date-to="points[points.length - 1]?.date"
             empty-title="Zatím žádná data"
             empty-text="e1RM se počítá ze sérií se zátěží 1–36 opakování v ukončených trénincích."
           />

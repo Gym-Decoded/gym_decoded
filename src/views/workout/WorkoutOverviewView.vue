@@ -18,7 +18,7 @@ import { duration, num } from '../../lib/format'
 import { newRequestId } from '../../lib/storage'
 import { recoveryInfo, recoveryLengthLabel } from '../../lib/recovery'
 import {
-  archiveWorkout,
+  deleteWorkout,
   getActiveSession,
   getMuscleGroups,
   getWorkout,
@@ -129,13 +129,19 @@ async function copy() {
   }
 }
 
-const confirmArchive = ref(false)
-async function archive() {
+const confirmDelete = ref(false)
+const deleteBusy = ref(false)
+async function doDelete() {
+  deleteBusy.value = true
   try {
-    await archiveWorkout(id.value)
+    await deleteWorkout(id.value)
+    confirmDelete.value = false
     await router.push('/trenink')
   } catch (e) {
+    confirmDelete.value = false
     actionError.value = errorMessage(e)
+  } finally {
+    deleteBusy.value = false
   }
 }
 </script>
@@ -158,11 +164,11 @@ async function archive() {
               <CardioPlanItem readonly :name="exercise.name" :targets="cardioTargets(exercise.id)" />
             </template>
           </WorkoutExerciseList>
-          <div class="form-actions">
-            <AppButton :busy="busy" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start">
+          <div class="overview-actions">
+            <AppButton block :busy="busy" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start">
               {{ data.data.value.active?.workout_id === id ? 'Pokračovat v tréninku' : 'Spustit trénink' }}
             </AppButton>
-            <AppButton variant="secondary" :to="`/trenink/${id}/upravit`">Upravit sestavu</AppButton>
+            <AppButton block variant="secondary" :to="`/trenink/${id}/upravit`">Upravit sestavu</AppButton>
           </div>
         </section>
 
@@ -182,17 +188,33 @@ async function archive() {
         </section>
 
         <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
-        <div class="form-actions">
-          <AppButton variant="secondary" @click="copy">Kopírovat trénink</AppButton>
-          <AppButton variant="secondary" @click="confirmArchive = true">Archivovat</AppButton>
+        <div class="overview-actions">
+          <AppButton block variant="secondary" @click="copy">Kopírovat trénink</AppButton>
+          <AppButton block variant="danger" @click="confirmDelete = true">Smazat</AppButton>
         </div>
       </template>
     </PageState>
-    <AppDialog v-model:open="confirmArchive" title="Archivovat trénink?" description="Zmizí ze seznamu. Dokončené tréninky v historii zůstanou.">
+    <AppDialog
+      v-model:open="confirmDelete"
+      title="Smazat trénink?"
+      :description="`Trénink „${data.data.value?.workout?.workout.name ?? ''}“ se nenávratně smaže. Dokončené tréninky v historii zůstanou.`"
+    >
       <template #actions>
-        <AppButton variant="secondary" @click="confirmArchive = false">Zrušit</AppButton>
-        <AppButton variant="danger" @click="archive">Archivovat</AppButton>
+        <AppButton variant="secondary" :disabled="deleteBusy" @click="confirmDelete = false">Zrušit</AppButton>
+        <AppButton variant="danger" :busy="deleteBusy" @click="doDelete">Smazat</AppButton>
       </template>
     </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.overview-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.overview-actions :deep(.app-button) {
+  padding-inline: var(--space-sm);
+}
+</style>

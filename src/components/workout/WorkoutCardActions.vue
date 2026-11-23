@@ -40,10 +40,10 @@ const titleId = useId()
   width: 100%;
   height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--color-state-danger-strong);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-state-danger-strong);
+  background: var(--color-state-danger-strong);
+  color: var(--color-white);
   cursor: pointer;
 }
 

@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
+import ShopTextLink from '../../components/shop/ShopTextLink.vue'
 import CommunityOverviewHeader from '../../components/community/CommunityOverviewHeader.vue'
 import CommunityOverviewTabs from '../../components/community/CommunityOverviewTabs.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
 import CommunityRequestSwitcher from '../../components/community/CommunityRequestSwitcher.vue'
-import CommunityRequestTabs from '../../components/community/CommunityRequestTabs.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
 import type { CommunityOverviewTab, CommunityRequestType } from '../../components/community/community'
@@ -14,6 +15,7 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
+import { anchoredPopupStyle } from '../../lib/popup'
 import { onUserReset } from '../../lib/session'
 import {
   cancelFriendRequest,
@@ -85,6 +87,33 @@ async function confirmRemove() {
   removing.value = null
   await act(-1, () => removeFriend(friend.user_id))
 }
+
+// Ellipsis menu per friend ------------------------------------------------------
+const menuFor = ref<SharedSnapshot | null>(null)
+const menu = useTemplateRef<HTMLDialogElement>('menu')
+const menuPopup = ref<Record<string, string>>({})
+
+async function openMenu(f: SharedSnapshot, event: MouseEvent) {
+  const trigger = event.currentTarget as HTMLElement
+  menuFor.value = f
+  await nextTick()
+  menu.value?.showModal()
+  const dialog = menu.value?.getBoundingClientRect()
+  if (dialog) menuPopup.value = anchoredPopupStyle(trigger.getBoundingClientRect(), dialog)
+}
+
+function closeMenu(event?: MouseEvent) {
+  if (event && event.target !== menu.value) return
+  menu.value?.close()
+  menuFor.value = null
+  menuPopup.value = {}
+}
+
+function menuRemove() {
+  const f = menuFor.value
+  closeMenu()
+  if (f) removing.value = f
+}
 </script>
 
 <template>
@@ -115,19 +144,29 @@ async function confirmRemove() {
             :protein-g="f.macros ? Number(f.macros.protein_g) : null"
             :carbs-g="f.macros ? Number(f.macros.carbs_g) : null"
             :fat-g="f.macros ? Number(f.macros.fat_g) : null"
-          />
+          >
+            <template #actions>
+              <button
+                type="button"
+                class="friend-more"
+                :aria-label="`Další možnosti přítele ${f.display_name || f.username}`"
+                aria-haspopup="dialog"
+                :aria-expanded="menuFor?.user_id === f.user_id"
+                @click="openMenu(f, $event)"
+              >
+                <img :src="ellipsisUrl" width="14" alt="" />
+              </button>
+            </template>
+          </CommunityFriendCard>
           <p v-if="!f.shares.weight && !f.shares.energy && !f.shares.macros && !f.shares.streak" class="muted text-body-xs">Zatím nic nesdílí.</p>
-          <button type="button" class="link-button text-body-xs" :disabled="busyId !== null" @click="removing = f">Odebrat z přátel</button>
         </li>
       </ul>
     </PageState>
 
     <template v-else>
-      <div class="community-requests-mobile">
+      <div class="community-requests-row">
         <CommunityRequestSwitcher v-model="requestType" v-model:open="switcherOpen" label="Typ žádostí" :received-count="received.length" :sent-count="sent.length" />
-      </div>
-      <div class="community-requests-desktop">
-        <CommunityRequestTabs v-model="requestType" label="Typ žádostí" :received-count="received.length" :sent-count="sent.length" />
+        <AppButton class="community-requests-row__add" to="/komunita/pridat">+ Přidat</AppButton>
       </div>
       <PageState
         :loading="requests.loading.value && !requests.data.value"
@@ -165,6 +204,21 @@ async function confirmRemove() {
       </PageState>
     </template>
 
+    <dialog
+      ref="menu"
+      :aria-label="`Možnosti přítele ${menuFor ? menuFor.display_name || menuFor.username : ''}`"
+      class="friend-menu"
+      :style="menuPopup"
+      @cancel.prevent="closeMenu()"
+      @click="closeMenu"
+    >
+      <section v-if="menuFor" class="friend-menu__body" @keydown.esc.prevent.stop="closeMenu()">
+        <h2 class="text-body-md-semibold">{{ menuFor.display_name || menuFor.username }}</h2>
+        <button type="button" class="friend-menu__remove text-body-md-semibold" @click="menuRemove">Odebrat z přátel</button>
+        <ShopTextLink label="Zavřít" touch-target @click="closeMenu()" />
+      </section>
+    </dialog>
+
     <AppDialog v-model:open="removeOpen" title="Odebrat z přátel?" description="Přestanete si navzájem zobrazovat sdílené údaje.">
       <template #actions>
         <AppButton variant="secondary" @click="removing = null">Zrušit</AppButton>
@@ -175,17 +229,80 @@ async function confirmRemove() {
 </template>
 
 <style scoped>
-.community-requests-desktop {
-  display: none;
+.community-requests-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: var(--space-md);
 }
 
-@media (min-width: 1024px) {
-  .community-requests-mobile {
-    display: none;
-  }
+.community-requests-row > * {
+  min-width: 0;
+}
 
-  .community-requests-desktop {
-    display: block;
-  }
+.community-requests-row__add {
+  min-height: 52px;
+}
+
+.friend-more {
+  display: grid;
+  flex: 0 0 32px;
+  place-items: center;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.friend-more:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+.friend-menu {
+  width: min(310px, calc(100% - 32px));
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+
+.friend-menu::backdrop {
+  background: rgb(0 0 0 / 12%);
+}
+
+.friend-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-xl);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
+  box-shadow: 0 8px 12px rgb(20 36 59 / 16%);
+}
+
+.friend-menu__remove {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-state-danger-strong);
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.friend-menu__remove:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
 }
 </style>

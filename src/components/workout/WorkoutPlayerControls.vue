@@ -18,6 +18,7 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
         <path d="M6 5h2v14H6zM19 5v14L9.5 12z" fill="currentColor" />
       </svg>
+      <span class="player__label text-body-xs-semibold" aria-hidden="true">Zpět</span>
     </button>
     <button
       type="button"
@@ -32,11 +33,13 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
       <svg v-else viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
         <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" />
       </svg>
+      <span class="player__label text-body-xs-semibold" aria-hidden="true">{{ paused ? 'Pokračovat' : 'Pauza' }}</span>
     </button>
     <button type="button" class="player__button" :disabled="busy || !canNext" aria-label="Další cvik" @click="emit('next')">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
         <path d="M16 5h2v14h-2zM5 5v14l9.5-7z" fill="currentColor" />
       </svg>
+      <span class="player__label text-body-xs-semibold" aria-hidden="true">Další</span>
     </button>
   </div>
 </template>
@@ -50,16 +53,22 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
 
 .player__button {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   width: 100%;
-  min-height: 48px;
-  padding: 0;
+  min-height: 56px;
+  padding: var(--space-sm) 0;
   border: 1px solid var(--color-neutral-main);
   border-radius: var(--radius-md);
   background: var(--color-white);
   color: var(--color-black-800);
   cursor: pointer;
+}
+
+.player__label {
+  line-height: 1;
 }
 
 .player__button--main {

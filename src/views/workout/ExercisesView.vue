@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
+import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
+import ShopSecondaryButton from '../../components/shop/ShopSecondaryButton.vue'
+import ShopTextLink from '../../components/shop/ShopTextLink.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
+import AppDialog from '../../components/app/AppDialog.vue'
 import ExerciseKindFields, { type CardioTypeValue, type ExerciseKindValue } from '../../components/workout/ExerciseKindFields.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
-import { createExercise, getMuscleGroups, listMyExercises, updateExercise, type Exercise } from '../../lib/api/workouts'
+import { anchoredPopupStyle } from '../../lib/popup'
+import { createExercise, deleteExercise, getMuscleGroups, listMyExercises, updateExercise, type Exercise } from '../../lib/api/workouts'
 
 const { userId } = useSession()
 const exercises = useLoader(() => listMyExercises(userId.value!))
@@ -78,6 +83,107 @@ async function toggleArchive(e: Exercise) {
 }
 
 const groupName = (code: string) => groups.data.value?.find((g) => g.code === code)?.name_cs ?? code
+
+// Ellipsis menu per exercise ---------------------------------------------------
+const menuFor = ref<Exercise | null>(null)
+const menu = useTemplateRef<HTMLDialogElement>('menu')
+const menuPopup = ref<Record<string, string>>({})
+
+async function openMenu(e: Exercise, event: MouseEvent) {
+  const trigger = event.currentTarget as HTMLElement
+  menuFor.value = e
+  await nextTick()
+  menu.value?.showModal()
+  const dialog = menu.value?.getBoundingClientRect()
+  if (dialog) menuPopup.value = anchoredPopupStyle(trigger.getBoundingClientRect(), dialog)
+}
+
+function closeMenu(event?: MouseEvent) {
+  if (event && event.target !== menu.value) return
+  menu.value?.close()
+  menuFor.value = null
+  menuPopup.value = {}
+}
+
+function menuEdit() {
+  const e = menuFor.value
+  closeMenu()
+  if (e) edit(e)
+}
+
+async function menuArchive() {
+  const e = menuFor.value
+  closeMenu()
+  if (e) await toggleArchive(e)
+}
+
+// Rename ------------------------------------------------------------------------
+const renaming = ref<Exercise | null>(null)
+const renameOpen = computed({ get: () => renaming.value !== null, set: (v) => { if (!v) renaming.value = null } })
+const renameText = ref('')
+const renameBusy = ref(false)
+const renameError = ref<string | null>(null)
+
+function openRename() {
+  const e = menuFor.value
+  closeMenu()
+  if (!e) return
+  renameText.value = e.name
+  renameError.value = null
+  renaming.value = e
+}
+
+async function confirmRename() {
+  const e = renaming.value
+  const name = renameText.value.trim()
+  if (!e) return
+  if (name.length < 1 || name.length > 80) {
+    renameError.value = 'Zadej název (max. 80 znaků).'
+    return
+  }
+  renameBusy.value = true
+  renameError.value = null
+  try {
+    await updateExercise(e.id, { name })
+    renaming.value = null
+    await exercises.reload()
+  } catch (err) {
+    renameError.value = errorMessage(err)
+  } finally {
+    renameBusy.value = false
+  }
+}
+
+// Delete ------------------------------------------------------------------------
+const deleting = ref<Exercise | null>(null)
+const deleteOpen = computed({ get: () => deleting.value !== null, set: (v) => { if (!v) deleting.value = null } })
+const deleteBusy = ref(false)
+const deleteError = ref<string | null>(null)
+
+function openDelete() {
+  const e = menuFor.value
+  closeMenu()
+  if (!e) return
+  deleteError.value = null
+  deleting.value = e
+}
+
+async function confirmDelete() {
+  const e = deleting.value
+  if (!e) return
+  deleteBusy.value = true
+  deleteError.value = null
+  try {
+    await deleteExercise(e.id)
+    if (form.id === e.id) reset()
+    deleting.value = null
+    await exercises.reload()
+  } catch (err) {
+    deleteError.value = errorMessage(err)
+  } finally {
+    deleteBusy.value = false
+  }
+}
 </script>
 
 <template>
@@ -101,12 +207,122 @@ const groupName = (code: string) => groups.data.value?.find((g) => g.code === co
             <span class="text-body-sm-semibold">{{ e.name }}</span>
             <span class="muted text-body-xs"> · {{ e.kind === 'cardio' ? (e.cardio_type === 'walk_run' ? 'Kardio · chůze/běh' : 'Kardio') : groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
           </span>
-          <span class="row">
-            <button type="button" class="link-button text-body-sm" @click="edit(e)">Upravit</button>
-            <button type="button" class="link-button text-body-sm" @click="toggleArchive(e)">{{ e.archived_at ? 'Obnovit' : 'Archivovat' }}</button>
-          </span>
+          <button
+            type="button"
+            class="exercise-more"
+            :aria-label="`Další možnosti cviku ${e.name}`"
+            aria-haspopup="dialog"
+            :aria-expanded="menuFor?.id === e.id"
+            @click="openMenu(e, $event)"
+          >
+            <img :src="ellipsisUrl" width="14" alt="" />
+          </button>
         </li>
       </ul>
     </PageState>
+
+    <dialog
+      ref="menu"
+      :aria-label="`Možnosti cviku ${menuFor?.name ?? ''}`"
+      class="exercise-menu"
+      :style="menuPopup"
+      @cancel.prevent="closeMenu()"
+      @click="closeMenu"
+    >
+      <section v-if="menuFor" class="exercise-menu__body" @keydown.esc.prevent.stop="closeMenu()">
+        <h2 class="text-body-md-semibold">{{ menuFor.name }}</h2>
+        <ShopSecondaryButton label="Upravit" compact @click="menuEdit" />
+        <ShopSecondaryButton label="Přejmenovat" compact @click="openRename" />
+        <ShopSecondaryButton :label="menuFor.archived_at ? 'Obnovit' : 'Archivovat'" compact @click="menuArchive" />
+        <button type="button" class="exercise-menu__delete text-body-md-semibold" @click="openDelete">Smazat</button>
+        <ShopTextLink label="Zavřít" touch-target @click="closeMenu()" />
+      </section>
+    </dialog>
+
+    <AppDialog v-model:open="renameOpen" title="Přejmenovat cvik">
+      <form class="stack-sm" novalidate @submit.prevent="confirmRename">
+        <AppField v-model="renameText" label="Název cviku" :maxlength="80" :error="renameError" />
+      </form>
+      <template #actions>
+        <AppButton variant="secondary" :disabled="renameBusy" @click="renaming = null">Zrušit</AppButton>
+        <AppButton :busy="renameBusy" @click="confirmRename">Přejmenovat</AppButton>
+      </template>
+    </AppDialog>
+
+    <AppDialog
+      v-model:open="deleteOpen"
+      title="Smazat cvik?"
+      :description="`Cvik „${deleting?.name ?? ''}“ zmizí z výběru i ze sestav a odpojí se jeho statistiky. Odehrané tréninky v historii zůstanou.`"
+    >
+      <p v-if="deleteError" class="danger-text text-body-sm" role="alert">{{ deleteError }}</p>
+      <template #actions>
+        <AppButton variant="secondary" :disabled="deleteBusy" @click="deleting = null">Zrušit</AppButton>
+        <AppButton variant="danger" :busy="deleteBusy" @click="confirmDelete">Smazat</AppButton>
+      </template>
+    </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.exercise-more {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  cursor: pointer;
+}
+
+.exercise-more:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+.exercise-menu {
+  width: min(310px, calc(100% - 32px));
+  max-width: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+}
+
+.exercise-menu::backdrop {
+  background: rgb(0 0 0 / 12%);
+}
+
+.exercise-menu__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-xl);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
+  box-shadow: 0 8px 12px rgb(20 36 59 / 16%);
+}
+
+.exercise-menu__delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-state-danger-strong);
+  color: var(--color-white);
+  cursor: pointer;
+}
+
+.exercise-menu__delete:focus-visible {
+  outline: 2px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+</style>

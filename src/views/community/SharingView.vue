@@ -57,19 +57,6 @@ async function set(key: Key, value: boolean) {
     <PageHeader title="Moje sdílení" back="/komunita" back-label="Komunita">
       <p class="muted text-body-sm">Vybrané údaje uvidí jen potvrzení přátelé. Výchozí stav je vše vypnuto.</p>
     </PageHeader>
-    <PageState :loading="settings.loading.value" :error="settings.error.value" @retry="settings.reload">
-      <section class="card" aria-label="Co sdílím">
-        <CommunitySharingSwitch
-          v-for="o in OPTIONS"
-          :key="o.key"
-          :label="o.label"
-          :model-value="values[o.key]"
-          :disabled="state === 'pending'"
-          @update:model-value="set(o.key, $event)"
-        />
-        <SaveStatus :state="state" :error="error" savedText="Uloženo – přátelé uvidí změnu hned" @retry="settings.reload" />
-      </section>
-    </PageState>
     <section class="card" aria-labelledby="preview-title">
       <h2 id="preview-title" class="text-body-md-semibold">Takhle tě vidí přátelé</h2>
       <PageState :loading="preview.loading.value && !preview.data.value" :error="preview.error.value" @retry="preview.reload">
@@ -88,5 +75,22 @@ async function set(key: Key, value: boolean) {
         <p v-if="preview.data.value && !Object.values(preview.data.value.shares).some(Boolean)" class="muted text-body-sm">Nesdílíš nic – přátelé uvidí jen tvé jméno.</p>
       </PageState>
     </section>
+    <PageState :loading="settings.loading.value" :error="settings.error.value" @retry="settings.reload">
+      <section class="card" aria-labelledby="sharing-title">
+        <h2 id="sharing-title" class="text-body-md-semibold">Co sdílím</h2>
+        <ul class="list-reset">
+          <li v-for="o in OPTIONS" :key="o.key" class="list-row">
+            <span class="text-body-sm">{{ o.label }}</span>
+            <CommunitySharingSwitch
+              :label="o.label"
+              :model-value="values[o.key]"
+              :disabled="state === 'pending'"
+              @update:model-value="set(o.key, $event)"
+            />
+          </li>
+        </ul>
+        <SaveStatus :state="state" :error="error" savedText="Uloženo – přátelé uvidí změnu hned" @retry="settings.reload" />
+      </section>
+    </PageState>
   </div>
 </template>

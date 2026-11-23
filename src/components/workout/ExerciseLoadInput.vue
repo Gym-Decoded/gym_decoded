@@ -54,7 +54,7 @@ const inputValue = computed<number | string>({
 .exercise-load-input {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   width: 100%;
 }
 
@@ -66,7 +66,8 @@ const inputValue = computed<number | string>({
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  padding: 12px;
+  min-height: 44px;
+  padding: 9px 12px;
   border: 1px solid var(--color-primary-main);
   border-radius: var(--radius-md);
   background: var(--color-white);

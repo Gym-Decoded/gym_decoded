@@ -4,6 +4,7 @@ import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
 import AppIcon from '../base/AppIcon.vue'
 import WorkoutCardActions from './WorkoutCardActions.vue'
 import WorkoutOverviewMetadata from './WorkoutOverviewMetadata.vue'
+import { anchoredPopupStyle } from '../../lib/popup'
 
 const props = withDefaults(
   defineProps<{
@@ -57,16 +58,10 @@ async function showActions() {
   actionsOpen.value = true
   await nextTick()
   actions.value?.showModal()
-  // The popup opens at the ellipsis: right-aligned under it, above it when the viewport runs out.
+  // The popup opens at the ellipsis.
   const anchor = more.value?.getBoundingClientRect()
   const dialog = actions.value?.getBoundingClientRect()
-  if (!anchor || !dialog) return
-  const margin = 16
-  const left = Math.max(margin, Math.min(anchor.right - dialog.width, window.innerWidth - dialog.width - margin))
-  const below = anchor.bottom + 8
-  const top =
-    below + dialog.height > window.innerHeight - margin ? Math.max(margin, anchor.top - 8 - dialog.height) : below
-  popup.value = { left: `${left}px`, top: `${top}px`, margin: '0' }
+  if (anchor && dialog) popup.value = anchoredPopupStyle(anchor, dialog)
 }
 
 function closeActions(event?: MouseEvent) {

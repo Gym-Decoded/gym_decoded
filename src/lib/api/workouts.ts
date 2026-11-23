@@ -120,6 +120,11 @@ export async function updateExercise(id: number, input: Partial<ExerciseInput> &
   return unwrap(await supabase.from('exercises').update(input).eq('id', id).select().single())
 }
 
+/** Routines drop the exercise (cascade); logged sets keep their snapshot and just lose the link. */
+export async function deleteExercise(id: number): Promise<void> {
+  unwrap(await supabase.from('exercises').delete().eq('id', id))
+}
+
 export async function getWorkoutsOverview(): Promise<WorkoutOverview[]> {
   return (unwrap(await supabase.rpc('get_workouts_overview')) ?? []) as WorkoutOverview[]
 }

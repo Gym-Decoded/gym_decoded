@@ -128,7 +128,11 @@ const xDomain = computed(() => {
   const fromIso = props.dateFrom ?? sorted.value[0]?.date
   const toIso = props.dateTo ?? latest.value?.date
   if (!fromIso || !toIso) return null
-  return { from: isoToDayNumber(fromIso), to: isoToDayNumber(toIso) }
+  const from = isoToDayNumber(fromIso)
+  const to = isoToDayNumber(toIso)
+  // A malformed date must not take the whole screen down with it.
+  if (!Number.isFinite(from) || !Number.isFinite(to)) return null
+  return { from, to }
 })
 
 const xFraction = (day: number) => {

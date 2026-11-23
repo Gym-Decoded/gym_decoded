@@ -195,7 +195,7 @@ const MODES: CardioMode[] = ['stopwatch', 'timer']
     </p>
 
     <div class="form-actions">
-      <AppButton :busy="busy" :disabled="!canSave" @click="save">Uložit kardio</AppButton>
+      <AppButton block :busy="busy" :disabled="!canSave" @click="save">Uložit kardio</AppButton>
     </div>
   </div>
 </template>

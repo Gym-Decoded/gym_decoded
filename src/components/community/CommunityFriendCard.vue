@@ -60,7 +60,11 @@ const macros = computed(() =>
           <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
         </div>
       </div>
-      <LoginStreak v-if="streakDays != null" class="community-friend-card__streak" :days="streakDays" />
+      <div class="community-friend-card__trailing">
+        <LoginStreak v-if="streakDays != null" class="community-friend-card__streak" :days="streakDays" />
+        <!-- Place for the host view's actions (e.g. the ellipsis menu in the friends list). -->
+        <slot name="actions" />
+      </div>
     </div>
 
     <dl v-if="bodyStats.length" class="community-friend-card__row community-friend-card__row--body">
@@ -141,6 +145,13 @@ const macros = computed(() =>
   overflow: hidden;
   color: var(--color-neutral-muted);
   text-overflow: ellipsis;
+}
+
+.community-friend-card__trailing {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-sm);
 }
 
 .community-friend-card__streak {

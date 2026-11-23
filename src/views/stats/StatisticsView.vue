@@ -15,7 +15,7 @@ import PageState from '../../components/app/PageState.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
-import { addDays, formatDate, formatDayMonth, isIsoDate, weekdayShort } from '../../lib/dates'
+import { addDays, formatDayMonth, isIsoDate, weekdayShort } from '../../lib/dates'
 import { num } from '../../lib/format'
 import { averageOfLogged, movingAverage } from '../../lib/stats'
 import { WEIGHT_PAGE, getNutritionStats, getWeightSeries, listWeights } from '../../lib/api/diary'
@@ -158,8 +158,8 @@ const exerciseRows = computed<ExerciseStatistics[]>({
           <StatisticsWeightChart
             metric="bodyweight"
             :points="points"
-            :date-from="points[0] ? formatDate(points[0].date) : undefined"
-            :date-to="points.length ? formatDate(points[points.length - 1]!.date) : undefined"
+            :date-from="points[0]?.date"
+            :date-to="points[points.length - 1]?.date"
             empty-title="Žádná měření"
             empty-text="Zapiš si hmotnost v Zápisu."
           />
@@ -177,7 +177,7 @@ const exerciseRows = computed<ExerciseStatistics[]>({
       <section class="card" aria-labelledby="weight-list-title">
         <h2 id="weight-list-title" class="text-body-md-semibold">Historie měření</h2>
         <PageState :loading="history.loading.value" :error="history.error.value" :empty="!history.data.value?.rows.length" empty-title="V tomto období nic" @retry="history.reload">
-          <StatisticsHistoryRow v-for="w in history.data.value?.rows" :key="w.id" :date="formatDate(w.measured_on)" :weight-kg="Number(w.weight_kg)" />
+          <StatisticsHistoryRow v-for="w in history.data.value?.rows" :key="w.id" :date="w.measured_on" :weight-kg="Number(w.weight_kg)" />
           <StatisticsPagination v-if="historyPages > 1" :model-value="historyPage" :page-count="historyPages" @update:model-value="changeHistoryPage" />
         </PageState>
         <RouterLink to="/zapis/vaha" class="text-body-sm">Upravit měření</RouterLink>
