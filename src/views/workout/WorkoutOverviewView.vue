@@ -80,16 +80,29 @@ watch(
 const usesDefault = computed(() => data.data.value?.workout?.workout.recovery_hours == null)
 const actionError = ref<string | null>(null)
 const busy = ref(false)
+const recoverySaved = ref(false)
 
 async function saveRecovery(days: number | null) {
   actionError.value = null
+  recoverySaved.value = false
   try {
     await setWorkoutRecovery(id.value, days == null ? null : days * 24)
     await data.reload()
+    recoverySaved.value = true
   } catch (e) {
     actionError.value = errorMessage(e)
   }
 }
+
+// The stepper saves itself: a change away from the server value is stored after a short pause.
+let recoveryTimer: ReturnType<typeof setTimeout> | undefined
+watch(recoveryDays, (days) => {
+  const hours = data.data.value?.workout?.workout.recovery_hours
+  const serverDays = hours != null ? Math.round(hours / 24) : null
+  if (days === serverDays || (serverDays == null && days === defaultDays.value)) return
+  clearTimeout(recoveryTimer)
+  recoveryTimer = setTimeout(() => void saveRecovery(days), 600)
+})
 
 async function start() {
   actionError.value = null
@@ -161,10 +174,11 @@ async function archive() {
           <p v-else class="text-body-sm">Trénink zatím nebyl dokončen – je připravený.</p>
           <WorkoutRecoveryLength v-model="recoveryDays" label="Délka odpočtu pro tento trénink" :min="1" :max="14" />
           <div class="form-actions">
-            <AppButton variant="secondary" @click="saveRecovery(recoveryDays)">Uložit vlastní délku</AppButton>
             <AppButton variant="text" :disabled="usesDefault" @click="saveRecovery(null)">Použít výchozí délku ({{ recoveryLengthLabel(defaultDays * 24) }})</AppButton>
           </div>
-          <p class="muted text-body-xs">{{ usesDefault ? 'Používá se výchozí délka z Nastavení.' : 'Má vlastní délku odpočtu.' }}</p>
+          <p class="muted text-body-xs" role="status">
+            {{ usesDefault ? 'Používá se výchozí délka z Nastavení.' : 'Má vlastní délku odpočtu.' }} Změny se ukládají automaticky.<template v-if="recoverySaved"> Uloženo.</template>
+          </p>
         </section>
 
         <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>

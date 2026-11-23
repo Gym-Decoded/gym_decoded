@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
-import { DEFAULT_REST_OPTIONS, DEFAULT_SETS_OPTIONS, withValue } from './workout'
+import { DEFAULT_SETS_OPTIONS, REST_MAX_SECONDS, restLabel, withValue } from './workout'
 
 const props = withDefaults(
   defineProps<{
@@ -9,13 +9,11 @@ const props = withDefaults(
     /** Read-only overview (Figma list mode "Přehled") – plain values without selects. */
     readonly?: boolean
     setsOptions?: number[]
-    restOptions?: number[]
   }>(),
   {
     name: 'Dřep',
     readonly: false,
     setsOptions: () => DEFAULT_SETS_OPTIONS,
-    restOptions: () => DEFAULT_REST_OPTIONS,
   },
 )
 
@@ -24,7 +22,18 @@ const restSeconds = defineModel<number>('restSeconds', { default: 90 })
 const emit = defineEmits<{ remove: [] }>()
 
 const setsOptionList = computed(() => withValue(props.setsOptions, sets.value))
-const restOptionList = computed(() => withValue(props.restOptions, restSeconds.value))
+
+// The rest is typed in seconds; an empty field means a manual rest (0 s, no timer in the session).
+const restText = ref(restSeconds.value === 0 ? '' : String(restSeconds.value))
+watch(restSeconds, (value) => (restText.value = value === 0 ? '' : String(value)))
+
+function commitRest() {
+  const trimmed = restText.value.trim()
+  const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed === '' ? 0 : null
+  const value = parsed == null ? restSeconds.value : Math.min(REST_MAX_SECONDS, parsed)
+  restSeconds.value = value
+  restText.value = value === 0 ? '' : String(value)
+}
 </script>
 
 <template>
@@ -36,7 +45,7 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
         <span class="visually-hidden">Série: </span>{{ sets }}
       </p>
       <p class="workout-routine-row__cell workout-routine-row__cell--rest text-body-md-semibold">
-        <span class="visually-hidden">Pauza: </span>{{ restSeconds }} s
+        <span class="visually-hidden">Pauza: </span>{{ restLabel(restSeconds) }}
       </p>
     </template>
 
@@ -52,14 +61,16 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
         <AppIcon name="arrow-sm" class="workout-routine-row__arrow" />
       </span>
       <span class="workout-routine-row__cell workout-routine-row__cell--rest workout-routine-row__field">
-        <select
-          v-model.number="restSeconds"
-          class="workout-routine-row__select text-body-md-semibold"
+        <input
+          v-model="restText"
+          class="workout-routine-row__input text-body-md-semibold"
+          inputmode="numeric"
+          placeholder="vlastní"
           :aria-label="`Pauza – ${name}`"
-        >
-          <option v-for="option in restOptionList" :key="option" :value="option">{{ option }} s</option>
-        </select>
-        <AppIcon name="arrow-sm" class="workout-routine-row__arrow" />
+          @change="commitRest"
+          @keydown.enter.prevent="commitRest"
+        />
+        <span v-if="restText" class="workout-routine-row__unit text-body-md-semibold" aria-hidden="true">s</span>
       </span>
       <button
         type="button"
@@ -136,6 +147,32 @@ const restOptionList = computed(() => withValue(props.restOptions, restSeconds.v
 
 .workout-routine-row__select:focus {
   outline: none;
+}
+
+.workout-routine-row__input {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 0 4px 0 var(--space-md);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--color-black-800);
+}
+
+.workout-routine-row__input:focus {
+  outline: none;
+}
+
+.workout-routine-row__input::placeholder {
+  color: var(--color-neutral-strong);
+  font-size: 13px;
+  font-weight: var(--font-weight-regular);
+}
+
+.workout-routine-row__unit {
+  padding-right: var(--space-md);
+  color: var(--color-black-800);
 }
 
 .workout-routine-row__arrow {

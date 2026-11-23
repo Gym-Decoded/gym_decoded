@@ -17,6 +17,8 @@ const meta = {
     onOpen: fn(),
     onOverview: fn(),
     onEdit: fn(),
+    onRename: fn(),
+    onDelete: fn(),
   },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof WorkoutCard>
@@ -93,6 +95,11 @@ export const CardActions: Story = {
     await userEvent.click(trigger)
     const dialog = canvas.getByRole('dialog', { name: 'Možnosti tréninku Celé tělo A' })
     await expect(dialog).toBeVisible()
+    // The popup is anchored at the ellipsis: right edges align, it sits just below the trigger.
+    const anchor = trigger.getBoundingClientRect()
+    const rect = dialog.getBoundingClientRect()
+    await expect(Math.abs(rect.right - anchor.right)).toBeLessThanOrEqual(1)
+    await expect(rect.top).toBe(anchor.bottom + 8)
     await userEvent.click(canvas.getByRole('button', { name: 'Otevřít přehled' }))
     await expect(args.onOverview).toHaveBeenCalledOnce()
     await expect(dialog).not.toBeVisible()
@@ -101,6 +108,14 @@ export const CardActions: Story = {
     await userEvent.click(trigger)
     await userEvent.click(canvas.getByRole('button', { name: 'Upravit sestavu' }))
     await expect(args.onEdit).toHaveBeenCalledOnce()
+
+    await userEvent.click(trigger)
+    await userEvent.click(canvas.getByRole('button', { name: 'Přejmenovat' }))
+    await expect(args.onRename).toHaveBeenCalledOnce()
+
+    await userEvent.click(trigger)
+    await userEvent.click(canvas.getByRole('button', { name: 'Smazat' }))
+    await expect(args.onDelete).toHaveBeenCalledOnce()
 
     await userEvent.click(trigger)
     await userEvent.keyboard('{Escape}')

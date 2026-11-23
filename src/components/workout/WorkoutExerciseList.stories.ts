@@ -51,7 +51,7 @@ export const Sestava: Story = {
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
     for (const name of ['Dřep', 'Kliky', 'Přítahy', 'Výpony lýtek']) {
       await expect(canvas.getByRole('combobox', { name: `Série – ${name}` })).toHaveValue('3')
-      await expect(canvas.getByRole('combobox', { name: `Pauza – ${name}` })).toHaveDisplayValue('90 s')
+      await expect(canvas.getByRole('textbox', { name: `Pauza – ${name}` })).toHaveValue('90')
       await expect(canvas.getByRole('button', { name: `Odebrat cvik ${name}` })).toBeVisible()
     }
   },
@@ -106,7 +106,10 @@ export const EditRoutine: Story = {
     await expect(args['onUpdate:exercises']).toHaveBeenLastCalledWith(
       expect.arrayContaining([expect.objectContaining({ id: 'push-up', sets: 4, restSeconds: 90 })]),
     )
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Pauza – Dřep' }), '60 s')
+    const rest = canvas.getByRole('textbox', { name: 'Pauza – Dřep' })
+    await userEvent.clear(rest)
+    await userEvent.type(rest, '60')
+    await userEvent.tab()
     await expect(canvas.getByTestId('model')).toHaveTextContent('3/60,4/90,3/90,3/90')
 
     const remove = canvas.getByRole('button', { name: 'Odebrat cvik Kliky' })

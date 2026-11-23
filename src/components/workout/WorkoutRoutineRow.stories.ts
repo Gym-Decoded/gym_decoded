@@ -25,9 +25,9 @@ export const Default: Story = {
     await expect(canvas.getByText('Dřep')).toBeVisible()
 
     const sets = canvas.getByRole('combobox', { name: 'Série – Dřep' })
-    const rest = canvas.getByRole('combobox', { name: 'Pauza – Dřep' })
+    const rest = canvas.getByRole('textbox', { name: 'Pauza – Dřep' })
     await expect(sets).toHaveValue('3')
-    await expect(rest).toHaveDisplayValue('90 s')
+    await expect(rest).toHaveValue('90')
 
     const setsField = sets.parentElement!
     const restField = rest.parentElement!
@@ -41,7 +41,7 @@ export const Default: Story = {
     await expect(remove.getBoundingClientRect().width).toBe(44)
     await expect(remove.getBoundingClientRect().height).toBe(44)
     await expect(remove.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(301)
-    await expect(canvasElement.querySelectorAll('[data-icon="arrow-sm"]')).toHaveLength(2)
+    await expect(canvasElement.querySelectorAll('[data-icon="arrow-sm"]')).toHaveLength(1)
   },
 }
 
@@ -71,17 +71,45 @@ export const EditPrescription: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Série – Dřep' }), '5')
     await expect(args['onUpdate:sets']).toHaveBeenLastCalledWith(5)
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Pauza – Dřep' }), '120 s')
+    const rest = canvas.getByRole('textbox', { name: 'Pauza – Dřep' })
+    await userEvent.clear(rest)
+    await userEvent.type(rest, '120')
+    await userEvent.tab()
     await expect(args['onUpdate:restSeconds']).toHaveBeenLastCalledWith(120)
-    await expect(canvas.getByRole('combobox', { name: 'Pauza – Dřep' })).toHaveDisplayValue('120 s')
+    await expect(rest).toHaveValue('120')
   },
 }
 
-export const NonPresetRest: Story = {
-  args: { restSeconds: 45 },
-  play: async ({ canvas }) => {
-    const rest = canvas.getByRole('combobox', { name: 'Pauza – Dřep' })
-    await expect(rest).toHaveDisplayValue('45 s')
-    await expect(rest.querySelectorAll('option')).toHaveLength(4)
+export const ManualRest: Story = {
+  args: { 'onUpdate:restSeconds': fn() },
+  render: (args) => ({
+    components: { WorkoutRoutineRow },
+    setup: () => ({ args, restSeconds: ref(0) }),
+    template: '<WorkoutRoutineRow v-bind="args" v-model:rest-seconds="restSeconds" />',
+  }),
+  play: async ({ canvas, userEvent, args }) => {
+    const rest = canvas.getByRole('textbox', { name: 'Pauza – Dřep' })
+    // Empty field = manual rest (0 s): the session starts no timer.
+    await expect(rest).toHaveValue('')
+    await expect(rest).toHaveAttribute('placeholder', 'vlastní')
+
+    await userEvent.type(rest, '45')
+    await userEvent.tab()
+    await expect(args['onUpdate:restSeconds']).toHaveBeenLastCalledWith(45)
+
+    // Values above the database limit are clamped, nonsense is reverted.
+    await userEvent.clear(rest)
+    await userEvent.type(rest, '9999')
+    await userEvent.tab()
+    await expect(args['onUpdate:restSeconds']).toHaveBeenLastCalledWith(900)
+    await userEvent.clear(rest)
+    await userEvent.type(rest, 'abc')
+    await userEvent.tab()
+    await expect(rest).toHaveValue('900')
+
+    await userEvent.clear(rest)
+    await userEvent.tab()
+    await expect(args['onUpdate:restSeconds']).toHaveBeenLastCalledWith(0)
+    await expect(rest).toHaveValue('')
   },
 }

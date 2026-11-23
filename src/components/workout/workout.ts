@@ -22,8 +22,15 @@ export const SAMPLE_EXERCISES: WorkoutExerciseItem[] = [
 /** Body-part filter options shown in the Figma menu. */
 export const BODY_PARTS = ['Všechny partie', 'Nohy', 'Hrudník', 'Záda']
 
-export const DEFAULT_REST_OPTIONS = [60, 90, 120]
 export const DEFAULT_SETS_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
+
+/** Upper bound of workout_exercises.rest_seconds in the database. */
+export const REST_MAX_SECONDS = 900
+
+/** 0 s = the user rests between sets as long as they want; the session starts no timer. */
+export function restLabel(seconds: number): string {
+  return seconds === 0 ? 'vlastní' : `${seconds} s`
+}
 
 /** Keeps the current value selectable even when it is not one of the preset options. */
 export function withValue(options: number[], value: number): number[] {

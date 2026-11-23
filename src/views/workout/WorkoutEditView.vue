@@ -32,7 +32,9 @@ const router = useRouter()
 const { userId } = useSession()
 
 const editId = computed(() => (route.params.id ? Number(route.params.id) : null))
-const draftKey = computed(() => `workout-edit-${editId.value ?? 'new'}`)
+/** Set as soon as the routine exists on the server; the first auto-save creates it. */
+const savedId = ref(editId.value)
+const draftKey = computed(() => `workout-edit-${savedId.value ?? 'new'}`)
 
 const name = ref('')
 const plan = ref<PlanExercise[]>([])
@@ -59,6 +61,7 @@ async function load() {
     if (!result) throw Object.assign(new Error('missing'), { code: 'P0002' })
     name.value = result.workout.name
     plan.value = result.exercises
+    savedSnapshot = snapshot()
   } catch (e) {
     loadError.value = errorMessage(e)
   } finally {
@@ -67,7 +70,10 @@ async function load() {
 }
 void load()
 
-watch([name, plan], () => writeUserItem(userId.value ?? undefined, draftKey.value, { name: name.value, plan: plan.value }), { deep: true })
+watch([name, plan], () => {
+  writeUserItem(userId.value ?? undefined, draftKey.value, { name: name.value, plan: plan.value })
+  scheduleAutoSave()
+}, { deep: true })
 
 const listModel = computed<WorkoutExerciseItem[]>({
   get: () =>
@@ -234,7 +240,9 @@ async function addCustomExercise() {
 
 // Save --------------------------------------------------------------------------
 const NAME_MAX = 16
-const nameError = computed(() => (submitted.value && (name.value.trim().length < 1 || name.value.trim().length > NAME_MAX) ? `Zadej název (max. ${NAME_MAX} znaků).` : null))
+const nameValid = computed(() => name.value.trim().length >= 1 && name.value.trim().length <= NAME_MAX)
+const planValid = computed(() => plan.value.length > 0 && invalidCardio.size === 0)
+const nameError = computed(() => (submitted.value && !nameValid.value ? `Zadej název (max. ${NAME_MAX} znaků).` : null))
 const planError = computed(() =>
   submitted.value && plan.value.length === 0
     ? 'Přidej alespoň jeden cvik.'
@@ -243,20 +251,50 @@ const planError = computed(() =>
       : null,
 )
 
-const save = useMutation((requestId: string) => saveWorkout(requestId, editId.value, name.value.trim(), plan.value))
+// Auto-save: picked exercises and every other change go to the server as soon as the routine is valid.
+const save = useMutation((requestId: string) => saveWorkout(requestId, savedId.value, name.value.trim(), plan.value))
+
+const snapshot = () => JSON.stringify({ name: name.value.trim(), plan: plan.value })
+let savedSnapshot = ''
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+function scheduleAutoSave() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => void autoSave(), 800)
+}
+
+async function autoSave(): Promise<number | null> {
+  if (!nameValid.value || !planValid.value) return null
+  if (snapshot() === savedSnapshot) return savedId.value
+  if (save.state.value === 'pending') {
+    scheduleAutoSave()
+    return null
+  }
+  const current = snapshot()
+  const id = await save.run()
+  if (!id) return null
+  savedSnapshot = current
+  const uid = userId.value ?? undefined
+  if (savedId.value == null) {
+    // Creation: drop the "new" draft, move to the id-based draft key and show the real URL without remounting.
+    writeUserItem(uid, draftKey.value, null)
+    savedId.value = id
+    history.replaceState(history.state, '', router.resolve(`/trenink/${id}/upravit`).href)
+  }
+  // Changes made while the request ran stay in the draft; otherwise the server has everything.
+  if (snapshot() === current) writeUserItem(uid, draftKey.value, null)
+  else writeUserItem(uid, draftKey.value, { name: name.value, plan: plan.value })
+  return id
+}
 
 async function submit() {
   submitted.value = true
-  if (nameError.value || planError.value) return
-  const id = await save.run()
+  if (!nameValid.value || !planValid.value) return
+  clearTimeout(saveTimer)
+  while (save.state.value === 'pending') await new Promise((resolve) => setTimeout(resolve, 150))
+  const id = await autoSave()
   if (!id) return
-  writeUserItem(userId.value ?? undefined, draftKey.value, null)
   await router.push(`/trenink/${id}`)
-}
-
-function discard() {
-  writeUserItem(userId.value ?? undefined, draftKey.value, null)
-  void router.push(editId.value ? `/trenink/${editId.value}` : '/trenink')
 }
 </script>
 
@@ -301,11 +339,10 @@ function discard() {
         </section>
 
         <div class="form-actions">
-          <AppButton type="submit" :busy="save.state.value === 'pending'">Uložit trénink</AppButton>
-          <AppButton variant="secondary" @click="discard">Zahodit změny</AppButton>
+          <AppButton type="submit" :busy="save.state.value === 'pending'">Hotovo</AppButton>
         </div>
-        <SaveStatus :state="save.state.value" :error="save.error.value" @retry="submit" />
-        <p class="muted text-body-xs">Rozpracovaná sestava se průběžně ukládá v tomto zařízení.</p>
+        <SaveStatus :state="save.state.value" :error="save.error.value" @retry="autoSave" />
+        <p class="muted text-body-xs">Změny se ukládají automaticky.</p>
       </form>
     </PageState>
 

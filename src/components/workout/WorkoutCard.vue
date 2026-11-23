@@ -41,11 +41,13 @@ const props = withDefaults(
 
 const favorite = defineModel<boolean>('favorite', { default: true })
 
-const emit = defineEmits<{ open: []; overview: []; edit: [] }>()
+const emit = defineEmits<{ open: []; overview: []; edit: []; rename: []; delete: [] }>()
 
 const actions = useTemplateRef('actions')
+const more = useTemplateRef('more')
 const actionsId = useId()
 const actionsOpen = ref(false)
+const popup = ref<Record<string, string>>({})
 const summary = computed(() => {
   const values = props.showEstimates ? [props.workoutType, props.durationEstimate, props.calorieEstimate] : [props.workoutType]
   return values.filter(Boolean).join('  ·  ')
@@ -55,18 +57,31 @@ async function showActions() {
   actionsOpen.value = true
   await nextTick()
   actions.value?.showModal()
+  // The popup opens at the ellipsis: right-aligned under it, above it when the viewport runs out.
+  const anchor = more.value?.getBoundingClientRect()
+  const dialog = actions.value?.getBoundingClientRect()
+  if (!anchor || !dialog) return
+  const margin = 16
+  const left = Math.max(margin, Math.min(anchor.right - dialog.width, window.innerWidth - dialog.width - margin))
+  const below = anchor.bottom + 8
+  const top =
+    below + dialog.height > window.innerHeight - margin ? Math.max(margin, anchor.top - 8 - dialog.height) : below
+  popup.value = { left: `${left}px`, top: `${top}px`, margin: '0' }
 }
 
 function closeActions(event?: MouseEvent) {
   if (event && event.target !== actions.value) return
   actions.value?.close()
   actionsOpen.value = false
+  popup.value = {}
 }
 
-function selectAction(action: 'overview' | 'edit') {
+function selectAction(action: 'overview' | 'edit' | 'rename' | 'delete') {
   closeActions()
   if (action === 'overview') emit('overview')
-  else emit('edit')
+  else if (action === 'edit') emit('edit')
+  else if (action === 'rename') emit('rename')
+  else emit('delete')
 }
 
 const showRecovery = computed(
@@ -81,6 +96,7 @@ const showRecovery = computed(
     <div class="workout-card__parameters">
       <WorkoutOverviewMetadata :summary="summary" />
       <button
+        ref="more"
         type="button"
         class="workout-card__more"
         :aria-label="`Další možnosti tréninku ${title}`"
@@ -120,6 +136,7 @@ const showRecovery = computed(
       ref="actions"
       :aria-label="`Možnosti tréninku ${title}`"
       class="workout-card__actions"
+      :style="popup"
       @cancel.prevent="closeActions()"
       @click="closeActions"
     >
@@ -128,6 +145,8 @@ const showRecovery = computed(
         :title="title"
         @overview="selectAction('overview')"
         @edit="selectAction('edit')"
+        @rename="selectAction('rename')"
+        @delete="selectAction('delete')"
         @close="closeActions()"
       />
     </dialog>

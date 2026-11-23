@@ -195,6 +195,15 @@ export async function setWorkoutFavorite(id: number, favorite: boolean): Promise
   unwrap(await supabase.from('workouts').update({ is_favorite: favorite }).eq('id', id))
 }
 
+export async function renameWorkout(id: number, name: string): Promise<void> {
+  unwrap(await supabase.from('workouts').update({ name: name.trim() }).eq('id', id))
+}
+
+/** Exercises cascade; finished sessions keep their snapshot and just lose the workout link. */
+export async function deleteWorkout(id: number): Promise<void> {
+  unwrap(await supabase.from('workouts').delete().eq('id', id))
+}
+
 export async function startSession(workoutId: number): Promise<SessionPayload> {
   return unwrap(await supabase.rpc('start_workout_session', { p_workout_id: workoutId })) as unknown as SessionPayload
 }
@@ -295,6 +304,41 @@ export async function deleteSession(id: number): Promise<void> {
 
 export async function getLastPerformance(muscleGroup: string | null) {
   return unwrap(await supabase.rpc('get_exercise_last_performance', { p_muscle_group: muscleGroup ?? undefined })) ?? []
+}
+
+export interface PreviousPerformance {
+  performed_on: string
+  sets: Pick<SessionSet, 'set_number' | 'load_kg' | 'reps'>[]
+  cardio: CardioEntry | null
+}
+
+/** The last time the exercise was trained outside the given session exercises (all sets of that one occurrence). */
+export async function getPreviousPerformance(
+  exerciseId: number,
+  kind: ExerciseKind,
+  excludeSessionExerciseIds: number[],
+): Promise<PreviousPerformance | null> {
+  const exclude = `(${excludeSessionExerciseIds.join(',')})`
+  if (kind === 'cardio') {
+    let query = supabase.from('workout_cardio_entries').select('*').eq('exercise_id', exerciseId)
+    if (excludeSessionExerciseIds.length) query = query.not('session_exercise_id', 'in', exclude)
+    const cardio = unwrap(
+      await query.order('performed_on', { ascending: false }).order('completed_at', { ascending: false }).limit(1).maybeSingle(),
+    )
+    return cardio ? { performed_on: cardio.performed_on, sets: [], cardio } : null
+  }
+
+  let query = supabase.from('workout_sets').select('session_exercise_id, set_number, load_kg, reps, performed_on').eq('exercise_id', exerciseId)
+  if (excludeSessionExerciseIds.length) query = query.not('session_exercise_id', 'in', exclude)
+  // One occurrence has at most 50 sets, so the newest 50 rows always contain the whole last occurrence.
+  const rows = unwrap(await query.order('performed_on', { ascending: false }).order('completed_at', { ascending: false }).limit(50)) ?? []
+  const last = rows[0]
+  if (!last) return null
+  const sets = rows
+    .filter((r) => r.session_exercise_id === last.session_exercise_id)
+    .map(({ set_number, load_kg, reps }) => ({ set_number, load_kg, reps }))
+    .sort((a, b) => a.set_number - b.set_number)
+  return { performed_on: last.performed_on, sets, cardio: null }
 }
 
 export async function getE1rmHistory(exerciseId: number, from: string | null, to: string | null) {

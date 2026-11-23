@@ -34,7 +34,7 @@ const props = withDefaults(
 )
 
 const state = defineModel<CardioClock>('clock', { default: () => ({ ...STOPPED_CLOCK }) })
-const emit = defineEmits<{ save: [result: CardioResult]; skip: [] }>()
+const emit = defineEmits<{ save: [result: CardioResult] }>()
 
 const ticker = useNow(250)
 onMounted(ticker.start)
@@ -196,7 +196,6 @@ const MODES: CardioMode[] = ['stopwatch', 'timer']
 
     <div class="form-actions">
       <AppButton :busy="busy" :disabled="!canSave" @click="save">Uložit kardio</AppButton>
-      <AppButton variant="text" :disabled="busy" @click="emit('skip')">Přeskočit cvik</AppButton>
     </div>
   </div>
 </template>

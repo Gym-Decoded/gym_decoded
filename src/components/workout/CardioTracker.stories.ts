@@ -8,7 +8,7 @@ const meta = {
   title: 'Workout/CardioTracker',
   component: CardioTracker,
   tags: ['autodocs'],
-  args: { name: 'Běžecký pás', onSave: fn(), onSkip: fn() },
+  args: { name: 'Běžecký pás', onSave: fn() },
   decorators: [() => ({ template: '<div style="width: 361px; padding: 16px; background: white"><story /></div>' })],
 } satisfies Meta<typeof CardioTracker>
 
@@ -108,10 +108,8 @@ export const ChooseAtStart: Story = {
 export const WorkoutPaused: Story = {
   args: { disabled: true },
   render: withClock({ accumulatedMs: 0, runningSince: null }),
-  play: async ({ canvas, userEvent, args }) => {
+  play: async ({ canvas }) => {
     await expect(canvas.getByText('Trénink je pozastavený.')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Start' })).toBeDisabled()
-    await userEvent.click(canvas.getByRole('button', { name: 'Přeskočit cvik' }))
-    await expect(args.onSkip).toHaveBeenCalledOnce()
   },
 }

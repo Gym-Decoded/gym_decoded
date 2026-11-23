@@ -127,7 +127,9 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await page.getByRole('button', { name: '+ Přidat cviky' }).click()
     await page.getByRole('button', { name: /^Vybrat cvik / }).first().click()
     await page.getByRole('button', { name: /^Přidat vybrané \(1\)/ }).click()
-    await page.getByRole('button', { name: 'Uložit trénink' }).click()
+    // Picked exercises save themselves; the workout exists before "Hotovo" is pressed.
+    await expect(page).toHaveURL(/\/trenink\/\d+\/upravit$/)
+    await page.getByRole('button', { name: 'Hotovo' }).click()
     await expect(page).toHaveURL(/\/trenink\/\d+$/)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Push den hrudnik' })).toBeVisible()
@@ -140,6 +142,14 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     // A reload in the middle of a session restores it from the server.
     await page.reload()
+    await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
+    await expect(page.getByText('Tento cvik děláš poprvé.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Statistiky cviku' })).toHaveAttribute('href', /\/statistiky\/cviky\/\d+$/)
+
+    // Player controls: "next" finishes the exercise, "previous" goes back to it.
+    await page.getByRole('button', { name: 'Další cvik' }).click()
+    await expect(page.getByText('Všechny cviky jsou hotové.')).toBeVisible()
+    await page.getByRole('button', { name: 'Předchozí cvik' }).click()
     await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
@@ -177,7 +187,7 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await card.getByLabel('Doba', { exact: true }).fill('1')
     await card.getByLabel('Rychlost').fill('6')
     await card.getByLabel('Sklon').fill('5')
-    await page.getByRole('button', { name: 'Uložit trénink' }).click()
+    await page.getByRole('button', { name: 'Hotovo' }).click()
     await expect(page).toHaveURL(/\/trenink\/\d+$/)
     await expect(page.getByText('Časovač 1 min · 6 km/h · sklon 5 %')).toBeVisible()
 

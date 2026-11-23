@@ -2,7 +2,7 @@
 import { nextTick, useTemplateRef } from 'vue'
 import WorkoutRoutineRow from './WorkoutRoutineRow.vue'
 import WorkoutSelectionRow from './WorkoutSelectionRow.vue'
-import { DEFAULT_REST_OPTIONS, DEFAULT_SETS_OPTIONS, SAMPLE_EXERCISES, type WorkoutExerciseItem } from './workout'
+import { DEFAULT_SETS_OPTIONS, SAMPLE_EXERCISES, type WorkoutExerciseItem } from './workout'
 
 withDefaults(
   defineProps<{
@@ -10,13 +10,11 @@ withDefaults(
     mode?: 'routine' | 'selection' | 'overview'
     label?: string
     setsOptions?: number[]
-    restOptions?: number[]
   }>(),
   {
     mode: 'routine',
     label: 'Seznam cviků',
     setsOptions: () => DEFAULT_SETS_OPTIONS,
-    restOptions: () => DEFAULT_REST_OPTIONS,
   },
 )
 
@@ -68,7 +66,6 @@ async function remove(id: string, index: number) {
           :name="exercise.name"
           :readonly="mode === 'overview'"
           :sets-options="setsOptions"
-          :rest-options="restOptions"
           :sets="exercise.sets"
           :rest-seconds="exercise.restSeconds"
           @update:sets="update(exercise.id, { sets: $event })"
