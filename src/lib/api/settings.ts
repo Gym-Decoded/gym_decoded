@@ -1,4 +1,4 @@
-import { supabase } from '../../utils/supabase'
+import { clientForAccessToken, supabase } from '../../utils/supabase'
 import type { Database, Tables, TablesUpdate } from '../../types/database'
 import { unwrap } from '../errors'
 
@@ -105,17 +105,28 @@ export async function exportMyData(): Promise<unknown> {
   return unwrap(await supabase.rpc('export_my_data'))
 }
 
-/** Removes the user's own Storage files, then deletes the account server-side (#32). */
-export async function deleteMyAccount(userId: string): Promise<void> {
-  for (const bucket of ['avatars', 'meal-captures', 'complaint-photos']) {
-    const { data, error } = await supabase.storage.from(bucket).list(userId, { limit: 1000 })
-    if (error) continue
-    const paths = (data ?? []).filter((f) => f.id).map((f) => `${userId}/${f.name}`)
-    if (paths.length) {
-      const removed = await supabase.storage.from(bucket).remove(paths)
-      if (removed.error) throw removed.error
+/** Keep the operation bound to the account that just confirmed its password. */
+export async function deleteMyAccount(accessToken: string): Promise<void> {
+  const client = clientForAccessToken(accessToken)
+  let previousBatch = ''
+
+  while (true) {
+    const files = unwrap(await client.rpc('get_my_account_files'))
+    if (!files.length) break
+    const batch = JSON.stringify(files)
+    if (batch === previousBatch) throw { hint: 'storage_not_empty' }
+    previousBatch = batch
+
+    const buckets = new Map<string, string[]>()
+    for (const { bucket_id, name } of files) {
+      const paths = buckets.get(bucket_id)
+      if (paths) paths.push(name)
+      else buckets.set(bucket_id, [name])
+    }
+    for (const [bucket, paths] of buckets) {
+      unwrap(await client.storage.from(bucket).remove(paths))
     }
   }
-  unwrap(await supabase.rpc('delete_my_account', { p_confirmation: 'SMAZAT' }))
-  await supabase.auth.signOut({ scope: 'local' })
+
+  unwrap(await client.rpc('delete_my_account', { p_confirmation: 'SMAZAT' }))
 }

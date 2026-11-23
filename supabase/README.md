@@ -48,8 +48,9 @@ personalization consent; otherwise insert `nutrition_targets` manually), `record
 `get_my_streak()`. E-mail sign-in, OTP verification, password reset and e-mail change are Supabase Auth (Google
 and Apple only after the provider is configured and `VITE_AUTH_GOOGLE` / `VITE_AUTH_APPLE` is set; the sign-up
 confirmation e-mail carries the six-digit code from `supabase/templates/confirmation.html`). Data export: `export_my_data()`. Account deletion:
-`delete_my_account('SMAZAT')` after removing own Storage files and within 10 minutes of a password sign-in; it
-deletes `auth.users`, which cascades to every private table and revokes sessions (orders stay anonymised).
+`get_my_account_files()` lists files in batches for removal via the Storage API. `delete_my_account('SMAZAT')`
+requires an active session and a sign-in within 10 minutes. It deletes the Auth user, revokes sessions, and
+removes the profile (releasing the handle), workouts, diary, friendships, orders and queued emails by cascade.
 
 **Diary.** `get_diary_day(day)` returns target, totals with all nutrients, remaining, meals, hydration and activities.
 `search_foods(query, kind)`, `get_food_by_barcode(code)` (EAN-13 / UPC-A), `get_frequent_foods(kind)`, portions from

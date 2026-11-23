@@ -51,27 +51,29 @@ function openDelete() {
 }
 
 async function remove() {
+  if (deleteBusy.value) return
   deleteError.value = null
   if (confirmation.value.trim() !== 'SMAZAT') {
     deleteError.value = 'Pro potvrzení napiš SMAZAT.'
     return
   }
   const email = user.value?.email
-  if (!email || !userId.value) return
+  const accountId = userId.value
+  if (!email || !accountId) return
   deleteBusy.value = true
   try {
     // A fresh sign-in proves identity; the server accepts deletion only within 10 minutes of it.
     const check = await supabase.auth.signInWithPassword({ email, password: password.value })
-    if (check.error) {
+    if (check.error || !check.data.session || check.data.session.user.id !== accountId) {
       deleteError.value = 'Heslo není správné.'
       return
     }
-    await deleteMyAccount(userId.value)
-    await signOut()
+    await deleteMyAccount(check.data.session.access_token)
     dialogOpen.value = false
-    await router.replace({ path: '/prihlaseni', query: { reason: 'deleted' } })
+    if (userId.value === accountId) await signOut()
+    if (!userId.value) await router.replace({ path: '/prihlaseni', query: { reason: 'deleted' } })
   } catch (e) {
-    deleteError.value = errorMessage(e, 'Účet se nepodařilo smazat. Nic jsme neodstranili napůl, zkus to prosím znovu.')
+    deleteError.value = errorMessage(e, 'Mazání účtu se nepodařilo dokončit. Zkus to prosím znovu.')
   } finally {
     deleteBusy.value = false
   }
@@ -93,8 +95,7 @@ async function remove() {
     <section class="card stack-sm" aria-labelledby="delete-heading">
       <h2 id="delete-heading" class="text-body-lg-semibold">Smazat účet</h2>
       <p class="text-body-sm">
-        Smaže účet, deník, tréninky, vlastní potraviny, fotky, přátelství a žádosti. Objednávky zůstanou anonymizované kvůli účetním
-        povinnostem. Akce je nevratná a odhlásí tě.
+        Natrvalo smaže profil, @handle, deník, tréninky, soubory, přátelství i objednávky. Po smazání tě odhlásíme.
       </p>
       <AppButton variant="danger" @click="openDelete">Smazat účet</AppButton>
     </section>

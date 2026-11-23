@@ -104,6 +104,7 @@ describe('settings, consent and reminders', () => {
 describe('data export and account deletion', () => {
   let user: TestUser
   let friend: TestUser
+  const avatarPath = (id: string) => `${id}/nested/avatar.png`
 
   beforeAll(async () => {
     ;[user, friend] = await Promise.all([createUser('leaver'), createUser('leaver-friend')])
@@ -114,6 +115,8 @@ describe('data export and account deletion', () => {
   })
 
   afterAll(async () => {
+    const paths = [user?.id, friend?.id].filter((id): id is string => Boolean(id)).map(avatarPath)
+    if (paths.length) await admin.storage.from('avatars').remove(paths)
     await Promise.all([deleteUser(user), deleteUser(friend)])
   })
 
@@ -133,9 +136,32 @@ describe('data export and account deletion', () => {
     expect(result.error?.code).toBe('22023')
   })
 
-  it('deletes the account, its sessions and private rows, keeping the shared catalogue', async () => {
+  it('deletes the account, workouts and private rows and releases the handle after its files are removed', async () => {
     const [{ count: foodsBefore }] = await sql<{ count: string }>(`select count(*) from public.foods where owner_id is null`)
+    const { username, invite_code } = must(await user.client.from('profiles').select('username, invite_code').eq('id', user.id).single())
+    expect(must(await friend.client.rpc('redeem_referral_code', { p_code: invite_code }))).toBe(true)
+
+    const exercise = must(await user.client.rpc('search_exercises', { p_limit: 100 })).find((row) => row.kind === 'strength')!
+    const workout = must(await user.client.rpc('save_workout', {
+      p_workout_id: null as unknown as number,
+      p_name: 'Trénink ke smazání',
+      p_exercises: [{ exercise_id: exercise.id, sets: 1 }],
+    }))
+    const session = must(await user.client.rpc('start_workout_session', { p_workout_id: workout })) as { exercises: { id: number }[] }
+    must(await user.client.rpc('log_workout_set', { p_session_exercise_id: session.exercises[0]!.id, p_load_kg: 30, p_reps: 5, p_set_number: 1 }))
+    await sql('insert into private.email_outbox (kind, to_email, user_id) values ($1, $2, $3)', ['test', user.email, user.id])
+
+    const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKZ0AAAAASUVORK5CYII=', 'base64')
+    for (const account of [user, friend]) {
+      must(await account.client.storage.from('avatars').upload(avatarPath(account.id), image, { contentType: 'image/png' }))
+    }
+    const files = must(await user.client.rpc('get_my_account_files'))
+    expect(files).toEqual([{ bucket_id: 'avatars', name: avatarPath(user.id) }])
+    expect((await user.client.rpc('delete_my_account', { p_confirmation: 'SMAZAT' })).error?.hint).toBe('storage_not_empty')
+    expect(must(await user.client.from('workouts').select('id'))).toEqual([{ id: workout }])
+
     const refreshToken = (await user.client.auth.getSession()).data.session!.refresh_token
+    must(await user.client.storage.from('avatars').remove(files.map((file) => file.name)))
     must(await user.client.rpc('delete_my_account', { p_confirmation: 'SMAZAT' }))
 
     expect((await admin.auth.admin.getUserById(user.id)).data.user).toBeNull()
@@ -143,13 +169,22 @@ describe('data export and account deletion', () => {
       `select (select count(*) from public.profiles where id = $1) + (select count(*) from public.weight_entries where user_id = $1)
             + (select count(*) from public.friend_requests where $1 in (requester_id, addressee_id))
             + (select count(*) from public.login_streaks where user_id = $1)
+            + (select count(*) from public.workouts where user_id = $1)
+            + (select count(*) from public.workout_exercises where user_id = $1)
+            + (select count(*) from public.workout_sessions where user_id = $1)
+            + (select count(*) from public.workout_session_exercises where user_id = $1)
+            + (select count(*) from public.workout_sets where user_id = $1)
+            + (select count(*) from private.email_outbox where to_email = $2)
             + (select count(*) from auth.sessions where user_id = $1) as rows`,
-      [user.id],
+      [user.id, user.email],
     )
     expect(Number(leftovers!.rows)).toBe(0)
     const refreshed = await anonClient().auth.refreshSession({ refresh_token: refreshToken })
     expect(refreshed.error).not.toBeNull()
     expect(must(await friend.client.rpc('get_friends'))).toEqual([])
+    expect(must(await friend.client.from('profile_details').select('referral_code, referred_by').single())).toEqual({ referral_code: null, referred_by: null })
+    expect(must(await friend.client.from('profiles').update({ username }).eq('id', friend.id).select('username').single())).toEqual({ username })
+    expect(must(await friend.client.rpc('get_my_account_files'))).toEqual([{ bucket_id: 'avatars', name: avatarPath(friend.id) }])
     const [{ count: foodsAfter }] = await sql<{ count: string }>(`select count(*) from public.foods where owner_id is null`)
     expect(foodsAfter).toBe(foodsBefore)
   })

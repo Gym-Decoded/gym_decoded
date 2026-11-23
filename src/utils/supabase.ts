@@ -19,3 +19,10 @@ export const supabase = createClient<Database>(supabaseUrl ?? 'http://localhost:
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   global: { fetch: fetchWithTimeout },
 })
+
+export function clientForAccessToken(accessToken: string) {
+  return createClient<Database>(supabaseUrl ?? 'http://localhost:54321', supabaseKey ?? 'missing-key', {
+    accessToken: async () => accessToken,
+    global: { fetch: fetchWithTimeout },
+  })
+}
