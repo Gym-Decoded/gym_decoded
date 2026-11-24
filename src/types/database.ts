@@ -2835,7 +2835,10 @@ export type Database = {
       get_friends: { Args: Record<PropertyKey, never>; Returns: Json };
       get_my_account_files: {
         Args: Record<PropertyKey, never>;
-        Returns: { bucket_id: string; name: string }[];
+        Returns: {
+          bucket_id: string;
+          name: string;
+        }[];
       };
       get_my_streak: { Args: Record<PropertyKey, never>; Returns: Json };
       get_nutrition_stats: {

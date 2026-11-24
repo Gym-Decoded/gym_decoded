@@ -140,6 +140,8 @@ const offUrl = computed(() => {
   const code = item.source === 'off' ? item.source_ref : item.source_ref.match(/^off:(\d+)$/)?.[1]
   return code ? `https://world.openfoodfacts.org/product/${encodeURIComponent(code)}` : null
 })
+
+const isCiqual = computed(() => food.data.value?.source === 'system' && food.data.value.source_ref?.startsWith('ciqual:'))
 </script>
 
 <template>
@@ -173,7 +175,8 @@ const offUrl = computed(() => {
             <AppField v-if="portionChoice === 'custom'" v-model="customQuantity" :label="`Množství (${unit})`" inputmode="decimal" :suffix="unit" :error="quantityError" />
             <AppField v-model="servings" label="Počet porcí" inputmode="decimal" :error="servingsError" />
             <p class="text-body-sm-semibold">Celkem {{ amount != null ? `${num(amount)} ${unit}` : '—' }}</p>
-            <p class="muted text-body-xs">Gramy a mililitry se nepřevádějí, množství se zadává v základní jednotce produktu.</p>
+            <p v-if="isCiqual" class="muted text-body-xs">Zadej hmotnost jedlé části v gramech. Přednastavené velikosti porcí jsou orientační.</p>
+            <p v-else class="muted text-body-xs">Gramy a mililitry se nepřevádějí, množství se zadává v základní jednotce produktu.</p>
           </section>
 
           <section class="card" aria-labelledby="when-title">
@@ -220,6 +223,11 @@ const offUrl = computed(() => {
               <template v-if="food.data.value.image_url">
                 Fotografie · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.
               </template>
+            </template>
+            <template v-else-if="isCiqual">
+              Referenční hodnoty na 100 g jedlé části.
+              <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses. 2025. Ciqual French food composition table.</a>
+              <a href="https://ciqual.anses.fr/cms/en/node/22" target="_blank" rel="noopener">Licence Ouverte 2.0</a>.
             </template>
             <template v-else-if="food.data.value.source === 'user'">Vlastní potravina – hodnoty jsi zadal(a) ty.</template>
             <template v-else>Údaje Gym Decoded.</template>

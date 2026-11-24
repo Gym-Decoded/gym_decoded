@@ -28,12 +28,13 @@ const photo = computed(() =>
 
 <style scoped>
 .food-image {
+  display: block;
   box-sizing: border-box;
   flex: none;
   max-width: 100%;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-white);
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .food-image--placeholder {
