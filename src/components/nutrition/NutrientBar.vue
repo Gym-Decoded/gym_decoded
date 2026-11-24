@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { progressPercent, type Macro } from './types'
+import { isOverGoalThreshold, progressPercent, type Macro } from './types'
 
 const props = withDefaults(
   defineProps<{
@@ -14,17 +14,19 @@ const props = withDefaults(
 )
 
 const percent = computed(() => progressPercent(props.current, props.goal))
+const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 </script>
 
 <template>
   <div
     class="nutrient-bar"
-    :class="`nutrient-bar--${macro}`"
+    :class="[`nutrient-bar--${macro}`, { 'nutrient-bar--over-goal': overGoal }]"
     role="progressbar"
     :aria-label="label"
     aria-valuemin="0"
     :aria-valuemax="goal"
     :aria-valuenow="Math.min(current, goal)"
+    :aria-valuetext="overGoal ? `${current} z ${goal}, cíl překročen nejméně o 20 %` : undefined"
   >
     <div class="nutrient-bar__fill" :style="{ width: `${percent}%` }" />
   </div>
@@ -55,5 +57,9 @@ const percent = computed(() => progressPercent(props.current, props.goal))
 
 .nutrient-bar--carb .nutrient-bar__fill {
   background: var(--color-nutrient-carbs);
+}
+
+.nutrient-bar--over-goal .nutrient-bar__fill {
+  background: var(--color-state-danger-strong);
 }
 </style>

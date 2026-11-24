@@ -44,3 +44,8 @@ export function progressPercent(current: number, goal: number): number {
   if (!(goal > 0)) return 0
   return Math.min(100, Math.max(0, (current / goal) * 100))
 }
+
+/** Flags a positive goal exceeded by 20% or more. */
+export function isOverGoalThreshold(current: number, goal: number): boolean {
+  return goal > 0 && current / goal >= 1.2 - Number.EPSILON
+}

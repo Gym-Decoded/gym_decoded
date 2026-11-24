@@ -71,5 +71,19 @@ export const GoalExceeded: Story = {
     const bar = canvas.getByRole('progressbar', { name: 'Protein' })
     await expect(fillOf(bar).style.width).toBe('100%')
     await expect(bar).toHaveAttribute('aria-valuenow', '159')
+    await expect(getComputedStyle(fillOf(bar)).backgroundColor).toBe('rgb(255, 179, 62)')
+  },
+}
+
+export const TwentyPercentOverGoal: Story = {
+  args: { macro: 'protein', current: 180, goal: 150 },
+  play: async ({ canvas }) => {
+    const bar = canvas.getByRole('progressbar', { name: 'Protein' })
+    const danger = 'rgb(191, 32, 46)'
+    await expect(bar).toHaveAttribute('aria-valuetext', '180 z 150, cíl překročen nejméně o 20 %')
+    await expect(fillOf(bar).style.width).toBe('100%')
+    await expect(getComputedStyle(fillOf(bar)).backgroundColor).toBe(danger)
+    await expect(getComputedStyle(canvas.getByText('Protein')).color).toBe(danger)
+    await expect(getComputedStyle(canvas.getByText('180 / 150g')).color).toBe(danger)
   },
 }

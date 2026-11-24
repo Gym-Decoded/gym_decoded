@@ -250,7 +250,9 @@ watch(detailsExpanded, (expanded) => {
   }
 })
 
-const displayedNutrients = new Set(['energy-kcal', 'proteins', 'carbohydrates', 'fat', 'sugars', 'fiber', 'saturated-fat', 'salt'])
+const displayedNutrients = new Set([
+  'energy-kcal', 'energy-kj', 'proteins', 'carbohydrates', 'fat', 'sugars', 'fiber', 'saturated-fat', 'salt', 'water',
+])
 const additionalNutrients = computed(() => {
   const values = totals.value?.nutrients
   if (!values) return []
@@ -265,6 +267,12 @@ const additionalNutrients = computed(() => {
 const waterAmounts = [100, 250, 500]
 const waterLog = useMutation(logWater)
 const waterEntry = ref<LogWaterInput | null>(null)
+
+watch(waterLog.state, (state, _, onCleanup) => {
+  if (state !== 'saved') return
+  const timer = setTimeout(() => { waterEntry.value = null }, 5000)
+  onCleanup(() => clearTimeout(timer))
+})
 
 async function saveWater() {
   const entry = waterEntry.value
@@ -441,20 +449,35 @@ function openActivity(item: ActivityItem) {
 }
 
 .diary__nutrients {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-lg);
   margin: 0;
 }
 
 .diary__nutrients > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-xs);
   padding: var(--space-sm) 0;
   border-top: 1px solid var(--color-neutral-200);
+  overflow-wrap: anywhere;
 }
 
 .diary__nutrients dd {
   margin: 0;
-  text-align: right;
+}
+
+@media (min-width: 520px) {
+  .diary__nutrients > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-md);
+  }
+
+  .diary__nutrients dd {
+    text-align: right;
+  }
 }
 
 .diary__group-food {

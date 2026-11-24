@@ -2,7 +2,7 @@
 import { computed, useId } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import NutrientBar from './NutrientBar.vue'
-import type { Macro, MacroDetailGroup } from './types'
+import { isOverGoalThreshold, type Macro, type MacroDetailGroup } from './types'
 
 const expanded = defineModel<boolean>('expanded', { default: false })
 
@@ -89,6 +89,7 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
           v-for="cell in columnCells"
           :key="`${cell.macro}-${cell.item.label}`"
           class="macro-details__cell"
+          :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(cell.item.current, cell.item.goal) }"
           :data-macro="cell.macro"
           :style="{ gridColumn: cell.column, gridRow: cell.row }"
         >
@@ -99,7 +100,12 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
       </div>
       <template v-for="group in listGroups" :key="group.title">
         <p class="macro-details__group-title text-body-xs-semibold">{{ group.title }}</p>
-        <div v-for="item in group.items" :key="item.label" class="macro-details__item">
+        <div
+          v-for="item in group.items"
+          :key="item.label"
+          class="macro-details__item"
+          :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(item.current, item.goal) }"
+        >
           <div class="macro-details__item-row text-body-xs">
             <span class="macro-details__item-label">{{ item.label }}</span>
             <span class="macro-details__item-amount text-body-xs-semibold">
@@ -212,6 +218,10 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
   flex-shrink: 0;
   color: var(--color-black-800);
   white-space: nowrap;
+}
+
+.macro-details__item--over-goal :is(.macro-details__item-label, .macro-details__item-amount) {
+  color: var(--color-state-danger-strong);
 }
 
 .macro-details__notice {

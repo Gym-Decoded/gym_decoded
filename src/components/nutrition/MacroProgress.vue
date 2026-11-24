@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import NutrientBar from './NutrientBar.vue'
-import { MACRO_LABELS, type Macro } from './types'
+import { isOverGoalThreshold, MACRO_LABELS, type Macro } from './types'
 
 const props = withDefaults(
   defineProps<{
@@ -18,10 +18,11 @@ const props = withDefaults(
 )
 
 const title = computed(() => props.label ?? MACRO_LABELS[props.macro])
+const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 </script>
 
 <template>
-  <div class="macro-progress" :class="[`macro-progress--${macro}`, { 'macro-progress--fill': fill }]">
+  <div class="macro-progress" :class="[`macro-progress--${macro}`, { 'macro-progress--fill': fill, 'macro-progress--over-goal': overGoal }]">
     <p class="macro-progress__label text-body-sm">{{ title }}</p>
     <NutrientBar class="macro-progress__bar" :macro="macro" :current="current" :goal="goal" :label="title" />
     <p class="macro-progress__value text-body-sm-semibold">{{ current }} / {{ goal }}{{ unit }}</p>
@@ -56,5 +57,9 @@ const title = computed(() => props.label ?? MACRO_LABELS[props.macro])
 
 .macro-progress__value {
   color: var(--color-black-900);
+}
+
+.macro-progress--over-goal :is(.macro-progress__label, .macro-progress__value) {
+  color: var(--color-state-danger-strong);
 }
 </style>
