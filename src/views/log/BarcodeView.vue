@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -8,12 +8,13 @@ import AppField from '../../components/app/AppField.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useSession } from '../../lib/session'
-import { createBarcodeReader } from '../../lib/barcode'
+import { useCodeCamera } from '../../lib/code-camera'
 import { errorMessage } from '../../lib/errors'
 import { isIsoDate } from '../../lib/dates'
 import { MEAL_ORDER, searchFoodsByBarcode, type BarcodeFood } from '../../lib/api/diary'
 
 const route = useRoute()
+const router = useRouter()
 const { today } = useSession()
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
@@ -22,10 +23,7 @@ const diaryQuery = computed(() => `den=${day.value}&cast=${meal.value}`)
 const searchPath = computed(() => `/zapis/jidlo?${diaryQuery.value}`)
 
 const CODE_PATTERN = /^\d{6,14}$/
-const SCAN_INTERVAL = 150
 const video = ref<HTMLVideoElement | null>(null)
-const camera = ref<'starting' | 'scanning' | 'off'>('starting')
-const cameraError = ref<string | null>(null)
 const manualCode = ref('')
 const manualError = ref<string | null>(null)
 const scannedCode = ref('')
@@ -33,21 +31,23 @@ const matches = shallowRef<BarcodeFood[]>([])
 const lookupBusy = ref(false)
 const lookupError = ref<string | null>(null)
 
-let cameraRun = 0
-let stream: MediaStream | null = null
-let scanTimer: ReturnType<typeof setTimeout> | undefined
 let lookupRequest: AbortController | undefined
+let openFirstMatch = true
 
-function stopCamera() {
-  cameraRun++
-  clearTimeout(scanTimer)
-  stream?.getTracks().forEach((track) => track.stop())
-  stream = null
-  if (video.value) video.value.srcObject = null
-  camera.value = 'off'
+const { state: camera, error: cameraError, start, stop } = useCodeCamera(video, 'food', (code) => {
+  if (!CODE_PATTERN.test(code)) return false
+  void lookup(code)
+  return true
+})
+
+function detailLink(food: BarcodeFood, alternatives: boolean) {
+  return {
+    path: `/zapis/potravina/${food.id}`,
+    query: { den: day.value, cast: meal.value, kod: alternatives ? scannedCode.value : undefined },
+  }
 }
 
-async function lookup(value: string) {
+async function lookup(value: string, autoOpen = true) {
   const code = value.replace(/\D/g, '')
   manualError.value = null
   if (!CODE_PATTERN.test(code)) {
@@ -55,8 +55,9 @@ async function lookup(value: string) {
     return
   }
 
-  stopCamera()
+  stop()
   cameraError.value = null
+  openFirstMatch = autoOpen
   lookupRequest?.abort()
   const request = new AbortController()
   lookupRequest = request
@@ -67,7 +68,10 @@ async function lookup(value: string) {
 
   try {
     const foods = await searchFoodsByBarcode(code, request.signal)
-    if (!request.signal.aborted) matches.value = foods
+    if (request.signal.aborted) return
+    matches.value = foods
+    const first = foods[0]
+    if (autoOpen && first) await router.replace(detailLink(first, foods.length > 1))
   } catch (error) {
     if (!request.signal.aborted) lookupError.value = errorMessage(error, 'Potraviny se nepodařilo vyhledat.')
   } finally {
@@ -75,78 +79,22 @@ async function lookup(value: string) {
   }
 }
 
-function cameraFailed(run: number, reason: unknown) {
-  if (run !== cameraRun) return
-  stopCamera()
-  const name = reason instanceof DOMException ? reason.name : ''
-  cameraError.value =
-    name === 'NotAllowedError'
-      ? 'Povol přístup ke kameře v nastavení prohlížeče.'
-      : name === 'NotFoundError'
-        ? 'Zařízení nemá dostupnou kameru.'
-        : 'Kameru se nepodařilo spustit nebo se přerušilo skenování.'
-}
-
-async function startCamera() {
-  stopCamera()
-  cameraError.value = null
+function startCamera() {
+  lookupRequest?.abort()
+  lookupBusy.value = false
   manualError.value = null
   scannedCode.value = ''
   matches.value = []
   lookupError.value = null
-  const preview = video.value
-  if (!preview || !navigator.mediaDevices?.getUserMedia) {
-    cameraError.value = 'Kamera v tomto prohlížeči není dostupná.'
-    return
-  }
-
-  camera.value = 'starting'
-  const run = cameraRun
-  try {
-    const input = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
-      audio: false,
-    })
-    if (run !== cameraRun) {
-      input.getTracks().forEach((track) => track.stop())
-      return
-    }
-
-    stream = input
-    input.getVideoTracks()[0]?.addEventListener('ended', () => cameraFailed(run, null), { once: true })
-    preview.srcObject = input
-    await preview.play()
-    if (run !== cameraRun) return
-    camera.value = 'scanning'
-
-    const readBarcode = await createBarcodeReader()
-    const scan = async () => {
-      if (run !== cameraRun) return
-      try {
-        if (preview.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && preview.videoWidth) {
-          const code = await readBarcode(preview)
-          if (run !== cameraRun) return
-          if (code && CODE_PATTERN.test(code)) {
-            void lookup(code)
-            return
-          }
-        }
-        scanTimer = setTimeout(() => void scan(), SCAN_INTERVAL)
-      } catch (error) {
-        cameraFailed(run, error)
-      }
-    }
-    void scan()
-  } catch (error) {
-    cameraFailed(run, error)
-  }
+  void start()
 }
 
-onMounted(() => void startCamera())
-onBeforeUnmount(() => {
-  stopCamera()
-  lookupRequest?.abort()
+onMounted(() => {
+  const code = route.query.kod
+  if (typeof code === 'string' && CODE_PATTERN.test(code)) void lookup(code, false)
+  else startCamera()
 })
+onBeforeUnmount(() => lookupRequest?.abort())
 </script>
 
 <template>
@@ -172,11 +120,11 @@ onBeforeUnmount(() => {
         :empty="!matches.length"
         loading-text="Hledám potraviny…"
         empty-title="Pro tento kód jsme nenašli žádnou potravinu."
-        @retry="lookup(scannedCode)"
+        @retry="lookup(scannedCode, openFirstMatch)"
       >
         <ul class="list-reset">
           <li v-for="food in matches" :key="food.id" class="list-row">
-            <RouterLink :to="`/zapis/potravina/${food.id}?${diaryQuery}`" class="barcode__match">
+            <RouterLink :to="detailLink(food, matches.length > 1)" class="barcode__match">
               <FoodImage :src="food.image_url" :size="48" />
               <span class="barcode__match-text">
                 <span class="text-body-sm-semibold">{{ food.name }}</span>

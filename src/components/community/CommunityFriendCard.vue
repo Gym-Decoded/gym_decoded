@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import LoginStreak from '../home/LoginStreak.vue'
+import UserAvatar from '../app/UserAvatar.vue'
 
 /** Stat values are `null` when the friend has not allowed sharing them. */
 const props = withDefaults(
@@ -8,6 +9,7 @@ const props = withDefaults(
     name?: string
     handle?: string
     initials?: string
+    avatarUrl?: string | null
     /** `null` hides the streak when the friend does not share it. */
     streakDays?: number | null
     weightKg?: number | null
@@ -54,7 +56,7 @@ const macros = computed(() =>
   <article class="community-friend-card" :aria-label="name">
     <div class="community-friend-card__header">
       <div class="community-friend-card__identity">
-        <span class="community-friend-card__avatar text-body-sm-semibold" aria-hidden="true">{{ initials }}</span>
+        <UserAvatar :src="avatarUrl" :initials="initials" />
         <div class="community-friend-card__name">
           <h3 class="text-body-md-semibold community-friend-card__title">{{ name }}</h3>
           <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
@@ -113,18 +115,6 @@ const macros = computed(() =>
   align-items: center;
   gap: var(--space-md);
   min-width: 0;
-}
-
-.community-friend-card__avatar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 20px;
-  background: var(--color-primary-100);
-  color: var(--color-primary-900);
 }
 
 .community-friend-card__name {

@@ -7,6 +7,7 @@ withDefaults(
     name?: string
     handle?: string
     initials?: string
+    avatarUrl?: string | null
     status?: string
     cancelLabel?: string
     /** Disables the cancel action, e.g. while the request is being withdrawn. */
@@ -27,7 +28,7 @@ const emit = defineEmits<{ cancel: [event: MouseEvent] }>()
 
 <template>
   <article class="community-sent-request" :aria-label="`Odeslaná žádost: ${name}`" :aria-busy="busy || undefined">
-    <CommunityAccountIdentity class="community-sent-request__identity" :name="name" :handle="handle" :initials="initials" />
+    <CommunityAccountIdentity class="community-sent-request__identity" :name="name" :handle="handle" :initials="initials" :avatar-url="avatarUrl" />
     <div class="community-sent-request__footer">
       <p class="community-sent-request__status text-body-sm-semibold">{{ status }}</p>
       <ShopSecondaryButton

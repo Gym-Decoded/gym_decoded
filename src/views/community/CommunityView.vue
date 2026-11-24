@@ -14,12 +14,12 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import { useLoader } from '../../lib/mutation'
+import { useFriendRequests } from '../../lib/friend-requests'
 import { errorMessage } from '../../lib/errors'
 import { anchoredPopupStyle } from '../../lib/popup'
 import { onUserReset } from '../../lib/session'
 import {
   cancelFriendRequest,
-  getFriendRequests,
   getFriends,
   removeFriend,
   respondFriendRequest,
@@ -37,14 +37,12 @@ const requestType = ref<CommunityRequestType>('received')
 const switcherOpen = ref(false)
 
 const friends = useLoader(getFriends)
-const requests = useLoader(getFriendRequests)
+const requests = useFriendRequests()
 void friends.reload()
-void requests.reload()
 
 // Friends' shared values are never kept after sign-out or account switch.
 const stop = onUserReset(() => {
   friends.data.value = null
-  requests.data.value = null
 })
 onBeforeUnmount(stop)
 
@@ -138,6 +136,7 @@ function menuRemove() {
             :name="f.display_name || f.username"
             :handle="`@${f.username}`"
             :initials="initials(f.display_name, f.username)"
+            :avatar-url="f.avatar_url"
             :streak-days="f.streak ? f.streak.current : null"
             :weight-kg="f.weight?.weight_kg ?? null"
             :energy-kcal="f.energy ? Number(f.energy.energy_kcal) : null"
@@ -170,7 +169,7 @@ function menuRemove() {
       </div>
       <PageState
         :loading="requests.loading.value && !requests.data.value"
-        :error="requests.error.value"
+        :error="requests.data.value ? null : requests.error.value"
         :empty="requestType === 'received' ? !received.length : !sent.length"
         :empty-title="requestType === 'received' ? 'Žádné nové žádosti' : 'Žádné odeslané žádosti'"
         @retry="requests.reload"
@@ -180,6 +179,7 @@ function menuRemove() {
             <CommunityRequestCard
               :name="r.display_name || r.username"
               :subtitle="`@${r.username} chce být tvým přítelem`"
+              :avatar-url="r.avatar_url"
               accept-label="Přijmout"
               decline-label="Odmítnout"
               :busy="busyId === r.request_id"
@@ -194,6 +194,7 @@ function menuRemove() {
               :name="r.display_name || r.username"
               :handle="`@${r.username}`"
               :initials="initials(r.display_name, r.username)"
+              :avatar-url="r.avatar_url"
               status="Čeká na přijetí"
               cancel-label="Zrušit žádost"
               :busy="busyId === r.request_id"

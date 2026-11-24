@@ -49,13 +49,19 @@ export async function searchProfiles(query: string, signal?: AbortSignal): Promi
   return (unwrap(await request) ?? []) as ProfileCard[]
 }
 
-export async function getProfileByInviteCode(code: string): Promise<ProfileCard | null> {
-  const rows = unwrap(await supabase.rpc('get_profile_by_invite_code', { p_invite_code: code })) ?? []
+export async function getProfileByInviteCode(code: string, signal: AbortSignal): Promise<ProfileCard | null> {
+  const rows = unwrap(await supabase.rpc('get_profile_by_invite_code', { p_invite_code: code }).abortSignal(signal)) ?? []
   return (rows[0] as ProfileCard | undefined) ?? null
 }
 
 export async function sendFriendRequest(userId: string) {
   return unwrap(await supabase.rpc('send_friend_request', { p_user_id: userId }))
+}
+
+/** A QR scan creates a pending request. A concurrent request for the same pair stays in its existing state. */
+export async function sendScannedFriendRequest(userId: string) {
+  const { error } = await supabase.from('friend_requests').insert({ addressee_id: userId })
+  if (error && error.code !== '23505') throw error
 }
 
 export async function respondFriendRequest(requestId: number, accept: boolean) {

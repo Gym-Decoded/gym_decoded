@@ -12,6 +12,39 @@ export async function updateProfileCard(userId: string, patch: { username?: stri
   return unwrap(await supabase.from('profiles').update(patch).eq('id', userId).select().single())
 }
 
+export async function saveProfileAvatar(userId: string, image: Blob | null) {
+  const prior = unwrap(await supabase.from('profiles').select('avatar_url').eq('id', userId).single()).avatar_url
+  const bucket = supabase.storage.from('avatars')
+  const extension = image?.type === 'image/webp' ? 'webp' : 'jpg'
+  const path = image ? `${userId}/avatar-${crypto.randomUUID()}.${extension}` : null
+  if (image && path) {
+    unwrap(await bucket.upload(path, image, { contentType: image.type, cacheControl: '300' }))
+  }
+  const url = path ? bucket.getPublicUrl(path).data.publicUrl : null
+
+  const update = supabase.from('profiles').update({ avatar_url: url }).eq('id', userId)
+  // Match the previous URL so another tab's upload cannot be overwritten or cleaned up by this request.
+  const condition = prior === null ? update.is('avatar_url', null) : update.eq('avatar_url', prior)
+  let result = await condition.select().maybeSingle()
+  const rejected = result.status >= 400 && result.status < 500 && result.status !== 408
+  if (result.error && !rejected) {
+    // A lost response can leave a committed URL. Confirm it before deciding what to clean up.
+    const confirmation = await supabase.from('profiles').select().eq('id', userId).maybeSingle()
+    if (confirmation.data && confirmation.data.avatar_url === url) result = confirmation
+  }
+  if (!result.data || result.error) {
+    if (path && (!result.error || rejected)) await bucket.remove([path])
+    throw result.error ?? new Error('Profile avatar changed concurrently')
+  }
+
+  const priorFilename = prior?.split('/').at(-1)
+  if (priorFilename && /^avatar-[a-f0-9-]{36}\.(webp|jpg)$/.test(priorFilename)) {
+    const priorPath = `${userId}/${priorFilename}`
+    if (bucket.getPublicUrl(priorPath).data.publicUrl === prior) await bucket.remove([priorPath])
+  }
+  return result.data
+}
+
 export async function updateProfileDetails(userId: string, patch: ProfileDetailsUpdate) {
   return unwrap(await supabase.from('profile_details').update(patch).eq('user_id', userId).select().single())
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
+import UserAvatar from '../app/UserAvatar.vue'
 import HomeLoginDay from './HomeLoginDay.vue'
 import LoginStreak from './LoginStreak.vue'
 
@@ -24,6 +25,8 @@ withDefaults(
     week?: LoginDayData[]
     streakDays?: number
     accountLabel?: string
+    avatarUrl?: string | null
+    accountName?: string
     /** Whether the calendar opened by the title is currently shown. */
     dayPickerExpanded?: boolean
   }>(),
@@ -64,12 +67,13 @@ const emit = defineEmits<{
           :aria-expanded="dayPickerExpanded"
           @click="emit('pickDay', $event)"
         >
-          {{ title }}
+          <span class="home-header__title-text">{{ title }}</span>
           <AppIcon class="home-header__chevron" name="arrow-sm" />
         </button>
       </h1>
       <button type="button" class="home-header__account" :aria-label="accountLabel" @click="emit('openAccount', $event)">
-        <AppIcon name="user-inactive" />
+        <UserAvatar v-if="avatarUrl" :src="avatarUrl" :name="accountName" :size="44" />
+        <AppIcon v-else name="user-inactive" />
       </button>
     </div>
 
@@ -108,6 +112,7 @@ const emit = defineEmits<{
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-sm);
   height: 44px;
 }
 
@@ -116,6 +121,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 12px;
   min-width: 125px;
+  max-width: 100%;
   height: 44px;
   padding: 0;
   border: 0;
@@ -125,11 +131,18 @@ const emit = defineEmits<{
 }
 
 .home-header__title {
+  min-width: 0;
   color: var(--color-primary-900);
+}
+
+.home-header__title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .home-header__chevron {
+  flex-shrink: 0;
   color: var(--color-black-900);
   transition: transform 0.15s ease;
 }

@@ -55,7 +55,7 @@ async function set(key: Key, value: boolean) {
 <template>
   <div class="stack">
     <PageHeader title="Moje sdílení" back="/komunita" back-label="Komunita">
-      <p class="muted text-body-sm">Vybrané údaje uvidí jen potvrzení přátelé. Výchozí stav je vše vypnuto.</p>
+      <p class="muted text-body-sm">Vybrané statistiky uvidí jen potvrzení přátelé. Jejich sdílení je ve výchozím stavu vypnuté.</p>
     </PageHeader>
     <section class="card" aria-labelledby="preview-title">
       <h2 id="preview-title" class="text-body-md-semibold">Takhle tě vidí přátelé</h2>
@@ -65,6 +65,7 @@ async function set(key: Key, value: boolean) {
           :name="preview.data.value.display_name || preview.data.value.username"
           :handle="`@${preview.data.value.username}`"
           :initials="(preview.data.value.display_name || preview.data.value.username).slice(0, 2).toUpperCase()"
+          :avatar-url="preview.data.value.avatar_url"
           :streak-days="preview.data.value.streak ? preview.data.value.streak.current : null"
           :weight-kg="preview.data.value.weight?.weight_kg ?? null"
           :energy-kcal="preview.data.value.energy ? Number(preview.data.value.energy.energy_kcal) : null"
@@ -72,7 +73,7 @@ async function set(key: Key, value: boolean) {
           :carbs-g="preview.data.value.macros ? Number(preview.data.value.macros.carbs_g) : null"
           :fat-g="preview.data.value.macros ? Number(preview.data.value.macros.fat_g) : null"
         />
-        <p v-if="preview.data.value && !Object.values(preview.data.value.shares).some(Boolean)" class="muted text-body-sm">Nesdílíš nic – přátelé uvidí jen tvé jméno.</p>
+        <p v-if="preview.data.value && !Object.values(preview.data.value.shares).some(Boolean)" class="muted text-body-sm">Přátelé uvidí tvůj profil. Sdílení dalších údajů je vypnuté.</p>
       </PageState>
     </section>
     <PageState :loading="settings.loading.value" :error="settings.error.value" @retry="settings.reload">

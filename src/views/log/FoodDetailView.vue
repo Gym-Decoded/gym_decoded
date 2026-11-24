@@ -21,6 +21,7 @@ const router = useRouter()
 const { today } = useSession()
 
 const foodId = computed(() => Number(route.params.id))
+const scannedCode = computed(() => typeof route.query.kod === 'string' && /^\d{6,14}$/.test(route.query.kod) ? route.query.kod : null)
 const day = ref(isIsoDate(route.query.den) ? route.query.den : today())
 const meal = ref<LoggingMeal | null>((['breakfast', 'lunch', 'dinner', 'snack'] as const).find((m) => m === route.query.cast) ?? null)
 const extraDays = ref(0)
@@ -158,6 +159,13 @@ const isCiqual = computed(() => food.data.value?.source === 'system' && food.dat
           </p>
         </PageHeader>
 
+        <AppButton
+          v-if="scannedCode"
+          variant="secondary"
+          :to="`/zapis/kod?den=${day}&cast=${meal ?? 'snack'}&kod=${scannedCode}`"
+        >
+          Další shody čárového kódu
+        </AppButton>
         <form class="grid-2" novalidate @submit.prevent="submit">
           <section class="card" aria-labelledby="portion-title">
             <h2 id="portion-title" class="text-body-md-semibold">Množství</h2>

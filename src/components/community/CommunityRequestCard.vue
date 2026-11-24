@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import UserAvatar from '../app/UserAvatar.vue'
+
 withDefaults(
   defineProps<{
     name?: string
     subtitle?: string
+    avatarUrl?: string | null
     acceptLabel?: string
     declineLabel?: string
     /** Disables both actions, e.g. while the response is being sent. */
@@ -25,8 +28,13 @@ const emit = defineEmits<{
 
 <template>
   <article class="community-request-card" :aria-label="`Žádost o přátelství: ${name}`" :aria-busy="busy || undefined">
-    <h3 class="community-request-card__name text-body-md-semibold">{{ name }}</h3>
-    <p class="community-request-card__subtitle text-body-xs">{{ subtitle }}</p>
+    <div class="community-request-card__identity">
+      <UserAvatar :src="avatarUrl" :name="name" />
+      <div class="community-request-card__text">
+        <h3 class="community-request-card__name text-body-md-semibold">{{ name }}</h3>
+        <p class="community-request-card__subtitle text-body-xs">{{ subtitle }}</p>
+      </div>
+    </div>
     <div class="community-request-card__actions">
       <button
         type="button"
@@ -58,6 +66,17 @@ const emit = defineEmits<{
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--color-white);
+}
+
+.community-request-card__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+}
+
+.community-request-card__text {
+  min-width: 0;
 }
 
 .community-request-card__name {

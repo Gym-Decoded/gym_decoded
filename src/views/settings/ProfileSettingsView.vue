@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watchEffect } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watchEffect } from 'vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
+import UserAvatar from '../../components/app/UserAvatar.vue'
 import { loadProfile, useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
+import { prepareAvatar } from '../../lib/avatar'
 import { ACTIVITIES, GOALS, MAX_GOALS, PLANNING, SEXES, type Activity, type Goal, type Planning, type Sex } from '../../lib/profileOptions'
-import { redeemReferralCode, updateProfileCard, updateProfileDetails } from '../../lib/api/settings'
+import { redeemReferralCode, saveProfileAvatar, updateProfileCard, updateProfileDetails } from '../../lib/api/settings'
 
 const { userId, profile, details } = useSession()
 
@@ -59,6 +61,45 @@ const showErrors = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
 const saved = ref(false)
+const avatarInput = useTemplateRef<HTMLInputElement>('avatarInput')
+const avatarBusy = ref(false)
+const avatarError = ref<string | null>(null)
+const avatarStatus = ref('')
+
+function selectAvatar(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) void changeAvatar(file)
+}
+
+async function changeAvatar(file: File | null) {
+  const uid = userId.value
+  if (!uid || !profile.value || busy.value || avatarBusy.value) return
+  avatarError.value = null
+  avatarStatus.value = ''
+  if (file && file.size > 30 * 1024 * 1024) {
+    avatarError.value = 'Vyber fotku menší než 30 MB.'
+    return
+  }
+  avatarBusy.value = true
+  try {
+    const image = file ? await prepareAvatar(file).catch(() => null) : null
+    if (file && !image) {
+      avatarError.value = 'Fotku se nepodařilo načíst. Zkus obrázek ve formátu JPG, PNG nebo WebP.'
+      return
+    }
+    if (userId.value !== uid) return
+    const updated = await saveProfileAvatar(uid, image)
+    if (userId.value !== uid) return
+    profile.value = updated
+    avatarStatus.value = image ? 'Profilová fotka uložena.' : 'Profilová fotka odebrána.'
+  } catch (e) {
+    avatarError.value = errorMessage(e, file ? 'Profilovou fotku se nepodařilo uložit.' : 'Profilovou fotku se nepodařilo odebrat.')
+  } finally {
+    avatarBusy.value = false
+  }
+}
 
 function toggleGoal(goal: Goal) {
   saved.value = false
@@ -67,6 +108,7 @@ function toggleGoal(goal: Goal) {
 }
 
 async function save() {
+  if (busy.value || avatarBusy.value) return
   showErrors.value = true
   saved.value = false
   error.value = null
@@ -128,6 +170,34 @@ async function redeem() {
     <form class="stack" novalidate @submit.prevent="save">
       <section class="card stack-sm" aria-labelledby="card-heading">
         <h2 id="card-heading" class="text-body-lg-semibold">Profil</h2>
+        <div class="row">
+          <UserAvatar :src="profile?.avatar_url" :name="profile?.display_name || profile?.username" :size="64" />
+          <div>
+            <h3 class="text-body-sm-semibold">Profilová fotka</h3>
+            <p class="muted text-body-xs">Zobrazí se u tvého jména v komunitě.</p>
+          </div>
+        </div>
+        <div class="row">
+          <input ref="avatarInput" type="file" accept="image/*" aria-label="Profilová fotka" hidden @change="selectAvatar" />
+          <AppButton
+            variant="secondary"
+            :disabled="!profile || busy"
+            :busy="avatarBusy"
+            @click="avatarInput?.click()"
+          >
+            {{ profile?.avatar_url ? 'Změnit fotku' : 'Nahrát fotku' }}
+          </AppButton>
+          <AppButton
+            v-if="profile?.avatar_url"
+            variant="text"
+            :disabled="busy || avatarBusy"
+            @click="changeAvatar(null)"
+          >
+            Odebrat fotku
+          </AppButton>
+        </div>
+        <p v-if="avatarError" class="danger-text text-body-sm" role="alert">{{ avatarError }}</p>
+        <p v-if="avatarStatus" class="success-text text-body-sm" role="status">{{ avatarStatus }}</p>
         <AppField v-model="form.username" label="Uživatelské jméno" autocomplete="username" required :maxlength="7" hint="3–7 znaků. Podle něj tě najdou přátelé." :error="showErrors ? errors.username : null" />
         <AppField v-model="form.display_name" label="Zobrazované jméno" autocomplete="name" :maxlength="60" :error="showErrors ? errors.display_name : null" />
       </section>
@@ -185,7 +255,7 @@ async function redeem() {
       </section>
       <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
       <p v-if="saved" class="success-text text-body-sm" role="status">Uloženo.</p>
-      <AppButton type="submit" :busy="busy">Uložit profil</AppButton>
+      <AppButton type="submit" :busy="busy" :disabled="avatarBusy">Uložit profil</AppButton>
     </form>
     <section class="card stack-sm" aria-labelledby="referral-heading">
       <h2 id="referral-heading" class="text-body-lg-semibold">Doporučovací kód</h2>

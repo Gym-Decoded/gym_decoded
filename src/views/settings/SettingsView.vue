@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import SettingsNavigationRow from '../../components/settings/SettingsNavigationRow.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
+import UserAvatar from '../../components/app/UserAvatar.vue'
 import { signOut, useSession } from '../../lib/session'
 import { STATUS_URL, SUPPORT_EMAIL } from '../../lib/config'
 
@@ -12,7 +13,7 @@ const { profile, user } = useSession()
 const busy = ref(false)
 
 const ROWS = [
-  { to: '/nastaveni/profil', title: 'Profil a tělesné údaje', subtitle: 'Jméno, přezdívka, cíle, návyky, věk a výška' },
+  { to: '/nastaveni/profil', title: 'Profil a tělesné údaje', subtitle: 'Profilová fotka, jméno, cíle a tělesné údaje' },
   { to: '/nastaveni/cile', title: 'Výživové cíle', subtitle: 'Kalorie, makra a pitný režim' },
   { to: '/nastaveni/regenerace', title: 'Regenerace', subtitle: 'Výchozí odpočet mezi tréninky' },
   { to: '/nastaveni/pripominky', title: 'Připomínky', subtitle: 'Jídlo, pití, trénink a denní kontrola' },
@@ -38,7 +39,10 @@ async function logout() {
 <template>
   <div class="stack">
     <PageHeader title="Nastavení" back="/denik" back-label="Deník">
-      <p class="text-body-sm muted">{{ profile?.display_name ?? profile?.username }} · {{ user?.email }}</p>
+      <div class="row">
+        <UserAvatar :src="profile?.avatar_url" :name="profile?.display_name || profile?.username" />
+        <p class="text-body-sm muted">{{ profile?.display_name ?? profile?.username }} · {{ user?.email }}</p>
+      </div>
     </PageHeader>
     <nav aria-label="Nastavení">
       <ul class="list-reset stack-sm">

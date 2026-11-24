@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import UserAvatar from '../app/UserAvatar.vue'
+
 withDefaults(
   defineProps<{
     name?: string
     handle?: string
     initials?: string
+    avatarUrl?: string | null
   }>(),
   { name: 'Nela Březová', handle: '@nelabrezova', initials: 'NB' },
 )
@@ -11,7 +14,7 @@ withDefaults(
 
 <template>
   <div class="community-account-identity">
-    <span class="community-account-identity__avatar text-body-sm-semibold" aria-hidden="true">{{ initials }}</span>
+    <UserAvatar :src="avatarUrl" :initials="initials" :size="44" />
     <div class="community-account-identity__account">
       <p class="community-account-identity__name text-body-md-semibold">{{ name }}</p>
       <p class="community-account-identity__handle text-body-xs">{{ handle }}</p>
@@ -29,18 +32,6 @@ withDefaults(
   padding: 0 14px;
   border-radius: var(--radius-lg);
   background: var(--color-white);
-}
-
-.community-account-identity__avatar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-full);
-  background: var(--color-primary-100);
-  color: var(--color-primary-900);
 }
 
 .community-account-identity__account {

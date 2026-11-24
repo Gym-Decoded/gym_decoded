@@ -324,6 +324,8 @@ function openActivity(item: ActivityItem) {
       :streak-days="activity?.current_streak ?? 0"
       :day-picker-expanded="calendarOpen"
       account-label="Nastavení účtu"
+      :avatar-url="profile?.avatar_url"
+      :account-name="profile?.display_name || profile?.username"
       @pick-day="toggleCalendar"
       @select-day="goTo"
       @open-account="router.push('/nastaveni')"

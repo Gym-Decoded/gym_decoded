@@ -1,6 +1,11 @@
-const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
+const FORMATS = {
+  food: ['ean_13', 'ean_8', 'upc_a', 'upc_e'],
+  invite: ['qr_code'],
+}
 
-type ReadBarcode = (video: HTMLVideoElement) => string | undefined | Promise<string | undefined>
+export type CodeKind = keyof typeof FORMATS
+type CodeSource = HTMLVideoElement | HTMLImageElement
+type ReadCode = (source: CodeSource) => string | undefined | Promise<string | undefined>
 
 interface NativeBarcodeDetector {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>
@@ -15,22 +20,26 @@ declare global {
   }
 }
 
-async function createSoftwareReader(): Promise<ReadBarcode> {
+async function createSoftwareReader(kind: CodeKind): Promise<ReadCode> {
   const { BarcodeFormat, BinaryBitmap, DecodeHintType, HTMLCanvasElementLuminanceSource, HybridBinarizer, MultiFormatReader, NotFoundException } = await import('@zxing/library')
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('Canvas is unavailable')
 
   const reader = new MultiFormatReader()
-  reader.setHints(new Map([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]]))
+  const formats = kind === 'invite' ? [BarcodeFormat.QR_CODE] : [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]
+  reader.setHints(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]))
 
-  return (video) => {
-    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight))
-    const width = Math.max(1, Math.round(video.videoWidth * scale))
-    const height = Math.max(1, Math.round(video.videoHeight * scale))
+  return (source) => {
+    const video = source instanceof HTMLVideoElement
+    const sourceWidth = video ? source.videoWidth : source.naturalWidth
+    const sourceHeight = video ? source.videoHeight : source.naturalHeight
+    const scale = Math.min(1, 960 / Math.max(sourceWidth, sourceHeight))
+    const width = Math.max(1, Math.round(sourceWidth * scale))
+    const height = Math.max(1, Math.round(sourceHeight * scale))
     if (canvas.width !== width) canvas.width = width
     if (canvas.height !== height) canvas.height = height
-    context.drawImage(video, 0, 0, width, height)
+    context.drawImage(source, 0, 0, width, height)
 
     try {
       const frame = new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)))
@@ -41,21 +50,22 @@ async function createSoftwareReader(): Promise<ReadBarcode> {
   }
 }
 
-export async function createBarcodeReader(): Promise<ReadBarcode> {
+export async function createCodeReader(kind: CodeKind): Promise<ReadCode> {
+  const formats = FORMATS[kind]
   const Detector = window.BarcodeDetector
   if (Detector) {
     try {
       const supported = await Detector.getSupportedFormats()
-      if (FORMATS.every((format) => supported.includes(format))) {
-        const detector = new Detector({ formats: FORMATS })
-        let fallback: ReadBarcode | undefined
-        return async (video) => {
-          if (fallback) return fallback(video)
+      if (formats.every((format) => supported.includes(format))) {
+        const detector = new Detector({ formats })
+        let fallback: ReadCode | undefined
+        return async (source) => {
+          if (fallback) return fallback(source)
           try {
-            return (await detector.detect(video))[0]?.rawValue
+            return (await detector.detect(source))[0]?.rawValue
           } catch {
-            fallback = await createSoftwareReader()
-            return fallback(video)
+            fallback = await createSoftwareReader(kind)
+            return fallback(source)
           }
         }
       }
@@ -63,5 +73,5 @@ export async function createBarcodeReader(): Promise<ReadBarcode> {
       // Some implementations expose the API without a usable detector.
     }
   }
-  return createSoftwareReader()
+  return createSoftwareReader(kind)
 }
