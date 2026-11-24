@@ -1,165 +1,277 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { useRoute } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
+import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
+import FoodImage from '../../components/nutrition/FoodImage.vue'
+import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useSession } from '../../lib/session'
+import { createBarcodeReader } from '../../lib/barcode'
 import { errorMessage } from '../../lib/errors'
 import { isIsoDate } from '../../lib/dates'
-import { getFoodByBarcode } from '../../lib/api/diary'
-
-interface DetectedBarcode {
-  rawValue: string
-}
-interface BarcodeDetectorLike {
-  detect(source: CanvasImageSource): Promise<DetectedBarcode[]>
-}
-declare global {
-  interface Window {
-    BarcodeDetector?: new (options?: { formats?: string[] }) => BarcodeDetectorLike
-  }
-}
+import { MEAL_ORDER, searchFoodsByBarcode, type BarcodeFood } from '../../lib/api/diary'
 
 const route = useRoute()
-const router = useRouter()
 const { today } = useSession()
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
-const meal = computed(() => (typeof route.query.cast === 'string' ? route.query.cast : 'snack'))
+const meal = computed(() => MEAL_ORDER.find((option) => option === route.query.cast) ?? 'snack')
+const diaryQuery = computed(() => `den=${day.value}&cast=${meal.value}`)
+const searchPath = computed(() => `/zapis/jidlo?${diaryQuery.value}`)
 
+const CODE_PATTERN = /^\d{6,14}$/
+const SCAN_INTERVAL = 150
 const video = ref<HTMLVideoElement | null>(null)
-const scanning = ref(false)
+const camera = ref<'starting' | 'scanning' | 'off'>('starting')
 const cameraError = ref<string | null>(null)
 const manualCode = ref('')
+const manualError = ref<string | null>(null)
+const scannedCode = ref('')
+const matches = shallowRef<BarcodeFood[]>([])
 const lookupBusy = ref(false)
-const notFound = ref<string | null>(null)
 const lookupError = ref<string | null>(null)
 
-const supported = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia
+let cameraRun = 0
 let stream: MediaStream | null = null
-let frame = 0
-let lastCode = ''
-let handled = false
+let scanTimer: ReturnType<typeof setTimeout> | undefined
+let lookupRequest: AbortController | undefined
 
 function stopCamera() {
-  cancelAnimationFrame(frame)
-  stream?.getTracks().forEach((t) => t.stop())
+  cameraRun++
+  clearTimeout(scanTimer)
+  stream?.getTracks().forEach((track) => track.stop())
   stream = null
-  scanning.value = false
+  if (video.value) video.value.srcObject = null
+  camera.value = 'off'
+}
+
+async function lookup(value: string) {
+  const code = value.replace(/\D/g, '')
+  manualError.value = null
+  if (!CODE_PATTERN.test(code)) {
+    manualError.value = 'Čárový kód musí mít 6–14 číslic.'
+    return
+  }
+
+  stopCamera()
+  cameraError.value = null
+  lookupRequest?.abort()
+  const request = new AbortController()
+  lookupRequest = request
+  scannedCode.value = code
+  matches.value = []
+  lookupError.value = null
+  lookupBusy.value = true
+
+  try {
+    const foods = await searchFoodsByBarcode(code, request.signal)
+    if (!request.signal.aborted) matches.value = foods
+  } catch (error) {
+    if (!request.signal.aborted) lookupError.value = errorMessage(error, 'Potraviny se nepodařilo vyhledat.')
+  } finally {
+    if (!request.signal.aborted) lookupBusy.value = false
+  }
+}
+
+function cameraFailed(run: number, reason: unknown) {
+  if (run !== cameraRun) return
+  stopCamera()
+  const name = reason instanceof DOMException ? reason.name : ''
+  cameraError.value =
+    name === 'NotAllowedError'
+      ? 'Povol přístup ke kameře v nastavení prohlížeče.'
+      : name === 'NotFoundError'
+        ? 'Zařízení nemá dostupnou kameru.'
+        : 'Kameru se nepodařilo spustit nebo se přerušilo skenování.'
 }
 
 async function startCamera() {
+  stopCamera()
   cameraError.value = null
-  notFound.value = null
-  handled = false
-  lastCode = ''
-  if (!supported) {
-    cameraError.value = 'Tento prohlížeč neumí číst čárové kódy z kamery. Zadej kód ručně.'
-    return
-  }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-    scanning.value = true
-    await new Promise((resolve) => requestAnimationFrame(resolve))
-    if (!video.value) return
-    video.value.srcObject = stream
-    await video.value.play()
-    const detector = new window.BarcodeDetector!({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })
-    const tick = async () => {
-      if (!scanning.value || !video.value || handled) return
-      try {
-        const codes = await detector.detect(video.value)
-        const code = codes[0]?.rawValue
-        // The same frame can be decoded many times; only the first distinct code triggers a lookup.
-        if (code && code !== lastCode) {
-          lastCode = code
-          handled = true
-          stopCamera()
-          await lookup(code)
-          return
-        }
-      } catch {
-        // keep scanning
-      }
-      frame = requestAnimationFrame(() => void tick())
-    }
-    frame = requestAnimationFrame(() => void tick())
-  } catch (e) {
-    stopCamera()
-    const name = (e as DOMException).name
-    cameraError.value =
-      name === 'NotAllowedError'
-        ? 'Přístup ke kameře je zamítnutý. Povol ho v nastavení prohlížeče, nebo zadej kód ručně.'
-        : name === 'NotFoundError'
-          ? 'Zařízení nemá dostupnou kameru. Zadej kód ručně.'
-          : 'Kameru se nepodařilo spustit. Zadej kód ručně.'
-  }
-}
-
-async function lookup(code: string) {
-  notFound.value = null
+  manualError.value = null
+  scannedCode.value = ''
+  matches.value = []
   lookupError.value = null
-  const clean = code.replace(/\D/g, '')
-  if (clean.length < 6 || clean.length > 14) {
-    lookupError.value = 'Čárový kód musí mít 6–14 číslic.'
+  const preview = video.value
+  if (!preview || !navigator.mediaDevices?.getUserMedia) {
+    cameraError.value = 'Kamera v tomto prohlížeči není dostupná.'
     return
   }
-  lookupBusy.value = true
+
+  camera.value = 'starting'
+  const run = cameraRun
   try {
-    const food = await getFoodByBarcode(clean)
-    if (food) await router.push({ path: `/zapis/potravina/${food.id}`, query: { den: day.value, cast: meal.value } })
-    else notFound.value = clean
-  } catch (e) {
-    lookupError.value = errorMessage(e, 'Vyhledání kódu se nepovedlo.')
-  } finally {
-    lookupBusy.value = false
+    const input = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } },
+      audio: false,
+    })
+    if (run !== cameraRun) {
+      input.getTracks().forEach((track) => track.stop())
+      return
+    }
+
+    stream = input
+    input.getVideoTracks()[0]?.addEventListener('ended', () => cameraFailed(run, null), { once: true })
+    preview.srcObject = input
+    await preview.play()
+    if (run !== cameraRun) return
+    camera.value = 'scanning'
+
+    const readBarcode = await createBarcodeReader()
+    const scan = async () => {
+      if (run !== cameraRun) return
+      try {
+        if (preview.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && preview.videoWidth) {
+          const code = await readBarcode(preview)
+          if (run !== cameraRun) return
+          if (code && CODE_PATTERN.test(code)) {
+            void lookup(code)
+            return
+          }
+        }
+        scanTimer = setTimeout(() => void scan(), SCAN_INTERVAL)
+      } catch (error) {
+        cameraFailed(run, error)
+      }
+    }
+    void scan()
+  } catch (error) {
+    cameraFailed(run, error)
   }
 }
 
-onBeforeUnmount(stopCamera)
+onMounted(() => void startCamera())
+onBeforeUnmount(() => {
+  stopCamera()
+  lookupRequest?.abort()
+})
 </script>
 
 <template>
   <div class="stack">
-    <PageHeader title="Čárový kód" :back="`/zapis/jidlo?den=${day}&cast=${meal}`" back-label="Hledání" />
+    <PageHeader title="Čárový kód" :back="searchPath" back-label="Zpět k hledání" />
 
-    <section class="card" aria-labelledby="camera-title">
-      <h2 id="camera-title" class="text-body-md-semibold">Naskenovat kamerou</h2>
-      <video v-show="scanning" ref="video" class="barcode__video" muted playsinline aria-label="Náhled kamery" />
-      <p v-if="cameraError" class="notice notice--warning text-body-sm" role="alert">{{ cameraError }}</p>
-      <div class="row">
-        <AppButton v-if="!scanning" @click="startCamera">Spustit kameru</AppButton>
-        <AppButton v-else variant="secondary" @click="stopCamera">Zastavit kameru</AppButton>
-      </div>
-      <p class="muted text-body-xs">Kamera funguje jen přes HTTPS. Po načtení kódu se hned vypne.</p>
+    <div v-show="camera !== 'off'" class="barcode__preview">
+      <video ref="video" muted playsinline aria-label="Náhled kamery" />
+      <div v-if="camera === 'scanning'" class="barcode__guide" aria-hidden="true" />
+      <p class="barcode__hint text-body-sm" role="status">
+        {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na čárový kód.' }}
+      </p>
+    </div>
+
+    <p v-if="cameraError" class="notice notice--warning text-body-sm" role="alert">{{ cameraError }}</p>
+
+    <section v-if="scannedCode" class="card" aria-labelledby="barcode-results" aria-live="polite">
+      <h2 id="barcode-results" class="text-body-md-semibold">Výsledky skenování</h2>
+      <p class="muted text-body-xs">Kód {{ scannedCode }}</p>
+      <PageState
+        :loading="lookupBusy"
+        :error="lookupError"
+        :empty="!matches.length"
+        loading-text="Hledám potraviny…"
+        empty-title="Pro tento kód jsme nenašli žádnou potravinu."
+        @retry="lookup(scannedCode)"
+      >
+        <ul class="list-reset">
+          <li v-for="food in matches" :key="food.id" class="list-row">
+            <RouterLink :to="`/zapis/potravina/${food.id}?${diaryQuery}`" class="barcode__match">
+              <FoodImage :src="food.image_url" :size="48" />
+              <span class="barcode__match-text">
+                <span class="text-body-sm-semibold">{{ food.name }}</span>
+                <span v-if="food.brand || food.quantity_text || food.owner_id" class="muted text-body-xs">
+                  {{ [food.brand, food.quantity_text, food.owner_id ? 'vlastní' : null].filter(Boolean).join(' · ') }}
+                </span>
+              </span>
+            </RouterLink>
+          </li>
+        </ul>
+        <FoodImageCredit v-if="matches.some((food) => food.image_url)" />
+      </PageState>
     </section>
 
-    <form class="card" novalidate @submit.prevent="lookup(manualCode)">
-      <h2 class="text-body-md-semibold">Zadat ručně</h2>
-      <AppField v-model="manualCode" label="Čárový kód" inputmode="numeric" autocomplete="off" :maxlength="14" hint="Úvodní nuly se zachovají." />
-      <AppButton type="submit" :busy="lookupBusy">Vyhledat</AppButton>
-      <p v-if="lookupError" class="danger-text text-body-sm" role="alert">{{ lookupError }}</p>
-    </form>
+    <div class="row">
+      <AppButton :variant="camera === 'off' && !matches.length ? 'primary' : 'secondary'" :to="searchPath">Hledat podle názvu</AppButton>
+      <AppButton v-if="camera === 'off' && !lookupBusy" variant="secondary" @click="startCamera">Skenovat znovu</AppButton>
+      <AppButton v-if="scannedCode && !lookupBusy && !lookupError && !matches.length" variant="text" :to="`/zapis/vlastni-potravina?${diaryQuery}&kod=${scannedCode}`">
+        Vytvořit vlastní potravinu
+      </AppButton>
+    </div>
 
-    <section v-if="notFound" class="card" role="status">
-      <p class="text-body-md-semibold">Kód {{ notFound }} v katalogu nemáme</p>
-      <p class="muted text-body-sm">Nic jsme nezapsali. Vyber, jak pokračovat:</p>
-      <div class="form-actions">
-        <AppButton variant="secondary" @click="startCamera">Skenovat znovu</AppButton>
-        <AppButton variant="secondary" :to="`/zapis/jidlo?den=${day}&cast=${meal}`">Hledat podle názvu</AppButton>
-        <AppButton :to="`/zapis/vlastni-potravina?den=${day}&cast=${meal}&kod=${notFound}`">Vytvořit vlastní potravinu</AppButton>
-      </div>
-    </section>
+    <details v-if="camera === 'off' && !matches.length" class="card">
+      <summary class="text-body-sm-semibold">Zadat kód ručně</summary>
+      <form class="stack-sm barcode__manual" novalidate @submit.prevent="lookup(manualCode)">
+        <AppField v-model="manualCode" label="Čárový kód" inputmode="numeric" autocomplete="off" :maxlength="14" :error="manualError" />
+        <AppButton type="submit" :busy="lookupBusy">Vyhledat</AppButton>
+      </form>
+    </details>
   </div>
 </template>
 
 <style scoped>
-.barcode__video {
+.barcode__preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(230px, 54dvh, 460px);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-primary-900);
+}
+
+.barcode__preview video {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-height: 320px;
-  border-radius: var(--radius-md);
-  background: #000;
+  height: 100%;
   object-fit: cover;
+}
+
+.barcode__guide {
+  position: relative;
+  width: min(76%, 340px);
+  height: 28%;
+  border: 2px solid var(--color-white);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 34%);
+}
+
+.barcode__hint {
+  position: absolute;
+  right: var(--space-lg);
+  bottom: var(--space-lg);
+  left: var(--space-lg);
+  justify-self: center;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgb(0 0 0 / 75%);
+  color: var(--color-white);
+  text-align: center;
+}
+
+.barcode__match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.barcode__match:hover,
+.barcode__match:focus-visible {
+  text-decoration: underline;
+}
+
+.barcode__match-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.barcode__manual {
+  margin-top: var(--space-md);
 }
 </style>

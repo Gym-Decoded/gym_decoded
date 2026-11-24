@@ -109,9 +109,26 @@ export async function searchFoods(query: string, kind: FoodKind | null, offset: 
   return unwrap(await request) ?? []
 }
 
-export async function getFoodByBarcode(code: string): Promise<Food | null> {
-  const rows = unwrap(await supabase.rpc('get_food_by_barcode', { p_barcode: code }))
-  return rows?.[0] ?? null
+export type BarcodeFood = Pick<Food, 'id' | 'barcode' | 'name' | 'brand' | 'quantity_text' | 'image_url' | 'owner_id'>
+
+export async function searchFoodsByBarcode(code: string, signal: AbortSignal): Promise<BarcodeFood[]> {
+  const codes = [code]
+  // UPC-A can be stored as EAN-13 with a leading zero, or the reverse.
+  if (code.length === 12) codes.push(`0${code}`)
+  if (code.length === 13 && code.startsWith('0')) codes.push(code.slice(1))
+
+  const rows = unwrap(await supabase.from('foods')
+    .select('id, barcode, name, brand, quantity_text, image_url, owner_id')
+    .in('barcode', codes)
+    .is('retired_at', null)
+    .order('popularity', { ascending: false })
+    .order('id')
+    .abortSignal(signal)) ?? []
+
+  // Keep the same priorities as the catalogue's single-result barcode lookup.
+  return rows.sort((a, b) =>
+    Number(b.owner_id != null) - Number(a.owner_id != null) || Number(b.barcode === code) - Number(a.barcode === code),
+  )
 }
 
 export async function getFood(id: number): Promise<(Food & { food_portions: FoodPortion[] }) | null> {

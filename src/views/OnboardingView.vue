@@ -171,7 +171,9 @@ watch(() => draft.step, () => {
 }, { flush: 'post' })
 
 function deactivateStep(element: Element) {
-  if (element instanceof HTMLElement) element.inert = true
+  if (!(element instanceof HTMLElement)) return
+  element.inert = true
+  element.setAttribute('aria-hidden', 'true')
 }
 
 const age = computed(() => parseDecimal(draft.age))
