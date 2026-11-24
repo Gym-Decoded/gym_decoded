@@ -73,7 +73,13 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
     await expect(page.getByRole('alert')).toHaveText('Doplň jméno nebo přezdívku.')
     await nameField.fill('Alex')
     await next.click()
+    await page.getByText('Zhubnout', { exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: 'Přibrat' })).toBeDisabled()
+    await expect(page.getByRole('checkbox', { name: 'Udržet si hmotnost' })).toBeDisabled()
     await page.getByText('Nabrat svaly', { exact: true }).click()
+    await page.getByText('Zhubnout', { exact: true }).click()
+    await page.getByText('Přibrat', { exact: true }).click()
+    await expect(page.getByRole('checkbox', { name: 'Zhubnout' })).toBeDisabled()
     await next.click()
     await expect(page.getByRole('heading', { name: /První velký krok/ })).toBeVisible()
     await next.click()
@@ -112,7 +118,7 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
       .select('goals, meal_planning, activity_level, country_code, height_cm, personalization_consent, onboarding_completed_at, terms_accepted_at')
       .eq('user_id', account!.id).single()
     expect(data).toMatchObject({
-      goals: ['build_muscle'], meal_planning: 'often', activity_level: 'active', country_code: 'SK',
+      goals: ['build_muscle', 'gain_weight'], meal_planning: 'often', activity_level: 'active', country_code: 'SK',
       height_cm: 170, personalization_consent: false,
     })
     expect(data!.onboarding_completed_at).toBeTruthy()

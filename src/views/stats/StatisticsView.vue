@@ -6,18 +6,18 @@ import StatisticsWeightChart from '../../components/statistics/StatisticsWeightC
 import StatisticsHistoryRow from '../../components/statistics/StatisticsHistoryRow.vue'
 import StatisticsPagination from '../../components/statistics/StatisticsPagination.vue'
 import StatisticsExerciseTable from '../../components/statistics/StatisticsExerciseTable.vue'
-import NutritionPeriod from '../../components/statistics/NutritionPeriod.vue'
-import NutritionChartSelector from '../../components/statistics/NutritionChartSelector.vue'
 import NutritionLegendRow from '../../components/statistics/NutritionLegendRow.vue'
-import type { ExerciseStatistics } from '../../components/statistics/statistics'
+import NutritionMealChart from '../../components/statistics/NutritionMealChart.vue'
+import NutritionWeekChart from '../../components/statistics/NutritionWeekChart.vue'
+import { macroCalories, type ExerciseStatistics } from '../../components/statistics/statistics'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
-import { addDays, formatDayMonth, isIsoDate, weekdayShort } from '../../lib/dates'
-import { num } from '../../lib/format'
-import { averageOfLogged, movingAverage } from '../../lib/stats'
+import { addDays, isIsoDate } from '../../lib/dates'
+import { kcal, num } from '../../lib/format'
+import { movingAverage } from '../../lib/stats'
 import { WEIGHT_PAGE, getNutritionStats, getWeightSeries, listWeights } from '../../lib/api/diary'
 import { getLastPerformance, setFavorite } from '../../lib/api/workouts'
 
@@ -70,45 +70,24 @@ async function changeHistoryPage(p: number) {
 }
 
 // Nutrition (#24) ------------------------------------------------------------------
-const nutritionPeriod = ref<'day' | 'week'>('day')
 const nutritionDay = ref(isIsoDate(route.query.den) ? route.query.den : today())
-const metric = ref('Kalorie')
-const metricOpen = ref(false)
-const nutrition = useLoader(() =>
-  nutritionPeriod.value === 'day' ? getNutritionStats(nutritionDay.value, nutritionDay.value) : getNutritionStats(addDays(nutritionDay.value, -6), nutritionDay.value),
-)
-watch([tab, nutritionPeriod, nutritionDay], () => tab.value === 'nutrition' && void nutrition.reload(), { immediate: true })
+const metric = ref('Energie z makroživin')
+const nutrition = useLoader(() => getNutritionStats(addDays(nutritionDay.value, -6), nutritionDay.value))
+watch([tab, nutritionDay], () => tab.value === 'nutrition' && void nutrition.reload(), { immediate: true })
 
-const METRICS: Record<string, { key: 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'; target: 'target_kcal' | 'target_protein_g' | 'target_carbs_g' | 'target_fat_g'; unit: string }> = {
-  Kalorie: { key: 'energy_kcal', target: 'target_kcal', unit: 'kcal' },
-  'Energie z makroživin': { key: 'energy_kcal', target: 'target_kcal', unit: 'kcal' },
-  Protein: { key: 'protein_g', target: 'target_protein_g', unit: 'g' },
-  Sacharidy: { key: 'carbs_g', target: 'target_carbs_g', unit: 'g' },
-  Tuky: { key: 'fat_g', target: 'target_fat_g', unit: 'g' },
+function selectNutritionDay(event: Event) {
+  const input = event.target as HTMLInputElement
+  if (isIsoDate(input.value) && input.value <= today()) nutritionDay.value = input.value
+  else input.value = nutritionDay.value
 }
-const metricDef = computed(() => METRICS[metric.value] ?? METRICS.Kalorie!)
 
-const dayRow = computed(() => nutrition.data.value?.[0] ?? null)
-const weekRows = computed(() =>
-  (nutrition.data.value ?? []).map((r) => ({
-    day: r.day,
-    logged: r.entries > 0,
-    value: r.entries > 0 ? Number(r[metricDef.value.key]) : null,
-    target: r[metricDef.value.target],
-    water: Number(r.water_ml),
-  })),
-)
-const weekAverage = computed(() => averageOfLogged(weekRows.value.map((r) => ({ day: r.day, value: r.value }))))
-const weekMax = computed(() => Math.max(1, ...weekRows.value.map((r) => Math.max(r.value ?? 0, r.target ?? 0))))
-const loggedDays = computed(() => weekRows.value.filter((r) => r.logged).length)
+const dayRow = computed(() => nutrition.data.value?.find((row) => row.day === nutritionDay.value) ?? null)
 const macroEnergy = computed(() => {
   const r = dayRow.value
   if (!r) return null
-  const p = Number(r.protein_g) * 4
-  const c = Number(r.carbs_g) * 4
-  const f = Number(r.fat_g) * 9
-  const total = p + c + f
-  return total > 0 ? { protein: (p / total) * 100, carbs: (c / total) * 100, fats: (f / total) * 100 } : null
+  const { protein, fat, carbs } = macroCalories(r)
+  const total = protein + fat + carbs
+  return total > 0 ? { protein: protein / total * 100, carbs: carbs / total * 100, fats: fat / total * 100 } : null
 })
 
 // Exercises (#25) --------------------------------------------------------------------
@@ -160,7 +139,8 @@ const exerciseRows = computed<ExerciseStatistics[]>({
 <template>
   <div class="stack">
     <PageHeader title="Statistiky" />
-    <StatisticsTabs v-model="tab" label="Statistiky" presentation="tabs" />
+    <StatisticsTabs v-model="tab" class="stats__mobile-control" />
+    <StatisticsTabs v-model="tab" class="stats__desktop-control" presentation="tabs" />
 
     <template v-if="tab === 'weight'">
       <div class="row" role="group" aria-label="Období">
@@ -199,54 +179,31 @@ const exerciseRows = computed<ExerciseStatistics[]>({
     </template>
 
     <template v-else-if="tab === 'nutrition'">
-      <div class="row-between">
-        <NutritionPeriod v-model="nutritionPeriod" label="Období" presentation="tabs" />
-        <label class="row text-body-sm">
-          <span>{{ nutritionPeriod === 'day' ? 'Den' : 'Týden končící' }}</span>
-          <input v-model="nutritionDay" type="date" class="select" :max="today()" />
-        </label>
-      </div>
+      <label class="row stats__date text-body-sm">
+        <span>Datum přehledu</span>
+        <input :value="nutritionDay" type="date" class="select" :max="today()" @change="selectNutritionDay" />
+      </label>
       <PageState :loading="nutrition.loading.value" :error="nutrition.error.value" @retry="nutrition.reload">
-        <section v-if="nutritionPeriod === 'day' && dayRow" class="card" aria-label="Denní přehled">
-          <p v-if="dayRow.entries === 0" class="muted text-body-sm">V tento den není nic zapsáno.</p>
-          <template v-else>
-            <p class="text-body-lg-semibold">{{ num(Number(dayRow.energy_kcal), 0) }} kcal<template v-if="dayRow.target_kcal"> z {{ dayRow.target_kcal }} kcal</template></p>
-            <p v-if="dayRow.target_kcal" class="text-body-sm">Zbývá {{ num(Math.max(0, dayRow.target_kcal - Number(dayRow.energy_kcal)), 0) }} kcal do cíle.</p>
-            <NutritionLegendRow type="breakfast" label="Snídaně" :value="`${num(Number(dayRow.breakfast_kcal), 0)} kcal`" />
-            <NutritionLegendRow type="lunch" label="Oběd" :value="`${num(Number(dayRow.lunch_kcal), 0)} kcal`" />
-            <NutritionLegendRow type="dinner" label="Večeře" :value="`${num(Number(dayRow.dinner_kcal), 0)} kcal`" />
-            <p class="text-body-sm">Svačiny {{ num(Number(dayRow.snack_kcal), 0) }} kcal</p>
-            <template v-if="macroEnergy">
-              <h3 class="text-body-sm-semibold">Energie z makroživin</h3>
-              <NutritionLegendRow type="protein" label="Bílkoviny" :value="`${num(macroEnergy.protein, 0)} % · ${num(Number(dayRow.protein_g))} g`" />
-              <NutritionLegendRow type="carbs" label="Sacharidy" :value="`${num(macroEnergy.carbs, 0)} % · ${num(Number(dayRow.carbs_g))} g`" />
-              <NutritionLegendRow type="fats" label="Tuky" :value="`${num(macroEnergy.fats, 0)} % · ${num(Number(dayRow.fat_g))} g`" />
-            </template>
-            <p class="text-body-sm">Pitný režim {{ num(Number(dayRow.water_ml), 0) }} ml<template v-if="dayRow.target_water_ml"> z {{ dayRow.target_water_ml }} ml</template></p>
-            <p v-if="dayRow.incomplete_entries" class="muted text-body-xs">{{ dayRow.incomplete_entries }} položek má neúplné nutriční údaje.</p>
-          </template>
-        </section>
-
-        <section v-else-if="nutritionPeriod === 'week'" class="card" aria-label="Týdenní přehled">
-          <NutritionChartSelector v-model="metric" v-model:open="metricOpen" :options="['Kalorie', 'Protein', 'Sacharidy', 'Tuky']" />
-          <p class="text-body-md-semibold">
-            Denní průměr {{ weekAverage != null ? `${num(weekAverage, 0)} ${metricDef.unit}` : '—' }}
-            <span class="muted text-body-xs">(z {{ loggedDays }} {{ loggedDays === 1 ? 'dne' : 'dnů' }} se zápisem)</span>
-          </p>
-          <ul class="list-reset week-chart">
-            <li v-for="r in weekRows" :key="r.day" class="week-chart__row">
-              <span class="text-body-xs week-chart__label">{{ weekdayShort(r.day) }} {{ formatDayMonth(r.day) }}</span>
-              <span class="week-chart__track" aria-hidden="true">
-                <span v-if="r.value != null" class="week-chart__bar" :style="{ width: `${(r.value / weekMax) * 100}%` }" />
-                <span v-if="r.target" class="week-chart__target" :style="{ left: `${(r.target / weekMax) * 100}%` }" />
-              </span>
-              <span class="text-body-xs week-chart__value">{{ r.value != null ? `${num(r.value, 0)} ${metricDef.unit}` : 'bez zápisu' }}</span>
-            </li>
-          </ul>
-          <p class="muted text-body-xs">
-            Průměr počítá jen dny se zápisem; den bez zápisu není nula. Svislá čárka je cíl platný v daný den. Hodnoty vycházejí z uložených
-            záznamů deníku, ne z aktuálního katalogu.
-          </p>
+        <NutritionWeekChart v-model="metric" :days="nutrition.data.value ?? []" />
+        <section aria-labelledby="daily-stats-title" class="stack-sm">
+          <h2 id="daily-stats-title" class="text-body-md-semibold">Denní přehled</h2>
+          <div v-if="dayRow?.entries" class="stats__daily">
+            <NutritionMealChart :day="dayRow" />
+            <section class="stats__daily-totals stack-sm" aria-labelledby="daily-totals-title">
+              <h3 id="daily-totals-title" class="text-body-sm-semibold">Denní součet</h3>
+              <p class="text-body-lg-semibold">{{ kcal(dayRow.energy_kcal) }}<template v-if="dayRow.target_kcal"> z {{ kcal(dayRow.target_kcal) }}</template></p>
+              <p v-if="dayRow.target_kcal" class="text-body-sm">Zbývá {{ kcal(Math.max(0, dayRow.target_kcal - dayRow.energy_kcal)) }} do cíle.</p>
+              <template v-if="macroEnergy">
+                <p class="text-body-sm-semibold">Energie z makroživin</p>
+                <NutritionLegendRow type="protein" label="Bílkoviny" :value="`${num(macroEnergy.protein, 0)} % · ${num(Number(dayRow.protein_g))} g`" />
+                <NutritionLegendRow type="carbs" :value="`${num(macroEnergy.carbs, 0)} % · ${num(Number(dayRow.carbs_g))} g`" />
+                <NutritionLegendRow type="fats" :value="`${num(macroEnergy.fats, 0)} % · ${num(Number(dayRow.fat_g))} g`" />
+              </template>
+              <p class="text-body-sm">Pitný režim {{ num(Number(dayRow.water_ml), 0) }} ml<template v-if="dayRow.target_water_ml"> z {{ num(dayRow.target_water_ml, 0) }} ml</template></p>
+              <p v-if="dayRow.incomplete_entries" class="muted text-body-xs">{{ dayRow.incomplete_entries }} položek má neúplné nutriční údaje.</p>
+            </section>
+          </div>
+          <p v-else class="stats__daily-totals muted text-body-sm">V tento den není nic zapsáno.</p>
         </section>
       </PageState>
     </template>
@@ -271,42 +228,44 @@ const exerciseRows = computed<ExerciseStatistics[]>({
 </template>
 
 <style scoped>
-.week-chart {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
+.stats__desktop-control {
+  display: none;
 }
 
-.week-chart__row {
+.stats__date {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.stats__date input {
+  min-width: 0;
+}
+
+.stats__daily {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 96px;
-  align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-lg);
 }
 
-.week-chart__track {
-  position: relative;
-  height: 14px;
-  border-radius: var(--radius-full);
-  background: var(--color-neutral-200);
+.stats__daily-totals {
+  align-self: start;
+  min-width: 0;
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-100);
 }
 
-.week-chart__bar {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: var(--radius-full);
-  background: var(--color-nutrient-kcal);
-}
+@media (min-width: 1024px) {
+  .stats__mobile-control {
+    display: none;
+  }
 
-.week-chart__target {
-  position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 20px;
-  background: var(--color-black-800);
-}
+  .stats__desktop-control {
+    display: flex;
+  }
 
-.week-chart__value {
-  text-align: right;
+  .stats__daily {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

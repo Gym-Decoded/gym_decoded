@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-type LegendType = 'breakfast' | 'lunch' | 'dinner' | 'protein' | 'carbs' | 'fats'
+type LegendType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'protein' | 'carbs' | 'fats'
 
 const LABELS: Record<LegendType, string> = {
   breakfast: 'Snídaně',
   lunch: 'Oběd',
   dinner: 'Večeře',
+  snack: 'Svačiny',
   protein: 'Protein',
   carbs: 'Sacharidy',
   fats: 'Tuky',
@@ -55,6 +56,10 @@ const labelText = computed(() => props.label ?? LABELS[props.type])
 
 .nutrition-legend-row--dinner {
   --legend-color: var(--color-primary-400);
+}
+
+.nutrition-legend-row--snack {
+  --legend-color: var(--color-primary-100);
 }
 
 .nutrition-legend-row--protein {

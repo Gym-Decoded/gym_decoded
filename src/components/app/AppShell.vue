@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, type RouteMeta } from 'vue-router'
-import BottomNavbar, { type BottomNavTab } from '../navigation/BottomNavbar.vue'
+import BottomNavbar, { bottomNavItems, type BottomNavTab } from '../navigation/BottomNavbar.vue'
 import DesktopSidebar, { type DesktopSection } from '../desktop/DesktopSidebar.vue'
 import AppButton from './AppButton.vue'
 import { errorMessage } from '../../lib/errors'
@@ -35,6 +35,25 @@ function openSection(value: DesktopSection) {
   void router.push(SECTION_PATHS[value])
 }
 
+const pageTransition = ref('')
+watch(section, (next, previous) => {
+  const from = bottomNavItems.findIndex(({ id }) => id === previous)
+  const to = bottomNavItems.findIndex(({ id }) => id === next)
+  const animate = from >= 0 && to >= 0 && window.matchMedia('(width < 1024px) and (prefers-reduced-motion: no-preference)').matches
+  pageTransition.value = animate ? (to > from ? 'app-page-forward' : 'app-page-backward') : ''
+})
+
+function pinLeavingPage(element: Element) {
+  if (!pageTransition.value || !(element instanceof HTMLElement)) return
+  // Keep the outgoing screen at its visible position while the router restores the next scroll position.
+  const { top, left, width } = element.getBoundingClientRect()
+  element.inert = true
+  element.setAttribute('aria-hidden', 'true')
+  element.style.setProperty('--leaving-top', `${top}px`)
+  element.style.setProperty('--leaving-left', `${left}px`)
+  element.style.setProperty('--leaving-width', `${width}px`)
+}
+
 // Application error boundary: a failing screen shows a recoverable error instead of a blank app.
 const crash = ref<string | null>(null)
 onErrorCaptured((error) => {
@@ -60,7 +79,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'app-shell--statistics': section === 'statistics' }">
     <a href="#main" class="app-shell__skip">Přeskočit na obsah</a>
     <DesktopSidebar :model-value="desktopSection" class="app-shell__sidebar" @select="openSection" />
     <div class="app-shell__content">
@@ -73,7 +92,13 @@ onBeforeUnmount(() => {
           <p class="text-body-sm">{{ crash }}</p>
           <AppButton @click="router.go(0)">Načíst znovu</AppButton>
         </div>
-        <RouterView v-else />
+        <RouterView v-else v-slot="{ Component }">
+          <Transition :name="pageTransition" :css="Boolean(pageTransition)" @before-leave="pinLeavingPage">
+            <div :key="section">
+              <component :is="Component" />
+            </div>
+          </Transition>
+        </RouterView>
       </main>
     </div>
     <BottomNavbar :model-value="mobileTab" class="app-shell__bottom" @select="openSection" />
@@ -83,7 +108,11 @@ onBeforeUnmount(() => {
 <style scoped>
 .app-shell {
   min-height: 100dvh;
-  background: var(--color-neutral-100);
+  background: var(--app-shell-background, var(--color-neutral-100));
+}
+
+.app-shell--statistics {
+  --app-shell-background: var(--color-neutral-200);
 }
 
 .app-shell__skip {
@@ -140,6 +169,37 @@ onBeforeUnmount(() => {
   bottom: 0;
   left: 0;
   z-index: 20;
+}
+
+@media (width < 1024px) and (prefers-reduced-motion: no-preference) {
+  .app-shell {
+    overflow-x: clip;
+  }
+
+  .app-page-forward-enter-active,
+  .app-page-forward-leave-active,
+  .app-page-backward-enter-active,
+  .app-page-backward-leave-active {
+    transition: transform 280ms cubic-bezier(.2, .75, .25, 1);
+  }
+
+  .app-page-forward-leave-active,
+  .app-page-backward-leave-active {
+    position: fixed;
+    top: var(--leaving-top);
+    left: var(--leaving-left);
+    width: var(--leaving-width);
+  }
+
+  .app-page-forward-enter-from,
+  .app-page-backward-leave-to {
+    transform: translateX(100vw);
+  }
+
+  .app-page-forward-leave-to,
+  .app-page-backward-enter-from {
+    transform: translateX(-100vw);
+  }
 }
 
 @media (min-width: 1024px) {

@@ -1,8 +1,26 @@
-<script setup lang="ts">
-import AppIcon from '../base/AppIcon.vue'
+<script lang="ts">
 import type { IconName } from '../base/icons'
 
 export type BottomNavTab = 'diary' | 'workout' | 'shop' | 'statistics' | 'community'
+
+interface NavItem {
+  id: BottomNavTab
+  label: string
+  icon: IconName
+  inactiveIcon: IconName
+}
+
+export const bottomNavItems: readonly NavItem[] = [
+  { id: 'diary', label: 'Deník', icon: 'house', inactiveIcon: 'house-inactive' },
+  { id: 'workout', label: 'Trénink', icon: 'dumbbell', inactiveIcon: 'dumbbell-inactive' },
+  { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive' },
+  { id: 'statistics', label: 'Statistiky', icon: 'chart', inactiveIcon: 'chart-inactive' },
+  { id: 'community', label: 'Community', icon: 'community', inactiveIcon: 'community-inactive' },
+]
+</script>
+
+<script setup lang="ts">
+import AppIcon from '../base/AppIcon.vue'
 
 const active = defineModel<BottomNavTab>({ default: 'diary' })
 
@@ -13,28 +31,13 @@ function activate(tab: BottomNavTab) {
   active.value = tab
   emit('select', tab)
 }
-
-interface NavItem {
-  id: BottomNavTab
-  label: string
-  icon: IconName
-  inactiveIcon: IconName
-}
-
-const items: NavItem[] = [
-  { id: 'diary', label: 'Deník', icon: 'house', inactiveIcon: 'house-inactive' },
-  { id: 'workout', label: 'Trénink', icon: 'dumbbell', inactiveIcon: 'dumbbell-inactive' },
-  { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive' },
-  { id: 'statistics', label: 'Statistiky', icon: 'chart', inactiveIcon: 'chart-inactive' },
-  { id: 'community', label: 'Community', icon: 'community', inactiveIcon: 'community-inactive' },
-]
 </script>
 
 <template>
   <nav class="bottom-navbar" aria-label="Hlavní navigace">
     <div class="bottom-navbar__items">
       <button
-        v-for="item in items"
+        v-for="item in bottomNavItems"
         :key="item.id"
         type="button"
         class="bottom-navbar__item"

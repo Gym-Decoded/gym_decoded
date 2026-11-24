@@ -30,6 +30,7 @@ const STEPS = [
 ] as const
 const CONSENT_STEP = STEPS.length
 const COMPLETE_STEP = CONSENT_STEP + 1
+const weightGoals = new Set<Goal>(['lose_weight', 'maintain_weight', 'gain_weight'])
 
 const goalLabels: Partial<Record<Goal, string>> = {
   maintain_weight: 'Udržet si hmotnost',
@@ -133,9 +134,14 @@ if (saved?.version === 2) {
 }
 if (details.value?.referral_code) draft.referral = details.value.referral_code
 
+const weightGoalCount = computed(() => draft.goals.filter((goal) => weightGoals.has(goal)).length)
+if (draft.step > 2 && weightGoalCount.value > 1) draft.step = 2
+
 const heading = useTemplateRef<HTMLElement>('heading')
 const content = useTemplateRef<HTMLElement>('content')
 const busy = ref(false)
+const sliding = ref(false)
+const stepTransition = ref('onboarding-forward')
 const error = ref('')
 const submitted = ref(false)
 const complete = computed(() => draft.step === COMPLETE_STEP)
@@ -155,12 +161,18 @@ onMounted(() => {
 })
 
 watch(draft, (value) => writeUserItem(userId.value ?? undefined, 'onboarding', value), { deep: true })
-watch(() => draft.step, () => {
+watch(() => draft.step, (step, previous) => {
+  stepTransition.value = step > previous ? 'onboarding-forward' : 'onboarding-backward'
   submitted.value = false
   error.value = ''
-  if (content.value) content.value.scrollTop = 0
+}, { flush: 'sync' })
+watch(() => draft.step, () => {
   heading.value?.focus({ preventScroll: true })
 }, { flush: 'post' })
+
+function deactivateStep(element: Element) {
+  if (element instanceof HTMLElement) element.inert = true
+}
 
 const age = computed(() => parseDecimal(draft.age))
 const height = computed(() => parseDecimal(draft.height))
@@ -174,7 +186,9 @@ const weightError = computed(() => draft.weight && (weight.value === null || wei
   ? 'Hmotnost musí být 20–400 kg.' : null)
 const validationMessage = computed(() => {
   switch (draft.step) {
-    case 2: return !draft.goals.length || draft.goals.length > MAX_GOALS ? 'Vyber alespoň 1 a nejvýše 3 cíle.' : ''
+    case 2:
+      if (weightGoalCount.value > 1) return 'Vyber nejvýš jeden cíl týkající se hmotnosti.'
+      return !draft.goals.length || draft.goals.length > MAX_GOALS ? 'Vyber alespoň 1 a nejvýše 3 cíle.' : ''
     case 5: return draft.planning === null ? 'Vyber, jak často plánuješ jídla.' : ''
     case 7: return draft.activity === null ? 'Vyber jednu úroveň aktivity.' : ''
     case 8: return draft.sex === null ? 'Vyber pohlaví pro výpočet energetické potřeby.' : ''
@@ -184,9 +198,13 @@ const validationMessage = computed(() => {
   }
 })
 
+function goalDisabled(goal: Goal) {
+  return !draft.goals.includes(goal) && (draft.goals.length >= MAX_GOALS || (weightGoals.has(goal) && weightGoalCount.value > 0))
+}
+
 function toggleGoal(goal: Goal, checked: boolean) {
   if (!checked) draft.goals = draft.goals.filter((value) => value !== goal)
-  else if (!draft.goals.includes(goal) && draft.goals.length < MAX_GOALS) draft.goals.push(goal)
+  else if (!draft.goals.includes(goal) && !goalDisabled(goal)) draft.goals.push(goal)
 }
 
 async function saveMeasurements(uid: string) {
@@ -283,7 +301,7 @@ async function finish(uid: string) {
 
 async function advance(action: 'next' | 'skip-referral' | 'skip-personalization' = 'next') {
   const uid = userId.value
-  if (busy.value || !uid) return
+  if (busy.value || sliding.value || !uid) return
   submitted.value = true
   error.value = ''
   if (action === 'skip-personalization') draft.consent = false
@@ -344,7 +362,7 @@ async function advance(action: 'next' | 'skip-referral' | 'skip-personalization'
 }
 
 async function back() {
-  if (busy.value) return
+  if (busy.value || sliding.value) return
   if (draft.step > 1) {
     draft.step -= 1
     return
@@ -362,155 +380,163 @@ async function back() {
 </script>
 
 <template>
-  <main class="onboarding" :class="{ 'onboarding--blue': blueScreen }">
-    <form class="onboarding__form" novalidate @submit.prevent="advance()">
-      <header class="onboarding__header">
-        <p class="text-body-sm-semibold">{{ complete ? 'Vše připraveno' : STEPS[draft.step - 1] }}</p>
-        <p v-if="!complete" class="onboarding__muted text-body-xs" aria-hidden="true">{{ draft.step }} / {{ STEPS.length }}</p>
-      </header>
-      <div
-        v-if="!complete"
-        class="onboarding__progress"
-        role="progressbar"
-        aria-label="Průběh úvodního nastavení"
-        aria-valuemin="0"
-        :aria-valuemax="STEPS.length"
-        :aria-valuenow="draft.step"
-      >
-        <span v-for="part in STEPS.length" :key="part" :class="{ 'is-filled': part <= draft.step }" />
-      </div>
+  <main class="onboarding">
+    <Transition
+      :name="stepTransition"
+      @before-enter="sliding = true"
+      @after-enter="sliding = false"
+      @enter-cancelled="sliding = false"
+      @before-leave="deactivateStep"
+    >
+      <form :key="draft.step" class="onboarding__form" :class="{ 'onboarding--blue': blueScreen }" novalidate @submit.prevent="advance()">
+        <header class="onboarding__header">
+          <p class="text-body-sm-semibold">{{ complete ? 'Vše připraveno' : STEPS[draft.step - 1] }}</p>
+          <p v-if="!complete" class="onboarding__muted text-body-xs" aria-hidden="true">{{ draft.step }} / {{ STEPS.length }}</p>
+        </header>
+        <div
+          v-if="!complete"
+          class="onboarding__progress"
+          role="progressbar"
+          aria-label="Průběh úvodního nastavení"
+          aria-valuemin="0"
+          :aria-valuemax="STEPS.length"
+          :aria-valuenow="draft.step"
+        >
+          <span v-for="part in STEPS.length" :key="part" :class="{ 'is-filled': part <= draft.step }" />
+        </div>
 
-      <div ref="content" class="onboarding__scroll">
-        <fieldset :key="draft.step" class="onboarding__content" :class="{ 'onboarding__content--centered': blueScreen }" :disabled="busy">
-          <template v-if="draft.step === 1">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak ti máme říkat?</h1>
-            <p class="onboarding__muted text-body-sm">Rádi tě poznáme. Stačí jméno nebo přezdívka.</p>
-            <AppField v-model="draft.name" appearance="onboarding" label="Jméno nebo přezdívka" placeholder="Tvoje jméno"
-              autocomplete="nickname" :maxlength="60" :error="submitted ? nameError : null" />
-          </template>
+        <div ref="content" class="onboarding__scroll">
+          <fieldset class="onboarding__content" :class="{ 'onboarding__content--centered': blueScreen }" :disabled="busy">
+            <template v-if="draft.step === 1">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak ti máme říkat?</h1>
+              <p class="onboarding__muted text-body-sm">Rádi tě poznáme. Stačí jméno nebo přezdívka.</p>
+              <AppField v-model="draft.name" appearance="onboarding" label="Jméno nebo přezdívka" placeholder="Tvoje jméno"
+                autocomplete="nickname" :maxlength="60" :error="submitted ? nameError : null" />
+            </template>
 
-          <template v-else-if="draft.step === 2">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Čeho chceš dosáhnout?</h1>
-            <p class="onboarding__muted text-body-sm">Vyber 1 až 3 cíle, které jsou pro tebe nejdůležitější.</p>
-            <OnboardingOption v-for="goal in GOALS" :key="goal.value" :label="goalLabels[goal.value] ?? goal.label"
-              :model-value="draft.goals.includes(goal.value)" :disabled="!draft.goals.includes(goal.value) && draft.goals.length >= MAX_GOALS"
-              @update:model-value="toggleGoal(goal.value, $event)" />
-          </template>
+            <template v-else-if="draft.step === 2">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Čeho chceš dosáhnout?</h1>
+              <p class="onboarding__muted text-body-sm">Vyber 1 až 3 cíle. Z cílů týkajících se hmotnosti můžeš vybrat nejvýš jeden.</p>
+              <OnboardingOption v-for="goal in GOALS" :key="goal.value" :label="goalLabels[goal.value] ?? goal.label"
+                :model-value="draft.goals.includes(goal.value)" :disabled="goalDisabled(goal.value)"
+                @update:model-value="toggleGoal(goal.value, $event)" />
+            </template>
 
-          <template v-else-if="draft.step === 3">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Skvělé! <br />První velký krok <br />máš za sebou.</h1>
-            <p class="text-body-sm">Pomůžeme ti rozumět jídlu, pohybu i vlastnímu pokroku. Začneme jednoduše a další kroky zvládneme společně.</p>
-          </template>
+            <template v-else-if="draft.step === 3">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Skvělé! <br />První velký krok <br />máš za sebou.</h1>
+              <p class="text-body-sm">Pomůžeme ti rozumět jídlu, pohybu i vlastnímu pokroku. Začneme jednoduše a další kroky zvládneme společně.</p>
+            </template>
 
-          <template v-else-if="draft.step === 4">
-            <div class="onboarding__illustration"><img :src="habitsIllustration" alt="" width="220" height="190" /></div>
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Malé návyky. <br />Velké změny.</h1>
-            <p class="text-body-sm">Každý malý krok se počítá. Pomůžeme ti vybudovat rutinu, která ti sedne — a oslavit pokrok po cestě.</p>
-          </template>
+            <template v-else-if="draft.step === 4">
+              <div class="onboarding__illustration"><img :src="habitsIllustration" alt="" width="220" height="190" /></div>
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Malé návyky. <br />Velké změny.</h1>
+              <p class="text-body-sm">Každý malý krok se počítá. Pomůžeme ti vybudovat rutinu, která ti sedne — a oslavit pokrok po cestě.</p>
+            </template>
 
-          <template v-else-if="draft.step === 5">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak často plánuješ <br />jídlo dopředu?</h1>
-            <p class="onboarding__muted text-body-sm">Vyber jednu možnost.</p>
-            <OnboardingOption v-for="option in PLANNING" :key="option.value" kind="radio" name="planning" :value="option.value"
-              :label="option.label" :model-value="draft.planning === option.value" @update:model-value="$event && (draft.planning = option.value)" />
-          </template>
+            <template v-else-if="draft.step === 5">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak často plánuješ <br />jídlo dopředu?</h1>
+              <p class="onboarding__muted text-body-sm">Vyber jednu možnost.</p>
+              <OnboardingOption v-for="option in PLANNING" :key="option.value" kind="radio" name="planning" :value="option.value"
+                :label="option.label" :model-value="draft.planning === option.value" @update:model-value="$event && (draft.planning = option.value)" />
+            </template>
 
-          <template v-else-if="draft.step === 6">
-            <div class="onboarding__illustration"><img :src="calendarIllustration" alt="" width="220" height="190" /></div>
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">
-              {{ draft.planning === 'never' || draft.planning === 'rarely' ? 'Najdi si svůj rytmus.' : 'Jsi pravidelný plánovač.' }}
-            </h1>
-            <p class="text-body-md">Pomůžeme ti plánování jídla zjednodušit a přidat do něj více chuti i rozmanitosti.</p>
-          </template>
+            <template v-else-if="draft.step === 6">
+              <div class="onboarding__illustration"><img :src="calendarIllustration" alt="" width="220" height="190" /></div>
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">
+                {{ draft.planning === 'never' || draft.planning === 'rarely' ? 'Najdi si svůj rytmus.' : 'Jsi pravidelný plánovač.' }}
+              </h1>
+              <p class="text-body-md">Pomůžeme ti plánování jídla zjednodušit a přidat do něj více chuti i rozmanitosti.</p>
+            </template>
 
-          <template v-else-if="draft.step === 7">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak aktivní je tvůj <br />běžný den?</h1>
-            <p class="onboarding__muted text-body-sm">Nezapočítávej tréninky. Ty budeme sledovat zvlášť.</p>
-            <OnboardingOption v-for="option in ACTIVITIES" :key="option.value" kind="radio" name="activity" :value="option.value"
-              :label="option.value === 'sedentary' ? 'Málo aktivní' : option.label" :description="activityDescriptions[option.value]"
-              show-description :model-value="draft.activity === option.value" @update:model-value="$event && (draft.activity = option.value)" />
-          </template>
+            <template v-else-if="draft.step === 7">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Jak aktivní je tvůj <br />běžný den?</h1>
+              <p class="onboarding__muted text-body-sm">Nezapočítávej tréninky. Ty budeme sledovat zvlášť.</p>
+              <OnboardingOption v-for="option in ACTIVITIES" :key="option.value" kind="radio" name="activity" :value="option.value"
+                :label="option.value === 'sedentary' ? 'Málo aktivní' : option.label" :description="activityDescriptions[option.value]"
+                show-description :model-value="draft.activity === option.value" @update:model-value="$event && (draft.activity = option.value)" />
+            </template>
 
-          <template v-else-if="draft.step === 8">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Řekni nám něco <br />o sobě.</h1>
-            <p class="onboarding__muted text-body-sm">Pohlaví a věk použijeme pro odhad tvé energetické potřeby.</p>
-            <OnboardingOption v-for="option in sexes" :key="option.value" kind="radio" name="sex" :value="option.value"
-              :label="option.label" :model-value="draft.sex === option.value" @update:model-value="$event && (draft.sex = option.value)" />
-            <AppField v-model="draft.age" appearance="onboarding" label="Kolik ti je let?"
-              inputmode="numeric" :error="submitted ? ageError : null" />
-            <AppField v-model="draft.country" appearance="onboarding" label="Kde žiješ?" autocomplete="country" :select-options="countries" />
-          </template>
+            <template v-else-if="draft.step === 8">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Řekni nám něco <br />o sobě.</h1>
+              <p class="onboarding__muted text-body-sm">Pohlaví a věk použijeme pro odhad tvé energetické potřeby.</p>
+              <OnboardingOption v-for="option in sexes" :key="option.value" kind="radio" name="sex" :value="option.value"
+                :label="option.label" :model-value="draft.sex === option.value" @update:model-value="$event && (draft.sex = option.value)" />
+              <AppField v-model="draft.age" appearance="onboarding" label="Kolik ti je let?"
+                inputmode="numeric" :error="submitted ? ageError : null" />
+              <AppField v-model="draft.country" appearance="onboarding" label="Kde žiješ?" autocomplete="country" :select-options="countries" />
+            </template>
 
-          <template v-else-if="draft.step === 9">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Ještě tvoje míry.</h1>
-            <p class="onboarding__muted text-body-sm">Pomohou nám nastavit výchozí energetický cíl.</p>
-            <AppField v-model="draft.height" appearance="onboarding" label="Jak jsi vysoký/á?" placeholder="180 cm"
-              inputmode="decimal" :error="submitted ? heightError : null" />
-            <AppField v-model="draft.weight" appearance="onboarding" label="Kolik vážíš?" placeholder="80 kg"
-              inputmode="decimal" :error="submitted ? weightError : null" />
-            <p class="onboarding__muted text-body-xs">Údaje můžeš později upravit v profilu.</p>
-          </template>
+            <template v-else-if="draft.step === 9">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Ještě tvoje míry.</h1>
+              <p class="onboarding__muted text-body-sm">Pomohou nám nastavit výchozí energetický cíl.</p>
+              <AppField v-model="draft.height" appearance="onboarding" label="Jak jsi vysoký/á?" placeholder="180 cm"
+                inputmode="decimal" :error="submitted ? heightError : null" />
+              <AppField v-model="draft.weight" appearance="onboarding" label="Kolik vážíš?" placeholder="80 kg"
+                inputmode="decimal" :error="submitted ? weightError : null" />
+              <p class="onboarding__muted text-body-xs">Údaje můžeš později upravit v profilu.</p>
+            </template>
 
-          <template v-else-if="draft.step === 10">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Máš doporučovací <br />kód?</h1>
-            <p class="onboarding__muted text-body-sm">{{ appliedReferral ? 'Doporučovací kód je uložený.' : 'Pokud ne, tento krok můžeš přeskočit.' }}</p>
-            <AppField v-model="draft.referral" appearance="onboarding" label="Doporučovací kód" placeholder="Zadej kód"
-              :maxlength="32" :disabled="!!appliedReferral" :error="error" />
-            <AuthButton v-if="!appliedReferral" type="submit" label="Použít kód" :disabled="!draft.referral.trim()" :busy="busy" />
-          </template>
+            <template v-else-if="draft.step === 10">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Máš doporučovací <br />kód?</h1>
+              <p class="onboarding__muted text-body-sm">{{ appliedReferral ? 'Doporučovací kód je uložený.' : 'Pokud ne, tento krok můžeš přeskočit.' }}</p>
+              <AppField v-model="draft.referral" appearance="onboarding" label="Doporučovací kód" placeholder="Zadej kód"
+                :maxlength="32" :disabled="!!appliedReferral" :error="error" />
+              <AuthButton v-if="!appliedReferral" type="submit" label="Použít kód" :disabled="!draft.referral.trim()" :busy="busy" />
+            </template>
 
-          <template v-else-if="draft.step === 11">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Než dokončíš <br />registraci.</h1>
-            <p class="onboarding__muted text-body-sm">Před dokončením registrace si přečti podmínky používání a informace o ochraně soukromí.</p>
-            <AuthLegalLinks class="onboarding__legal" />
-            <OnboardingOption v-model="draft.terms" label="Souhlasím s podmínkami používání" />
-          </template>
+            <template v-else-if="draft.step === 11">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Než dokončíš <br />registraci.</h1>
+              <p class="onboarding__muted text-body-sm">Před dokončením registrace si přečti podmínky používání a informace o ochraně soukromí.</p>
+              <AuthLegalLinks class="onboarding__legal" />
+              <OnboardingOption v-model="draft.terms" label="Souhlasím s podmínkami používání" />
+            </template>
 
-          <template v-else-if="draft.step === CONSENT_STEP">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Tvoje data. <br />Tvoje rozhodnutí.</h1>
-            <p class="onboarding__muted text-body-sm">Pro osobní doporučení potřebujeme tvůj výslovný souhlas se zpracováním údajů o těle a aktivitě.</p>
-            <div class="onboarding__card">
-              <h2 class="text-body-sm-semibold">K čemu údaje použijeme</h2>
-              <p class="onboarding__muted text-body-sm">Věk, pohlaví, výšku, hmotnost a běžnou aktivitu použijeme k odhadu energie a makroživin.</p>
-            </div>
-            <OnboardingOption :model-value="draft.consent === true" label="Souhlasím s personalizací"
-              description="Souhlas můžeš kdykoli změnit v nastavení účtu." show-description @update:model-value="draft.consent = $event ? true : null" />
-            <AuthButton variant="secondary" :provider-icon="null" label="Pokračovat bez personalizace"
-              :busy="busy" @click="advance('skip-personalization')" />
-          </template>
+            <template v-else-if="draft.step === CONSENT_STEP">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Tvoje data. <br />Tvoje rozhodnutí.</h1>
+              <p class="onboarding__muted text-body-sm">Pro osobní doporučení potřebujeme tvůj výslovný souhlas se zpracováním údajů o těle a aktivitě.</p>
+              <div class="onboarding__card">
+                <h2 class="text-body-sm-semibold">K čemu údaje použijeme</h2>
+                <p class="onboarding__muted text-body-sm">Věk, pohlaví, výšku, hmotnost a běžnou aktivitu použijeme k odhadu energie a makroživin.</p>
+              </div>
+              <OnboardingOption :model-value="draft.consent === true" label="Souhlasím s personalizací"
+                description="Souhlas můžeš kdykoli změnit v nastavení účtu." show-description @update:model-value="draft.consent = $event ? true : null" />
+              <AuthButton variant="secondary" :provider-icon="null" label="Pokračovat bez personalizace"
+                :busy="busy" @click="advance('skip-personalization')" />
+            </template>
 
-          <template v-else-if="draft.plan">
-            <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Účet je vytvořený!</h1>
-            <p class="onboarding__muted text-body-sm">Gratulujeme. Tvoje cesta s Gym Decoded začíná právě teď.</p>
-            <section class="onboarding__card" aria-labelledby="onboarding-plan-title">
-              <h2 id="onboarding-plan-title" class="text-body-sm-semibold">Tvůj výchozí denní plán</h2>
-              <p class="onboarding__energy text-heading-lg-m">{{ num(draft.plan.target.energy_kcal, 0) }}</p>
-              <p class="onboarding__muted text-body-sm">kcal za den</p>
-              <p v-if="draft.plan.goal" class="text-body-xs-semibold">{{ draft.plan.goal }}</p>
-              <dl class="onboarding__macros">
-                <div v-for="macro in macros" :key="macro.key" class="onboarding__macro">
-                  <dt class="text-body-sm"><img :src="macro.dot" alt="" width="10" height="10" />{{ macro.label }}</dt>
-                  <dd class="text-body-sm-semibold">{{ grams(draft.plan.target[macro.key]) }}</dd>
-                </div>
-              </dl>
-              <p class="onboarding__muted text-body-xs">{{ draft.plan.note }}</p>
-            </section>
-          </template>
+            <template v-else-if="draft.plan">
+              <h1 ref="heading" tabindex="-1" class="text-heading-sm-m">Účet je vytvořený!</h1>
+              <p class="onboarding__muted text-body-sm">Gratulujeme. Tvoje cesta s Gym Decoded začíná právě teď.</p>
+              <section class="onboarding__card" aria-labelledby="onboarding-plan-title">
+                <h2 id="onboarding-plan-title" class="text-body-sm-semibold">Tvůj výchozí denní plán</h2>
+                <p class="onboarding__energy text-heading-lg-m">{{ num(draft.plan.target.energy_kcal, 0) }}</p>
+                <p class="onboarding__muted text-body-sm">kcal za den</p>
+                <p v-if="draft.plan.goal" class="text-body-xs-semibold">{{ draft.plan.goal }}</p>
+                <dl class="onboarding__macros">
+                  <div v-for="macro in macros" :key="macro.key" class="onboarding__macro">
+                    <dt class="text-body-sm"><img :src="macro.dot" alt="" width="10" height="10" />{{ macro.label }}</dt>
+                    <dd class="text-body-sm-semibold">{{ grams(draft.plan.target[macro.key]) }}</dd>
+                  </div>
+                </dl>
+                <p class="onboarding__muted text-body-xs">{{ draft.plan.note }}</p>
+              </section>
+            </template>
 
-          <p v-if="submitted && validationMessage && !busy" class="danger-text text-body-xs" role="alert">{{ validationMessage }}</p>
-          <p v-if="error && draft.step !== 10" class="danger-text text-body-xs" role="alert">{{ error }}</p>
-        </fieldset>
-      </div>
+            <p v-if="submitted && validationMessage && !busy" class="danger-text text-body-xs" role="alert">{{ validationMessage }}</p>
+            <p v-if="error && draft.step !== 10" class="danger-text text-body-xs" role="alert">{{ error }}</p>
+          </fieldset>
+        </div>
 
-      <div class="onboarding__navigation">
-        <button type="button" class="onboarding__back" aria-label="Zpět" :disabled="busy" @click="back">
-          <img :src="blueScreen ? lightBackIcon : backIcon" alt="" width="20" height="20" />
-        </button>
-        <AuthButton v-if="draft.step === 10 && !appliedReferral" label="Pokračovat bez kódu" :busy="busy" @click="advance('skip-referral')" />
-        <AuthButton v-else type="submit" :variant="blueScreen ? 'inverse' : 'primary'" :busy="busy"
-          :label="complete ? 'Otevřít deník' : 'Pokračovat'" />
-      </div>
-    </form>
+        <div class="onboarding__navigation">
+          <button type="button" class="onboarding__back" aria-label="Zpět" :disabled="busy || sliding" @click="back">
+            <img :src="blueScreen ? lightBackIcon : backIcon" alt="" width="20" height="20" />
+          </button>
+          <AuthButton v-if="draft.step === 10 && !appliedReferral" label="Pokračovat bez kódu" :busy="busy" :disabled="sliding" @click="advance('skip-referral')" />
+          <AuthButton v-else type="submit" :variant="blueScreen ? 'inverse' : 'primary'" :busy="busy" :disabled="sliding"
+            :label="complete ? 'Otevřít deník' : 'Pokračovat'" />
+        </div>
+      </form>
+    </Transition>
   </main>
 </template>
 
@@ -522,29 +548,52 @@ async function back() {
   --onboarding-track: var(--color-neutral-main);
   --onboarding-filled: var(--color-primary-main);
   --onboarding-back: var(--color-neutral-100);
+  display: grid;
+  overflow: clip;
   background: var(--color-neutral-200);
 }
 
 .onboarding--blue {
+  --onboarding-background: var(--color-primary-main);
   --onboarding-ink: var(--color-white);
   --onboarding-muted: var(--color-white);
   --onboarding-track: var(--color-primary-400);
   --onboarding-filled: var(--color-white);
   --onboarding-back: var(--color-primary-700);
-  background: var(--color-primary-main);
   color: var(--color-white);
 }
 
 .onboarding__form {
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   gap: var(--onboarding-gap);
   width: 100%;
-  max-width: calc(var(--desktop-content-width) + 2 * var(--space-xl));
+  min-width: 0;
   height: 100dvh;
   min-height: 300px;
-  margin-inline: auto;
-  padding: var(--space-2xl) var(--space-xl) max(var(--space-xl), env(safe-area-inset-bottom));
+  padding-block: var(--space-2xl) max(var(--space-xl), env(safe-area-inset-bottom));
+  padding-inline: max(var(--space-xl), calc((100% - var(--desktop-content-width)) / 2));
+  background: var(--onboarding-background, var(--color-neutral-200));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-forward-enter-active,
+  .onboarding-forward-leave-active,
+  .onboarding-backward-enter-active,
+  .onboarding-backward-leave-active {
+    transition: transform 280ms cubic-bezier(.2, .75, .25, 1);
+  }
+
+  .onboarding-forward-enter-from,
+  .onboarding-backward-leave-to {
+    transform: translateX(100%);
+  }
+
+  .onboarding-forward-leave-to,
+  .onboarding-backward-enter-from {
+    transform: translateX(-100%);
+  }
 }
 
 .onboarding__header {

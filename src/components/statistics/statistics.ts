@@ -1,3 +1,11 @@
+import type { Database } from '../../types/database'
+
+export type NutritionStatsDay = Database['public']['Functions']['get_nutrition_stats']['Returns'][number]
+
+export function macroCalories(day: Pick<NutritionStatsDay, 'protein_g' | 'fat_g' | 'carbs_g'>) {
+  return { protein: Number(day.protein_g) * 4, fat: Number(day.fat_g) * 9, carbs: Number(day.carbs_g) * 4 }
+}
+
 /** A single daily record in a statistics chart. `date` is an ISO calendar date (YYYY-MM-DD). */
 export interface ChartPoint {
   date: string

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import HomeHeader, { type LoginDayData } from '../../components/home/HomeHeader.vue'
 import DayNavigator from '../../components/nutrition/DayNavigator.vue'
 import DiaryMonthCalendar from '../../components/nutrition/DiaryMonthCalendar.vue'
@@ -212,6 +212,8 @@ function onDelete(meal: MealItem) {
 
 const quickLogOpen = ref(false)
 const quickLogMeal = ref<MealType | null>(null)
+const quickLogSheet = useTemplateRef('quickLogSheet')
+onBeforeRouteLeave(() => quickLogSheet.value?.dismiss())
 
 function addFood(meal: MealType) {
   quickLogMeal.value = meal
@@ -433,7 +435,7 @@ function openActivity(item: ActivityItem) {
       </ul>
     </AppDialog>
 
-    <LoggingSheet v-model:open="quickLogOpen" label="Rychlý zápis">
+    <LoggingSheet ref="quickLogSheet" v-model:open="quickLogOpen" label="Rychlý zápis">
       <QuickLogPanel :day="day" :initial-meal="quickLogMeal" variant="sheet" @update:day="goTo" @close="quickLogOpen = false" />
     </LoggingSheet>
   </div>
