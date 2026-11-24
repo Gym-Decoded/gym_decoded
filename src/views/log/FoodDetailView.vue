@@ -8,10 +8,11 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import SaveStatus from '../../components/app/SaveStatus.vue'
+import FoodImage from '../../components/nutrition/FoodImage.vue'
 import { useSession } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
 import { addDays, formatDate, isIsoDate } from '../../lib/dates'
-import { num, parseDecimal } from '../../lib/format'
+import { num, nutrientAmount, parseDecimal } from '../../lib/format'
 import { getFood, getNutrients, logFood, type MealType } from '../../lib/api/diary'
 import { getCurrentTarget } from '../../lib/api/settings'
 
@@ -95,8 +96,7 @@ const nutrientRows = computed<NutrientRow[]>(() => {
   const defs = nutrients.data.value ?? []
   const a = amount.value
   return defs
-    .filter((d) => d.code in per100 || ['energy-kcal', 'proteins', 'carbohydrates', 'sugars', 'fat', 'saturated-fat', 'fiber', 'salt'].includes(d.code))
-    .filter((d) => d.code !== 'energy-kj')
+    .filter((d) => d.code in per100 || Object.hasOwn(TARGET_KEYS, d.code))
     .map((d) => {
       const base = typeof per100[d.code] === 'number' ? per100[d.code]! : null
       const value = base != null && a != null ? (base * a) / 100 : null
@@ -134,11 +134,12 @@ async function submit() {
   if (result) await router.push({ path: '/denik', query: day.value === today() ? {} : { den: day.value } })
 }
 
-const offUrl = computed(() =>
-  food.data.value?.source === 'off' && food.data.value.source_ref
-    ? `https://world.openfoodfacts.org/product/${encodeURIComponent(food.data.value.source_ref)}`
-    : null,
-)
+const offUrl = computed(() => {
+  const item = food.data.value
+  if (!item?.source_ref || item.source === 'user') return null
+  const code = item.source === 'off' ? item.source_ref : item.source_ref.match(/^off:(\d+)$/)?.[1]
+  return code ? `https://world.openfoodfacts.org/product/${encodeURIComponent(code)}` : null
+})
 </script>
 
 <template>
@@ -146,6 +147,9 @@ const offUrl = computed(() =>
     <PageState :loading="food.loading.value" :error="food.error.value" :empty="!food.loading.value && !food.error.value && !food.data.value" empty-title="Potravina nebyla nalezena" @retry="food.reload">
       <template v-if="food.data.value">
         <PageHeader :title="food.data.value.name" :back="`/zapis/jidlo?den=${day}&cast=${meal ?? 'snack'}`" back-label="Hledání">
+          <template #leading>
+            <FoodImage :src="food.data.value.image_url" :alt="`Fotografie: ${food.data.value.name}`" :size="88" />
+          </template>
           <p class="muted text-body-sm">
             {{ [food.data.value.brand, food.data.value.quantity_text].filter(Boolean).join(' · ') }}
             <template v-if="food.data.value.kind === 'drink'"> · nápoj</template>
@@ -203,8 +207,8 @@ const offUrl = computed(() =>
             <tbody>
               <tr v-for="row in nutrientRows" :key="row.code">
                 <th scope="row" :style="{ paddingLeft: row.depth ? '20px' : undefined, fontWeight: row.depth ? 400 : 600 }">{{ row.name }}</th>
-                <td>{{ row.per100 != null ? `${num(row.per100, row.unit === 'kcal' ? 0 : 1)} ${row.unit}` : 'neuvedeno' }}</td>
-                <td>{{ row.value != null ? `${num(row.value, row.unit === 'kcal' ? 0 : 1)} ${row.unit}` : 'neuvedeno' }}</td>
+                <td>{{ row.per100 != null ? nutrientAmount(row.per100, row.unit) : 'neuvedeno' }}</td>
+                <td>{{ row.value != null ? nutrientAmount(row.value, row.unit) : 'neuvedeno' }}</td>
                 <td>{{ row.percent != null ? `${row.percent} %` : '—' }}</td>
               </tr>
             </tbody>
@@ -213,6 +217,9 @@ const offUrl = computed(() =>
             <template v-if="offUrl">
               Zdroj: <a :href="offUrl" target="_blank" rel="noopener">Open Food Facts</a>, databáze pod licencí
               <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>. Hodnoty uvádí výrobce či komunita a nemusí být přesné.
+              <template v-if="food.data.value.image_url">
+                Fotografie · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA 3.0</a>.
+              </template>
             </template>
             <template v-else-if="food.data.value.source === 'user'">Vlastní potravina – hodnoty jsi zadal(a) ty.</template>
             <template v-else>Údaje Gym Decoded.</template>

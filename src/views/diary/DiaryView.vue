@@ -7,6 +7,8 @@ import DiaryMonthCalendar from '../../components/nutrition/DiaryMonthCalendar.vu
 import KcalHeader from '../../components/nutrition/KcalHeader.vue'
 import MacroProgress from '../../components/nutrition/MacroProgress.vue'
 import MacroDetails from '../../components/nutrition/MacroDetails.vue'
+import FoodImage from '../../components/nutrition/FoodImage.vue'
+import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import MealSection from '../../components/nutrition/MealSection.vue'
 import WaterCounter from '../../components/nutrition/WaterCounter.vue'
 import ActivitySection, { type ActivityItem } from '../../components/nutrition/ActivitySection.vue'
@@ -19,7 +21,7 @@ import AppButton from '../../components/app/AppButton.vue'
 import { useSession, recordActivity } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
-import { duration, num } from '../../lib/format'
+import { duration, num, nutrientAmount } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
 import {
   MEAL_ORDER,
@@ -27,6 +29,8 @@ import {
   deleteGroup,
   getDiaryCalendar,
   getDiaryDay,
+  getFoodImages,
+  getNutrients,
   type DiaryGroupItem,
   type DiaryItem,
   type MealType,
@@ -151,6 +155,14 @@ onBeforeUnmount(() => {
 })
 
 const allItems = computed<DiaryItem[]>(() => MEAL_ORDER.flatMap((m) => diary.data.value?.meals[m]?.items ?? []))
+const foodImages = useLoader(() =>
+  getFoodImages(allItems.value.flatMap((item) => item.type === 'entry' ? [item.food_id] : item.entries.map((entry) => entry.food_id))),
+)
+watch(allItems, () => void foodImages.reload())
+
+function foodImage(foodId: number | null) {
+  return foodId == null ? null : foodImages.data.value?.get(foodId)
+}
 
 function describe(item: DiaryItem): string {
   if (item.type === 'group') return `${item.entries.length} ${item.entries.length === 1 ? 'položka' : item.entries.length < 5 ? 'položky' : 'položek'}`
@@ -162,7 +174,13 @@ function describe(item: DiaryItem): string {
 function mealItems(meal: MealType): MealItem[] {
   return (diary.data.value?.meals[meal]?.items ?? [])
     .filter((item) => !pendingDeletes.value.has(itemKey(item)))
-    .map((item) => ({ id: itemKey(item), name: item.name, portion: describe(item), kcal: Math.round(item.energy_kcal) }))
+    .map((item) => ({
+      id: itemKey(item),
+      name: item.name,
+      imageUrl: item.type === 'entry' ? foodImage(item.food_id) : null,
+      portion: describe(item),
+      kcal: Math.round(item.energy_kcal),
+    }))
 }
 
 function findItem(key: string | number): DiaryItem | undefined {
@@ -222,6 +240,24 @@ const detailGroups = computed<MacroDetailGroup[]>(() => {
   ]
 })
 const detailsExpanded = ref(false)
+const nutrientDefinitions = useLoader(getNutrients)
+watch(detailsExpanded, (expanded) => {
+  if (expanded && !nutrientDefinitions.data.value && !nutrientDefinitions.loading.value) {
+    void nutrientDefinitions.reload()
+  }
+})
+
+const displayedNutrients = new Set(['energy-kcal', 'proteins', 'carbohydrates', 'fat', 'sugars', 'fiber', 'saturated-fat', 'salt'])
+const additionalNutrients = computed(() => {
+  const values = totals.value?.nutrients
+  if (!values) return []
+  return (nutrientDefinitions.data.value ?? []).flatMap((definition) => {
+    const value = values[definition.code]
+    return !displayedNutrients.has(definition.code) && typeof value === 'number' && Number.isFinite(value)
+      ? [{ ...definition, amount: nutrientAmount(value, definition.unit) }]
+      : []
+  })
+})
 
 const waterMl = computed({
   get: () => diary.data.value?.water.ml ?? 0,
@@ -288,7 +324,21 @@ function openActivity(item: ActivityItem) {
           <div class="diary__macros">
             <MacroProgress v-for="m in macroRows" :key="m.macro" :macro="m.macro" :label="m.label" :current="m.current" :goal="m.goal" unit="g" fill />
           </div>
-          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" :columns="MACRO_COLUMNS" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g" />
+          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" :columns="MACRO_COLUMNS" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g">
+            <template #additional>
+              <p v-if="nutrientDefinitions.loading.value" class="muted text-body-xs" role="status">Načítám další živiny…</p>
+              <div v-else-if="nutrientDefinitions.error.value" class="stack-sm">
+                <p class="danger-text text-body-xs" role="alert">{{ nutrientDefinitions.error.value }}</p>
+                <AppButton variant="secondary" @click="nutrientDefinitions.reload">Načíst znovu</AppButton>
+              </div>
+              <dl v-else-if="additionalNutrients.length" class="diary__nutrients text-body-xs">
+                <div v-for="nutrient in additionalNutrients" :key="nutrient.code">
+                  <dt>{{ nutrient.name_cs }}</dt>
+                  <dd class="text-body-xs-semibold">{{ nutrient.amount }}</dd>
+                </div>
+              </dl>
+            </template>
+          </MacroDetails>
           <p v-if="(totals?.incomplete_entries ?? 0) > 0" class="notice notice--warning text-body-xs">
             {{ totals?.incomplete_entries }} {{ totals?.incomplete_entries === 1 ? 'položka nemá' : 'položky nemají' }} úplné nutriční údaje;
             chybějící hodnoty se do součtů nepočítají jako nula, ale nejsou známé.
@@ -310,6 +360,7 @@ function openActivity(item: ActivityItem) {
             @delete="onDelete"
           />
         </div>
+        <FoodImageCredit v-if="foodImages.data.value?.size" />
 
         <section class="card" aria-labelledby="water-title">
           <h2 id="water-title" class="visually-hidden">Pitný režim</h2>
@@ -329,7 +380,10 @@ function openActivity(item: ActivityItem) {
     <AppDialog v-model:open="groupDialogOpen" :title="groupDialog?.name ?? ''" description="Složené jídlo">
       <ul v-if="groupDialog" class="list-reset">
         <li v-for="e in groupDialog.entries" :key="e.id" class="list-row">
-          <RouterLink :to="`/zapis/zaznam/${e.id}`">{{ e.name }}</RouterLink>
+          <RouterLink :to="`/zapis/zaznam/${e.id}`" class="diary__group-food">
+            <FoodImage :src="foodImage(e.food_id)" :size="40" />
+            <span>{{ e.name }}</span>
+          </RouterLink>
           <span class="text-body-sm">{{ num(e.amount) }} {{ e.base_unit }} · {{ Math.round(e.energy_kcal) }} kcal</span>
         </li>
       </ul>
@@ -348,6 +402,31 @@ function openActivity(item: ActivityItem) {
   /* Same columns and gap as the MacroDetails grid, so details stay under their macro at any width. */
   gap: var(--space-lg);
   width: 100%;
+}
+
+.diary__nutrients {
+  margin: 0;
+}
+
+.diary__nutrients > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-md);
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-neutral-200);
+}
+
+.diary__nutrients dd {
+  margin: 0;
+  text-align: right;
+}
+
+.diary__group-food {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .diary__toast {

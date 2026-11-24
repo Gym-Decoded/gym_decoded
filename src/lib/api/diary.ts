@@ -118,6 +118,18 @@ export async function getFood(id: number): Promise<(Food & { food_portions: Food
   return unwrap(await supabase.from('foods').select('*, food_portions(*)').eq('id', id).maybeSingle())
 }
 
+export async function getFoodImages(foodIds: (number | null)[]): Promise<Map<number, string>> {
+  const ids = [...new Set(foodIds.filter((id) => id != null))]
+  if (!ids.length) return new Map()
+
+  const rows = unwrap(await supabase.from('foods').select('id, image_url').in('id', ids))
+  const images = new Map<number, string>()
+  for (const { id, image_url } of rows) {
+    if (image_url) images.set(id, image_url)
+  }
+  return images
+}
+
 export async function getNutrients(): Promise<Nutrient[]> {
   return unwrap(await supabase.from('nutrients').select('*').order('sort'))
 }
@@ -152,7 +164,7 @@ export async function logFood(requestId: string, input: LogFoodInput) {
 }
 
 export async function getEntry(id: number) {
-  return unwrap(await supabase.from('food_log_entries').select('*').eq('id', id).maybeSingle())
+  return unwrap(await supabase.from('food_log_entries').select('*, foods(image_url)').eq('id', id).maybeSingle())
 }
 
 export async function updateEntry(id: number, patch: { quantity?: number; servings?: number; meal?: MealType; logged_on?: string }) {

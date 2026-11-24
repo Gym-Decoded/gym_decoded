@@ -109,6 +109,7 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
           <NutrientBar :macro="group.macro" :current="item.current" :goal="item.goal" :label="item.label" />
         </div>
       </template>
+      <slot name="additional" />
       <div class="macro-details__notice" role="note">
         <span class="macro-details__notice-icon text-body-xs-semibold" aria-hidden="true">!</span>
         <p class="macro-details__notice-text text-body-xs">{{ notice }}</p>

@@ -70,6 +70,7 @@ function setRowState(item: MealItem, state: FoodItemState) {
       v-for="item in items"
       :key="item.id"
       :food-name="item.name"
+      :image-url="item.imageUrl"
       :portion="item.portion"
       :kcal="item.kcal"
       :state="rowState(item)"

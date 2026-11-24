@@ -7,6 +7,7 @@ export type FoodItemState = 'default' | 'swipe' | 'deleted'
 export interface MealItem {
   id: string | number
   name: string
+  imageUrl?: string | null
   portion: string
   kcal: number
 }

@@ -46,6 +46,37 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     expect(rows.map((r) => Number(r.weight_kg))).toEqual([80.5])
   })
 
+  test('logs a basic food and displays only available micronutrients in the diary', async ({ page }) => {
+    const user = await readyUser('basic-food-e2e')
+    await page.route('https://images.openfoodfacts.org/**', (route) =>
+      route.fulfill({ path: 'src/assets/onboarding/photo-food.webp' }),
+    )
+    await login(page, user, '/zapis/jidlo?cast=breakfast')
+    await page.getByRole('searchbox').fill('banan')
+    const banana = page.getByRole('link', { name: 'Banán', exact: true })
+    await expect(banana.locator('img')).toHaveAttribute('src', /^https:\/\/images\.openfoodfacts\.org\//)
+    await banana.click()
+    await expect(page.getByRole('row', { name: /Vitamin C/ })).toContainText('7,16 mg')
+    await page.getByRole('button', { name: 'Přidat do deníku' }).click()
+    await expect(page).toHaveURL(/\/denik/)
+    const breakfastPhoto = page.getByRole('region', { name: 'Snídaně' }).getByRole('button', { name: /^Banán/ }).locator('img')
+    await expect(breakfastPhoto).toHaveAttribute('src', /^https:\/\/images\.openfoodfacts\.org\//)
+    await page.getByRole('button', { name: 'Zobrazit podrobnosti' }).click()
+    const vitamin = page.getByText('Vitamin C', { exact: true }).locator('..')
+    await expect(vitamin).toContainText('7,16 mg')
+    await expect(vitamin.getByRole('progressbar')).toHaveCount(0)
+    await expect(page.getByText('Vitamin B12', { exact: true })).toHaveCount(0)
+
+    await page.unroute('https://images.openfoodfacts.org/**')
+    await page.route('https://images.openfoodfacts.org/**', (route) => route.fulfill({ status: 404 }))
+    const failedPhoto = page.waitForResponse((response) => response.url().startsWith('https://images.openfoodfacts.org/') && response.status() === 404)
+    await page.reload()
+    await breakfastPhoto.scrollIntoViewIfNeeded()
+    await failedPhoto
+    await expect(breakfastPhoto).toHaveClass(/food-image--placeholder/)
+    await expect.poll(() => breakfastPhoto.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  })
+
   test('picks any day from the diary calendar and logs into it from the quick log popup', async ({ page }) => {
     const user = await readyUser('diary-calendar-e2e')
     await login(page, user)
@@ -197,6 +228,17 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     await page.goto('/trenink/historie')
     await expect(page.getByRole('link', { name: /^Push den hrudnik/ })).toBeVisible()
+
+    await page.goto('/statistiky?tab=exercises')
+    const favoriteExercise = page.getByRole('button', { name: /^Oblíbený cvik / })
+    await expect(favoriteExercise).toHaveAttribute('aria-pressed', 'false')
+    await favoriteExercise.click()
+    await expect(favoriteExercise).toHaveAttribute('aria-pressed', 'true')
+    await expect(favoriteExercise).not.toHaveAttribute('aria-disabled', 'true')
+    await page.reload()
+    await expect(favoriteExercise).toHaveAttribute('aria-pressed', 'true')
+    await favoriteExercise.click()
+    await expect(favoriteExercise).toHaveAttribute('aria-pressed', 'false')
 
     // The finished workout shows up as the day's activity in the diary.
     await page.goto('/denik')

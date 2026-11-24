@@ -18,6 +18,7 @@ export interface ExerciseStatistics {
   lastLoadKg?: number | null
   lastReps?: number | null
   favorite?: boolean
+  favoritePending?: boolean
 }
 
 const numberFormat = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 })

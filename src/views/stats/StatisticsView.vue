@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import StatisticsTabs from '../../components/statistics/StatisticsTabs.vue'
 import StatisticsWeightChart from '../../components/statistics/StatisticsWeightChart.vue'
@@ -113,8 +113,26 @@ const macroEnergy = computed(() => {
 
 // Exercises (#25) --------------------------------------------------------------------
 const performance = useLoader(() => getLastPerformance(null))
-watch(tab, () => tab.value === 'exercises' && void performance.reload(), { immediate: true })
 const favoriteError = ref<string | null>(null)
+const pendingFavorites = reactive(new Map<number, boolean>())
+watch(tab, () => {
+  if (tab.value === 'exercises' && !pendingFavorites.size) void performance.reload()
+}, { immediate: true })
+
+async function saveFavorite(id: number, favorite: boolean) {
+  pendingFavorites.set(id, favorite)
+  favoriteError.value = null
+  try {
+    await setFavorite(id, favorite)
+    performance.data.value = performance.data.value?.map((row) =>
+      row.exercise_id === id ? { ...row, is_favorite: favorite } : row,
+    ) ?? null
+  } catch (e) {
+    favoriteError.value = errorMessage(e)
+  } finally {
+    pendingFavorites.delete(id)
+  }
+}
 
 const exerciseRows = computed<ExerciseStatistics[]>({
   get: () =>
@@ -123,20 +141,16 @@ const exerciseRows = computed<ExerciseStatistics[]>({
       name: p.name,
       lastLoadKg: p.load_kg,
       lastReps: p.reps,
-      favorite: p.is_favorite,
+      favorite: pendingFavorites.get(p.exercise_id) ?? p.is_favorite,
+      favoritePending: pendingFavorites.has(p.exercise_id),
     })),
-  set: async (rows) => {
-    favoriteError.value = null
+  set: (rows) => {
     for (const row of rows) {
-      const before = performance.data.value?.find((p) => String(p.exercise_id) === row.id)
-      if (before && before.is_favorite !== Boolean(row.favorite)) {
-        before.is_favorite = Boolean(row.favorite)
-        try {
-          await setFavorite(before.exercise_id, Boolean(row.favorite))
-        } catch (e) {
-          before.is_favorite = !row.favorite
-          favoriteError.value = errorMessage(e)
-        }
+      const id = Number(row.id)
+      const before = performance.data.value?.find((p) => p.exercise_id === id)
+      const favorite = Boolean(row.favorite)
+      if (before && before.is_favorite !== favorite && !pendingFavorites.has(id)) {
+        void saveFavorite(id, favorite)
       }
     }
   },

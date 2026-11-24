@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FoodImage from './FoodImage.vue'
 import type { FoodItemState } from './types'
 
 const state = defineModel<FoodItemState>('state', { default: 'default' })
@@ -6,6 +7,7 @@ const state = defineModel<FoodItemState>('state', { default: 'default' })
 withDefaults(
   defineProps<{
     foodName?: string
+    imageUrl?: string | null
     portion?: string
     kcal?: number
     deleteLabel?: string
@@ -72,6 +74,7 @@ function onPointerUp(event: PointerEvent) {
     @keydown="onKeydown"
   >
     <button type="button" class="food-item-row__main" :aria-expanded="state === 'swipe'" @click="toggle">
+      <FoodImage :src="imageUrl" :size="40" />
       <span class="food-item-row__details">
         <span class="food-item-row__name text-body-sm-semibold">{{ foodName }}</span>
         <span class="food-item-row__portion text-body-xs">{{ portion }}</span>
@@ -113,6 +116,15 @@ function onPointerUp(event: PointerEvent) {
 .food-item-row--swipe {
   padding: var(--space-md);
   background: var(--color-neutral-200);
+}
+
+.food-item-row--swipe:has(.food-item-row__edit) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.food-item-row--swipe:has(.food-item-row__edit) .food-item-row__main {
+  flex-basis: 100%;
 }
 
 .food-item-row--deleted {

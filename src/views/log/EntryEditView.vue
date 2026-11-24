@@ -8,6 +8,8 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
+import FoodImage from '../../components/nutrition/FoodImage.vue'
+import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { num, parseDecimal } from '../../lib/format'
@@ -81,7 +83,12 @@ async function remove() {
   <div class="stack">
     <PageState :loading="entry.loading.value" :error="entry.error.value" :empty="!entry.loading.value && !entry.data.value && !entry.error.value" empty-title="Záznam neexistuje" @retry="entry.reload">
       <template v-if="entry.data.value">
-        <PageHeader :title="entry.data.value.name" :back="`/denik?den=${entry.data.value.logged_on}`" back-label="Deník" />
+        <PageHeader :title="entry.data.value.name" :back="`/denik?den=${entry.data.value.logged_on}`" back-label="Deník">
+          <template #leading>
+            <FoodImage :src="entry.data.value.foods?.image_url" :alt="`Fotografie: ${entry.data.value.name}`" :size="88" />
+          </template>
+          <FoodImageCredit v-if="entry.data.value.foods?.image_url" />
+        </PageHeader>
         <form class="card" novalidate @submit.prevent="save">
           <p class="muted text-body-sm">
             Uloženo: {{ num(entry.data.value.amount) }} {{ entry.data.value.base_unit }} · {{ Math.round(entry.data.value.energy_kcal ?? 0) }} kcal

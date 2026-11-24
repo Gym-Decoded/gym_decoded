@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
+import FoodImage from '../../components/nutrition/FoodImage.vue'
+import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { isIsoDate } from '../../lib/dates'
@@ -13,6 +15,7 @@ import {
   MEAL_NAMES,
   SEARCH_PAGE,
   getFrequentFoods,
+  getFoodImages,
   listMyFoods,
   searchFoods,
   type Food,
@@ -78,6 +81,8 @@ onBeforeUnmount(() => {
 // Food and drinks are searched and listed together.
 const frequent = useLoader(() => getFrequentFoods(null))
 const myFoods = useLoader(() => listMyFoods(userId.value!))
+const frequentImages = useLoader(() => getFoodImages(frequent.data.value?.map((food) => food.food_id) ?? []))
+watch(frequent.data, () => void frequentImages.reload())
 void frequent.reload()
 void myFoods.reload()
 
@@ -128,15 +133,19 @@ function per100(food: Food): string {
         <ul class="list-reset">
           <li v-for="food in results" :key="food.id" class="list-row">
             <RouterLink :to="detailLink(food.id)" class="food-result">
-              <span class="text-body-sm-semibold">{{ food.name }}</span>
-              <span class="muted text-body-xs">
-                {{ [food.brand, food.quantity_text].filter(Boolean).join(' · ') }}
-                <template v-if="food.source === 'user'"> · vlastní</template>
+              <FoodImage :src="food.image_url" :size="48" />
+              <span class="food-result__text">
+                <span class="food-result__name text-body-sm-semibold">{{ food.name }}</span>
+                <span class="muted text-body-xs">
+                  {{ [food.brand, food.quantity_text].filter(Boolean).join(' · ') }}
+                  <template v-if="food.source === 'user'"> · vlastní</template>
+                </span>
               </span>
             </RouterLink>
             <span class="text-body-xs muted">{{ per100(food) }}</span>
           </li>
         </ul>
+        <FoodImageCredit v-if="results.some((food) => food.image_url)" />
         <AppButton v-if="hasMore" variant="secondary" :busy="loading" @click="runSearch(true)">Načíst další</AppButton>
       </PageState>
     </section>
@@ -151,8 +160,11 @@ function per100(food: Food): string {
                 :to="detailLink(f.food_id, { mnozstvi: String(f.last_quantity), porce: String(f.last_servings), ...(f.last_portion_id ? { porceId: String(f.last_portion_id) } : {}) })"
                 class="food-result"
               >
-                <span class="text-body-sm-semibold">{{ f.name }}</span>
-                <span class="muted text-body-xs">Naposledy {{ f.last_portion_label ?? `${num(f.last_quantity)} ${f.base_unit}` }} · {{ f.times_logged }}×</span>
+                <FoodImage :src="frequentImages.data.value?.get(f.food_id)" :size="48" />
+                <span class="food-result__text">
+                  <span class="food-result__name text-body-sm-semibold">{{ f.name }}</span>
+                  <span class="muted text-body-xs">Naposledy {{ f.last_portion_label ?? `${num(f.last_quantity)} ${f.base_unit}` }} · {{ f.times_logged }}×</span>
+                </span>
               </RouterLink>
               <span class="text-body-xs muted">{{ num(f.last_energy_kcal, 0) }} kcal</span>
             </li>
@@ -168,12 +180,16 @@ function per100(food: Food): string {
         <PageState :loading="myFoods.loading.value" :error="myFoods.error.value" :empty="!myFoods.data.value?.length" empty-title="Žádné vlastní potraviny" @retry="myFoods.reload">
           <ul class="list-reset">
             <li v-for="food in myFoods.data.value" :key="food.id" class="list-row">
-              <RouterLink :to="detailLink(food.id)">{{ food.name }}</RouterLink>
+              <RouterLink :to="detailLink(food.id)" class="food-result">
+                <FoodImage :src="food.image_url" :size="48" />
+                <span class="food-result__name text-body-sm-semibold">{{ food.name }}</span>
+              </RouterLink>
               <RouterLink :to="`/zapis/vlastni-potravina/${food.id}`" class="text-body-xs">Upravit</RouterLink>
             </li>
           </ul>
         </PageState>
       </section>
+      <FoodImageCredit v-if="frequentImages.data.value?.size || myFoods.data.value?.some((food) => food.image_url)" />
 
       <div class="row">
         <AppButton variant="secondary" :to="`/zapis/kod?den=${day}&cast=${meal}`">Naskenovat čárový kód</AppButton>
@@ -185,16 +201,23 @@ function per100(food: Food): string {
 <style scoped>
 .food-result {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: var(--space-md);
   min-width: 0;
   color: inherit;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.food-result:hover span:first-child,
-.food-result:focus-visible span:first-child {
+.food-result__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.food-result:hover .food-result__name,
+.food-result:focus-visible .food-result__name {
   text-decoration: underline;
 }
 </style>

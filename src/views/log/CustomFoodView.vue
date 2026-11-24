@@ -8,11 +8,11 @@ import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import SaveStatus from '../../components/app/SaveStatus.vue'
 import { useSession } from '../../lib/session'
-import { useMutation } from '../../lib/mutation'
+import { useLoader, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
 import { readUserItem, writeUserItem } from '../../lib/storage'
-import { createCustomFood, deleteCustomFood, getFood, updateCustomFood, type FoodKind } from '../../lib/api/diary'
+import { createCustomFood, deleteCustomFood, getFood, getNutrients, updateCustomFood, type FoodKind } from '../../lib/api/diary'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +29,7 @@ const FIELDS = [
   { code: 'fiber', label: 'Vláknina', unit: 'g' },
   { code: 'salt', label: 'Sůl', unit: 'g' },
 ] as const
+const primaryCodes = new Set<string>(FIELDS.map((field) => field.code))
 
 interface Form {
   name: string
@@ -52,6 +53,27 @@ const loadError = ref<string | null>(null)
 const submitted = ref(false)
 const confirmDelete = ref(false)
 const deleteError = ref<string | null>(null)
+const definitions = useLoader(getNutrients)
+const nutrientQuery = ref('')
+const extraSection = ref<HTMLDetailsElement | null>(null)
+const extraFields = computed(() =>
+  (definitions.data.value ?? []).filter((definition) => !primaryCodes.has(definition.code)),
+)
+function normalize(text: string) {
+  return text.trim().toLocaleLowerCase('cs').normalize('NFD').replace(/\p{M}/gu, '')
+}
+const visibleExtraFields = computed(() => {
+  const query = normalize(nutrientQuery.value)
+  return extraFields.value.filter((field) =>
+    Boolean(form.values[field.code]?.trim()) ||
+    (query && (normalize(field.name_cs).includes(query) || field.code.includes(query))),
+  )
+})
+
+function loadExtraFields(event: Event) {
+  const details = event.currentTarget as HTMLDetailsElement
+  if (details.open && !definitions.data.value && !definitions.loading.value) void definitions.reload()
+}
 
 const draftKey = 'custom-food-new'
 if (!editId.value) {
@@ -72,7 +94,7 @@ async function load() {
     form.base_unit = food.base_unit
     form.barcode = food.barcode ?? ''
     const n = food.nutrients as Record<string, number>
-    for (const f of FIELDS) form.values[f.code] = n[f.code] != null ? String(n[f.code]).replace('.', ',') : ''
+    form.values = Object.fromEntries(Object.entries(n).map(([code, value]) => [code, String(value).replace('.', ',')]))
   } catch (e) {
     loadError.value = errorMessage(e)
   } finally {
@@ -99,14 +121,20 @@ const errors = computed(() => {
     const max = f.code === 'energy-kcal' ? 950 : 100
     out[f.code] = v == null || v < 0 || v > max ? `Zadej číslo 0–${max}.` : null
   }
+  for (const field of extraFields.value) {
+    const raw = form.values[field.code]?.trim()
+    if (!raw) continue
+    const value = parseDecimal(raw)
+    if (value == null || value < 0) out[field.code] = 'Zadej nezáporné číslo.'
+  }
   return out
 })
 
 function payload() {
   const nutrients: Record<string, number> = {}
-  for (const f of FIELDS) {
-    const v = parseDecimal(form.values[f.code] ?? '')
-    if (v != null) nutrients[f.code] = v
+  for (const [code, raw] of Object.entries(form.values)) {
+    const value = parseDecimal(raw)
+    if (value != null) nutrients[code] = value
   }
   return {
     name: form.name.trim(),
@@ -125,7 +153,12 @@ const save = useMutation(async (requestId: string) =>
 async function submit() {
   submitted.value = true
   persistDraft()
-  if (Object.values(errors.value).some(Boolean)) return
+  if (Object.values(errors.value).some(Boolean)) {
+    if (extraSection.value && extraFields.value.some((field) => errors.value[field.code])) {
+      extraSection.value.open = true
+    }
+    return
+  }
   const food = await save.run()
   if (!food) return
   writeUserItem(userId.value ?? undefined, draftKey, null)
@@ -177,6 +210,31 @@ async function remove() {
             :error="submitted ? errors[f.code] : null"
           />
         </fieldset>
+        <details ref="extraSection" @toggle="loadExtraFields">
+          <summary class="text-body-sm-semibold">Další živiny (nepovinné)</summary>
+          <div class="stack-sm extra-nutrients">
+            <p v-if="definitions.loading.value" class="muted text-body-xs" role="status">Načítám živiny…</p>
+            <template v-else-if="definitions.error.value">
+              <p class="danger-text text-body-xs" role="alert">{{ definitions.error.value }}</p>
+              <AppButton variant="secondary" @click="definitions.reload">Načíst znovu</AppButton>
+            </template>
+            <template v-else>
+              <AppField v-model="nutrientQuery" label="Hledat živinu" type="search" placeholder="Např. vitamin C, železo nebo škrob" @keydown.enter.prevent />
+              <p v-if="nutrientQuery.trim() && !visibleExtraFields.length" class="muted text-body-xs">Žádná odpovídající živina.</p>
+              <div v-if="visibleExtraFields.length" class="grid-2">
+                <AppField
+                  v-for="field in visibleExtraFields"
+                  :key="field.code"
+                  v-model="form.values[field.code]"
+                  :label="field.name_cs"
+                  :suffix="field.unit"
+                  inputmode="decimal"
+                  :error="submitted ? errors[field.code] : null"
+                />
+              </div>
+            </template>
+          </div>
+        </details>
         <p class="muted text-body-xs">Prázdné pole znamená „neuvedeno“, nikoli nulu. Potravina je soukromá a vidíš ji jen ty.</p>
         <div class="form-actions">
           <AppButton type="submit" :busy="save.state.value === 'pending'">{{ editId ? 'Uložit změny' : 'Uložit a pokračovat k zápisu' }}</AppButton>
@@ -204,5 +262,13 @@ async function remove() {
 
 .nutrients legend {
   margin-bottom: var(--space-md);
+}
+
+summary {
+  cursor: pointer;
+}
+
+.extra-nutrients {
+  margin-top: var(--space-md);
 }
 </style>

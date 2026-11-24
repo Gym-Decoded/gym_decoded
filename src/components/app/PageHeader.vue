@@ -8,7 +8,10 @@ defineProps<{ title: string; back?: string; backLabel?: string }>()
       <span aria-hidden="true">←</span> {{ backLabel ?? 'Zpět' }}
     </RouterLink>
     <div class="page-header__row">
-      <h1 class="page-header__title text-heading-sm-m">{{ title }}</h1>
+      <div class="page-header__heading">
+        <slot name="leading" />
+        <h1 class="page-header__title text-heading-sm-m">{{ title }}</h1>
+      </div>
       <div v-if="$slots.actions" class="page-header__actions"><slot name="actions" /></div>
     </div>
     <slot />
@@ -43,6 +46,13 @@ defineProps<{ title: string; back?: string; backLabel?: string }>()
 
 .page-header__title {
   overflow-wrap: anywhere;
+}
+
+.page-header__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
 }
 
 .page-header__actions {

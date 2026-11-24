@@ -3,11 +3,12 @@ import { nextTick } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import { formatKg, formatNumber } from './statistics'
 
-defineProps<{ name: string; lastLoadKg?: number | null; lastReps?: number | null }>()
+const props = defineProps<{ name: string; lastLoadKg?: number | null; lastReps?: number | null; favoritePending?: boolean }>()
 const favorite = defineModel<boolean>('favorite', { default: false })
 const emit = defineEmits<{ open: [] }>()
 
 async function toggleFavorite(event: MouseEvent) {
+  if (props.favoritePending) return
   const button = event.currentTarget
   const restoreFocus = document.activeElement === button
   favorite.value = !favorite.value
@@ -31,6 +32,7 @@ async function toggleFavorite(event: MouseEvent) {
         class="exercise-row__favorite"
         :aria-label="`Oblíbený cvik ${name}`"
         :aria-pressed="favorite"
+        :aria-disabled="favoritePending || undefined"
         @click.stop="toggleFavorite"
       >
         <AppIcon :name="favorite ? 'star' : 'star-inactive'" />

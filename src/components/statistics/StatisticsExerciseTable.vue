@@ -42,6 +42,7 @@ function setFavorite(id: string, favorite: boolean) {
             :last-load-kg="exercise.lastLoadKg"
             :last-reps="exercise.lastReps"
             :favorite="exercise.favorite ?? false"
+            :favorite-pending="exercise.favoritePending"
             @update:favorite="setFavorite(exercise.id, $event)"
             @open="emit('open', exercise)"
           />
