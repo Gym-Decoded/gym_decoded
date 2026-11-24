@@ -97,6 +97,7 @@ function onPointerEnd() {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--color-neutral-100);
   overflow-y: auto;
+  scroll-padding-top: calc(var(--space-lg) + 16px);
   transition: transform 0.2s ease;
 }
 

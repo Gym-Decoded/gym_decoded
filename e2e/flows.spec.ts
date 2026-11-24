@@ -102,8 +102,18 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
       expect(panel.y + panel.height).toBeCloseTo(page.viewportSize()!.height, 0)
     }
     await expect(sheet.getByRole('button', { name: 'Voda' })).toHaveCount(0)
+
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ width: viewport.width, height: 480 })
     const handle = sheet.locator('[data-sheet-handle]')
+    const start = (await handle.boundingBox())!
+    const scrollTop = await sheet.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })
+    expect(scrollTop).toBeGreaterThan(0)
     const box = (await handle.boundingBox())!
+    expect(box.y).toBeCloseTo(start.y, 0)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2, box.y + 200, { steps: 8 })
@@ -140,8 +150,23 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await page.getByRole('button', { name: 'Zapsat sérii 1' }).click()
     await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
 
+    await page.getByLabel('Skutečná opakování').fill('12')
+    await page.getByRole('button', { name: 'Opravit sérii 1' }).click()
+    const edit = page.getByRole('dialog', { name: 'Opravit sérii' })
+    await expect(edit.getByLabel('Opakování')).toHaveValue('8')
+    await edit.getByLabel('Zátěž').fill('22,75')
+    await edit.getByLabel('Opakování').fill('9,5')
+    await edit.getByRole('button', { name: 'Uložit' }).click()
+    await expect(edit.getByRole('alert')).toContainText('celé číslo')
+    await edit.getByLabel('Opakování').fill('9')
+    await edit.getByRole('button', { name: 'Uložit' }).click()
+    await expect(edit).toBeHidden()
+    await expect(page.getByText('22,75 kg × 9', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Skutečná opakování')).toHaveValue('12')
+
     // A reload in the middle of a session restores it from the server.
     await page.reload()
+    await expect(page.getByText('22,75 kg × 9', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
     await expect(page.getByText('Tento cvik děláš poprvé.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Statistiky cviku' })).toHaveAttribute('href', /\/statistiky\/cviky\/\d+$/)
@@ -151,6 +176,11 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect(page.getByText('Všechny cviky jsou hotové.')).toBeVisible()
     await page.getByRole('button', { name: 'Předchozí cvik' }).click()
     await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
+    await page.getByRole('button', { name: 'Opravit sérii 1' }).click()
+    await edit.getByLabel('Opakování').fill('10')
+    await edit.getByRole('button', { name: 'Uložit' }).click()
+    await expect(page.getByText('22,75 kg × 10', { exact: true })).toBeVisible()
+    await expect(page.getByRole('timer')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
     await page.getByRole('button', { name: /Dokončit/ }).last().click()

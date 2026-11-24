@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
-import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
+import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { formatDate, formatDateTime } from '../../lib/dates'
-import { clock, duration, num, parseDecimal } from '../../lib/format'
+import { clock, duration, num } from '../../lib/format'
 import { ENERGY_METHOD_LABELS } from '../../components/workout/cardio'
-import { deleteSession, deleteSet, getSession, updateSet, type SessionSet } from '../../lib/api/workouts'
+import { deleteSession, getSession, type SessionSet } from '../../lib/api/workouts'
 
 const route = useRoute()
 const router = useRouter()
@@ -22,54 +22,9 @@ const detail = useLoader(() => getSession(Number(route.params.id)))
 void detail.reload()
 
 const editing = ref<SessionSet | null>(null)
-const editLoad = ref('')
-const editReps = ref('')
-const editError = ref<string | null>(null)
 const busy = ref(false)
-const editOpen = computed({ get: () => editing.value !== null, set: (v) => { if (!v) editing.value = null } })
 const confirmDelete = ref(false)
 const deleteError = ref<string | null>(null)
-
-function openEdit(set: SessionSet) {
-  editing.value = set
-  editLoad.value = String(set.load_kg).replace('.', ',')
-  editReps.value = String(set.reps)
-  editError.value = null
-}
-
-async function saveSet() {
-  if (!editing.value) return
-  const l = parseDecimal(editLoad.value)
-  const r = parseDecimal(editReps.value)
-  if (l == null || l < 0 || l > 1000 || r == null || !Number.isInteger(r) || r < 0 || r > 200) {
-    editError.value = 'Zátěž 0–1000 kg a opakování 0–200.'
-    return
-  }
-  busy.value = true
-  try {
-    await updateSet(editing.value.id, l, r)
-    editing.value = null
-    await detail.reload()
-  } catch (e) {
-    editError.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
-
-async function removeSet() {
-  if (!editing.value) return
-  busy.value = true
-  try {
-    await deleteSet(editing.value.id)
-    editing.value = null
-    await detail.reload()
-  } catch (e) {
-    editError.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
 
 async function removeSession() {
   const id = detail.data.value?.id
@@ -126,27 +81,17 @@ async function removeSession() {
                 <td>{{ num(set.load_kg) }} kg</td>
                 <td>{{ set.reps }}</td>
                 <td>{{ set.e1rm_kg != null ? `${num(set.e1rm_kg)} kg` : '—' }}</td>
-                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" @click="openEdit(set)">Opravit</button></td>
+                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" :disabled="busy" @click="editing = set">Opravit</button></td>
               </tr>
             </tbody>
           </table>
         </section>
         <p class="muted text-body-xs">Začátek {{ formatDateTime(detail.data.value.started_at, timeZone) }}. Opravy sérií se promítnou do statistik cviků.</p>
-        <AppButton variant="secondary" @click="confirmDelete = true">Smazat trénink</AppButton>
+        <AppButton variant="secondary" :disabled="busy" @click="confirmDelete = true">Smazat trénink</AppButton>
       </template>
     </PageState>
 
-    <AppDialog v-model:open="editOpen" title="Opravit sérii">
-      <div class="stack-sm">
-        <AppField v-model="editLoad" label="Zátěž" inputmode="decimal" suffix="kg" />
-        <AppField v-model="editReps" label="Opakování" inputmode="numeric" />
-        <p v-if="editError" class="danger-text text-body-sm" role="alert">{{ editError }}</p>
-      </div>
-      <template #actions>
-        <AppButton variant="secondary" :disabled="busy" @click="removeSet">Smazat sérii</AppButton>
-        <AppButton :busy="busy" @click="saveSet">Uložit</AppButton>
-      </template>
-    </AppDialog>
+    <WorkoutSetEditDialog v-model="editing" v-model:busy="busy" allow-delete @changed="detail.reload" />
 
     <AppDialog v-model:open="confirmDelete" title="Smazat trénink?" description="Trénink a jeho série se odstraní z historie a statistik. Sestava zůstane.">
       <p v-if="deleteError" class="danger-text text-body-sm" role="alert">{{ deleteError }}</p>

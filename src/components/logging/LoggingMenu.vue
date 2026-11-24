@@ -155,10 +155,14 @@ function onOption(action: OptionAction) {
 
 /* Padding (offset by negative margins) enlarges the drag area of the handle in a bottom sheet. */
 .logging-menu__handle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   justify-content: center;
-  margin: calc(-1 * var(--space-lg)) 0 -12px;
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) -12px;
   padding: var(--space-lg) 0 12px;
+  background: inherit;
   touch-action: none;
   cursor: grab;
 }

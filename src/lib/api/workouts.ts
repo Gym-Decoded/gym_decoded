@@ -295,8 +295,15 @@ export async function getHistory(page: number) {
   return { rows, total: Number(rows[0]?.total_count ?? 0) }
 }
 
-export async function updateSet(id: number, loadKg: number, reps: number): Promise<void> {
-  unwrap(await supabase.from('workout_sets').update({ load_kg: loadKg, reps }).eq('id', id))
+export async function updateSet(id: number, loadKg: number, reps: number): Promise<SessionSet> {
+  return unwrap(
+    await supabase
+      .from('workout_sets')
+      .update({ load_kg: loadKg, reps })
+      .eq('id', id)
+      .select('id, set_number, load_kg, reps, e1rm_kg, completed_at')
+      .single(),
+  )
 }
 
 export async function deleteSet(id: number): Promise<void> {

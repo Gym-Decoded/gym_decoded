@@ -4,6 +4,7 @@ import ExerciseLoadInput from '../../components/workout/ExerciseLoadInput.vue'
 import { restLabel } from '../../components/workout/workout'
 import CardioTracker from '../../components/workout/CardioTracker.vue'
 import WorkoutPlayerControls from '../../components/workout/WorkoutPlayerControls.vue'
+import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
@@ -32,20 +33,24 @@ import {
   type PreviousPerformance,
   type SessionExercise,
   type SessionPayload,
+  type SessionSet,
 } from '../../lib/api/workouts'
 
 const { userId } = useSession()
 
 const session = useLoader(getActiveSession)
 void session.reload()
-const loadedAt = ref(Date.now())
-watch(() => session.data.value, () => (loadedAt.value = Date.now()))
 
 const ticker = useNow(1000)
 onMounted(ticker.start)
 onBeforeUnmount(ticker.stop)
 
 const s = computed(() => session.data.value)
+const loadedAt = ref(Date.now())
+watch(
+  [() => s.value?.id, () => s.value?.status, () => s.value?.elapsed_seconds],
+  () => (loadedAt.value = Date.now()),
+)
 const exercises = computed(() => s.value?.exercises ?? [])
 const firstOpenIndex = computed(() => {
   const i = exercises.value.findIndex((e) => !e.completed_at)
@@ -88,11 +93,27 @@ const reps = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 const pendingSet = ref<{ exerciseId: number; setNumber: number; load: number; reps: number } | null>(null)
+const editingSet = ref<SessionSet | null>(null)
 
-watch(current, (ex) => {
-  const last = ex?.sets[ex.sets.length - 1]
-  if (last) load.value = last.load_kg
-})
+watch(
+  [() => current.value?.id, () => current.value?.sets.at(-1)?.id],
+  () => {
+    const last = current.value?.sets.at(-1)
+    if (last) load.value = last.load_kg
+  },
+)
+
+function applySetEdit(set: SessionSet | null) {
+  const active = session.data.value
+  if (!active || !set) return
+  const exercise = active.exercises.find((ex) => ex.sets.some((entry) => entry.id === set.id))
+  if (!exercise) return
+  const sets = exercise.sets.map((entry) => entry.id === set.id ? set : entry)
+  session.data.value = {
+    ...active,
+    exercises: active.exercises.map((ex) => ex === exercise ? { ...exercise, sets } : ex),
+  }
+}
 
 async function act<T>(fn: () => Promise<T>): Promise<T | undefined> {
   busy.value = true
@@ -375,8 +396,19 @@ function finishedSummary(p: SessionPayload): string {
           </div>
           <ul class="list-reset">
             <li v-for="set in current.sets" :key="set.id" class="list-row text-body-sm">
-              <span>Série {{ set.set_number }}</span>
-              <span>{{ num(set.load_kg) }} kg × {{ set.reps }}</span>
+              <div class="session-set">
+                <span>Série {{ set.set_number }}</span>
+                <strong>{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
+              </div>
+              <button
+                type="button"
+                class="chip text-body-xs-semibold"
+                :aria-label="`Opravit sérii ${set.set_number}`"
+                :disabled="busy || session.loading.value"
+                @click="editingSet = set"
+              >
+                Opravit
+              </button>
             </li>
             <li v-if="pendingSet && pendingSet.exerciseId === current.id" class="list-row text-body-sm danger-text">
               <span>Série {{ pendingSet.setNumber }} – neuloženo</span>
@@ -419,6 +451,8 @@ function finishedSummary(p: SessionPayload): string {
       </template>
     </PageState>
 
+    <WorkoutSetEditDialog v-model="editingSet" v-model:busy="busy" @changed="applySetEdit" />
+
     <AppDialog
       v-model:open="confirmOpen"
       title="Dokončit trénink?"
@@ -437,6 +471,12 @@ function finishedSummary(p: SessionPayload): string {
 </template>
 
 <style scoped>
+.session-set {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-md);
+}
+
 .session-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
