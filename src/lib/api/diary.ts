@@ -163,6 +163,24 @@ export async function logFood(requestId: string, input: LogFoodInput) {
   )
 }
 
+export interface LogWaterInput {
+  day: string
+  meal: MealType
+  quantity: number
+}
+
+export async function logWater(requestId: string, input: LogWaterInput) {
+  const water = unwrap(await supabase.from('foods').select('id').eq('source', 'system').eq('source_ref', 'water').single())
+  return logFood(requestId, {
+    foodId: water.id,
+    meal: input.meal,
+    quantity: input.quantity,
+    servings: 1,
+    portionId: null,
+    days: [input.day],
+  })
+}
+
 export async function getEntry(id: number) {
   return unwrap(await supabase.from('food_log_entries').select('*, foods(image_url)').eq('id', id).maybeSingle())
 }

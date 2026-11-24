@@ -33,6 +33,32 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     expect(Number(rows[0]!.n)).toBe(2)
   })
 
+  test('quick-logs water into the selected day and the meal for the current hour', async ({ page }) => {
+    const user = await readyUser('quick-water-e2e')
+    const day = '2026-01-21'
+    await login(page, user, `/denik?den=${day}`)
+
+    const buttons = page.getByRole('group', { name: 'Přidat vodu' })
+    const entries = [
+      { time: '10:59', meal: 'Snídaně', amount: 100 },
+      { time: '11:00', meal: 'Oběd', amount: 250 },
+      { time: '17:00', meal: 'Večeře', amount: 500 },
+    ]
+
+    for (const { time, meal, amount } of entries) {
+      await page.clock.setFixedTime(new Date(`2026-01-22T${time}:00+01:00`))
+      await buttons.getByRole('button', { name: `+${amount} ml`, exact: true }).click()
+      const section = page.getByRole('region', { name: meal })
+      await expect(section.getByText('Voda', { exact: true })).toBeVisible()
+      await expect(section.getByText(`${amount} ml`, { exact: true })).toBeVisible()
+    }
+
+    const total = page.getByText('0,85 / 2,5 l', { exact: true })
+    await expect(total).toBeVisible()
+    await page.reload()
+    await expect(total).toBeVisible()
+  })
+
   test('records a weight with a decimal comma and keeps it in the history', async ({ page }) => {
     const user = await readyUser('weight-e2e')
     await login(page, user, '/zapis/vaha')

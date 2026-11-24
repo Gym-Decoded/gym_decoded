@@ -18,8 +18,9 @@ import QuickLogPanel from '../log/QuickLogPanel.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppButton from '../../components/app/AppButton.vue'
+import SaveStatus from '../../components/app/SaveStatus.vue'
 import { useSession, recordActivity } from '../../lib/session'
-import { useLoader } from '../../lib/mutation'
+import { useLoader, useMutation } from '../../lib/mutation'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
 import { duration, num, nutrientAmount } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
@@ -31,8 +32,10 @@ import {
   getDiaryDay,
   getFoodImages,
   getNutrients,
+  logWater,
   type DiaryGroupItem,
   type DiaryItem,
+  type LogWaterInput,
   type MealType,
 } from '../../lib/api/diary'
 import { getActivityDays } from '../../lib/api/social'
@@ -40,7 +43,7 @@ import { getDaySessions } from '../../lib/api/workouts'
 
 const route = useRoute()
 const router = useRouter()
-const { today, activity, profile } = useSession()
+const { today, timeZone, activity, profile } = useSession()
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
 const isToday = computed(() => day.value === today())
@@ -259,10 +262,27 @@ const additionalNutrients = computed(() => {
   })
 })
 
-const waterMl = computed({
-  get: () => diary.data.value?.water.ml ?? 0,
-  set: () => undefined,
-})
+const waterAmounts = [100, 250, 500]
+const waterLog = useMutation(logWater)
+const waterEntry = ref<LogWaterInput | null>(null)
+
+async function saveWater() {
+  const entry = waterEntry.value
+  if (!entry || !(await waterLog.run(entry))) return
+  if (entry.day === day.value) await diary.reload()
+  if (calendarOpen.value) void calendar.reload()
+}
+
+function addWater(quantity: number) {
+  if (waterLog.state.value === 'pending' || diary.data.value?.day !== day.value) return
+  if (waterLog.state.value !== 'error' || waterEntry.value?.day !== day.value || waterEntry.value.quantity !== quantity) {
+    const hour = Number(new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone.value }).format(new Date()))
+    const meal = hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner'
+    waterEntry.value = { day: day.value, meal, quantity }
+    waterLog.reset()
+  }
+  void saveWater()
+}
 
 const activityItems = computed<ActivityItem[]>(() => [
   ...(sessions.data.value ?? []).map((s) => ({
@@ -364,7 +384,23 @@ function openActivity(item: ActivityItem) {
 
         <section class="card" aria-labelledby="water-title">
           <h2 id="water-title" class="visually-hidden">Pitný režim</h2>
-          <WaterCounter v-model:amount-ml="waterMl" :goal-ml="diary.data.value.water.target_ml" title="Pitný režim" goal-reached-label="Cíl splněn" :addable="false" />
+          <WaterCounter :amount-ml="diary.data.value.water.ml" :goal-ml="diary.data.value.water.target_ml" />
+          <div class="diary__water-buttons" role="group" aria-label="Přidat vodu">
+            <AppButton
+              v-for="amount in waterAmounts"
+              :key="amount"
+              variant="secondary"
+              :disabled="waterLog.state.value === 'pending' || diary.data.value.day !== day"
+              @click="addWater(amount)"
+            >+{{ amount }} ml</AppButton>
+          </div>
+          <SaveStatus
+            v-if="waterEntry?.day === day"
+            :state="waterLog.state.value"
+            :error="waterLog.error.value"
+            :saved-text="`Voda zapsána · ${waterEntry.quantity} ml`"
+            @retry="saveWater"
+          />
         </section>
 
         <ActivitySection :items="activityItems" note="Odcvičené tréninky se sem zapíšou automaticky. Aktivita nemění denní cíl příjmu." @add="router.push('/trenink')" @open="openActivity" />
@@ -427,6 +463,16 @@ function openActivity(item: ActivityItem) {
   gap: var(--space-md);
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.diary__water-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.diary__water-buttons > button {
+  padding-inline: var(--space-xs);
 }
 
 .diary__toast {
