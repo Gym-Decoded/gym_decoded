@@ -29,7 +29,8 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvas, canvasElement, userEvent, args }) => {
     const card = canvasElement.querySelector<HTMLElement>('.workout-card')!
-    await expect(getComputedStyle(card).backgroundColor).toBe('rgb(248, 249, 252)')
+    const desktop = window.matchMedia('(min-width: 1024px)').matches
+    await expect(getComputedStyle(card).backgroundColor).toBe(desktop ? 'rgb(248, 249, 252)' : 'rgb(255, 255, 255)')
     await expect(canvas.getByText('3 cviky · pauzy podle nastavení')).toBeInTheDocument()
 
     const badge = canvas.getByText('Třídenní odpočet · ještě 2 dny')

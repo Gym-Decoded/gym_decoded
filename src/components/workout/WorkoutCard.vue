@@ -156,7 +156,13 @@ const showRecovery = computed(
   width: 100%;
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
-  background: var(--color-neutral-100);
+  background: var(--color-white);
+}
+
+@media (min-width: 1024px) {
+  .workout-card {
+    background: var(--color-neutral-100);
+  }
 }
 
 .workout-card__header,
