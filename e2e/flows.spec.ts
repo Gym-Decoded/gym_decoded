@@ -37,6 +37,9 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
   test('quick-logs water into the selected day and the meal for the current hour', async ({ page }) => {
     const user = await readyUser('quick-water-e2e')
     const day = '2026-01-21'
+    const clockDay = '2026-01-22'
+    // Vue uses Date.now() to distinguish clicks from listeners attached during the same event.
+    await page.clock.install({ time: new Date(`${clockDay}T10:00:00+01:00`) })
     await login(page, user, `/denik?den=${day}`)
 
     const buttons = page.getByRole('group', { name: 'Přidat vodu' })
@@ -48,7 +51,7 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     ]
 
     for (const { time, meal, amount } of entries) {
-      await page.clock.setFixedTime(new Date(`2026-01-22T${time}:00+01:00`))
+      await page.clock.setSystemTime(new Date(`${clockDay}T${time}:00+01:00`))
       await buttons.getByRole('button', { name: `+${amount} ml`, exact: true }).click()
       const section = page.getByRole('region', { name: meal })
       await expect(section.getByText('Voda', { exact: true })).toBeVisible()
@@ -66,9 +69,11 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(water).toBeHidden()
     const undo = page.getByRole('status').filter({ hasText: '„Voda“ smazáno' }).getByRole('button', { name: 'Vrátit zpět' })
     await undo.click()
+    await expect(undo).toBeHidden()
     await expect(water).toBeVisible()
 
     await page.reload()
+    await expect(water).toBeVisible()
     await expect(total).toBeVisible()
   })
 
