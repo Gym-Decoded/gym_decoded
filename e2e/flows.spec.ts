@@ -15,7 +15,8 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(food!.name.slice(0, 10))
     await page.getByRole('button', { name: 'Přidat do deníku' }).click()
     await expect(page).toHaveURL(/\/denik/)
-    await expect(page.getByText(food!.name).first()).toBeVisible()
+    await expect(page.getByText('Jídlo zapsáno', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Oběd' }).getByText(food!.name).first()).toBeVisible()
 
     await page.reload()
     await expect(page.getByText(food!.name).first()).toBeVisible()
@@ -39,6 +40,7 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await login(page, user, `/denik?den=${day}`)
 
     const buttons = page.getByRole('group', { name: 'Přidat vodu' })
+    const notices = page.getByRole('status').filter({ hasText: 'Voda zapsána' })
     const entries = [
       { time: '10:59', meal: 'Snídaně', amount: 100 },
       { time: '11:00', meal: 'Oběd', amount: 250 },
@@ -51,10 +53,21 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
       const section = page.getByRole('region', { name: meal })
       await expect(section.getByText('Voda', { exact: true })).toBeVisible()
       await expect(section.getByText(`${amount} ml`, { exact: true })).toBeVisible()
+      await expect(notices.getByText(`${amount} ml`, { exact: true })).toBeVisible()
     }
 
     const total = page.getByText('0,85 / 2,5 l', { exact: true })
     await expect(total).toBeVisible()
+
+    const breakfast = page.getByRole('region', { name: 'Snídaně' })
+    const water = breakfast.getByRole('button', { name: /^Voda/ })
+    await water.click()
+    await breakfast.getByRole('button', { name: 'Smazat Voda' }).click()
+    await expect(water).toBeHidden()
+    const undo = page.getByRole('status').filter({ hasText: '„Voda“ smazáno' }).getByRole('button', { name: 'Vrátit zpět' })
+    await undo.click()
+    await expect(water).toBeVisible()
+
     await page.reload()
     await expect(total).toBeVisible()
   })
@@ -182,6 +195,82 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     else await page.getByRole('link', { name: 'Deník' }).click()
     await expect(page).toHaveURL(/\/denik$/)
   })
+
+  test('scrolls the quick log sheet and dismisses it by pulling down on the content', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'Uses touch gestures')
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ width: viewport.width, height: 480 })
+    const user = await readyUser('quick-log-touch-e2e')
+    await login(page, user)
+    await page.getByRole('button', { name: 'Přidat jídlo: Snídaně' }).click()
+
+    const sheet = page.getByRole('dialog', { name: 'Rychlý zápis' })
+    await expect(sheet).toBeVisible()
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
+    const box = (await sheet.boundingBox())!
+    const x = Math.round(box.x + box.width / 2)
+    const y = Math.round(box.y + 190)
+    const cdp = await page.context().newCDPSession(page)
+    const scrollTop = () => sheet.evaluate((el) => el.scrollTop)
+
+    async function swipe(step: number) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let i = 1; i <= 12; i++) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * step }] })
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    await swipe(-12)
+    await expect.poll(scrollTop).toBeGreaterThan(0)
+    await swipe(16)
+    await expect.poll(scrollTop).toBe(0)
+    await expect(sheet).toBeVisible()
+    await swipe(12)
+    await expect(sheet).toBeHidden()
+    await expect(page).toHaveURL(/\/denik$/)
+  })
+})
+
+test('accepts and declines friend requests from notifications outside Community', async ({ page, isMobile }) => {
+  const [recipient, first, second] = await Promise.all([
+    readyUser('notice-recipient-e2e'),
+    readyUser('notice-first-e2e'),
+    readyUser('notice-second-e2e'),
+  ])
+  await login(page, recipient)
+
+  for (const [sender, button, status] of [[first, 'Přijmout žádost', 'accepted'], [second, 'Odmítnout žádost', 'declined']] as const) {
+    const profile = await sender.client.from('profiles').select('username').eq('id', sender.id).single()
+    if (profile.error) throw profile.error
+    const sent = await sender.client.rpc('send_friend_request', { p_user_id: recipient.id })
+    if (sent.error) throw sent.error
+    const notification = page.getByRole('listitem').filter({ hasText: `@${profile.data.username}` })
+    await expect(notification.getByText('Nová žádost o přátelství', { exact: true })).toBeVisible()
+    const response = notification.getByRole('button', { name: button })
+    if (isMobile && status === 'declined') {
+      // An incomplete upward swipe from a button must not submit its action.
+      await expect(notification).toHaveCSS('opacity', '1')
+      const box = (await response.boundingBox())!
+      const x = Math.round(box.x + box.width / 2)
+      const y = Math.round(box.y + box.height / 2)
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 6 }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 12 }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      const pending = await recipient.client.from('friend_requests').select('status').eq('id', sent.data.id).single()
+      expect(pending.data?.status).toBe('pending')
+      await expect(response).toBeEnabled()
+    }
+    await response.click()
+    await expect(notification).toBeHidden()
+    await expect.poll(async () => {
+      const result = await recipient.client.from('friend_requests').select('status').eq('id', sent.data.id).single()
+      return result.data?.status
+    }).toBe(status)
+  }
+  await expect(page).toHaveURL(/\/denik$/)
 })
 
 test.describe('workout flow (#19, #20, #42)', () => {

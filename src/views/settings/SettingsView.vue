@@ -21,7 +21,7 @@ const ROWS = [
   { to: '/nastaveni/adresa', title: 'Doručovací adresa', subtitle: 'Pro objednávky z obchodu' },
   { to: '/nastaveni/ucet', title: 'Účet a zabezpečení', subtitle: 'E-mail a heslo' },
   { to: '/nastaveni/data', title: 'Moje data', subtitle: 'Export dat a smazání účtu' },
-  { to: '/komunita/sdileni', title: 'Sdílení s přáteli', subtitle: 'Co uvidí tvoji přátelé' },
+  { to: '/komunita/sdileni', title: 'Sdílení s přáteli', subtitle: 'Žádosti o přátelství a sdílené statistiky' },
   { to: '/o-aplikaci', title: 'O aplikaci', subtitle: 'Podmínky, ochrana soukromí a zdroje dat' },
 ]
 

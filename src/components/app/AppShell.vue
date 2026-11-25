@@ -4,10 +4,17 @@ import { useRoute, useRouter, type RouteMeta } from 'vue-router'
 import BottomNavbar, { bottomNavItems, type BottomNavTab } from '../navigation/BottomNavbar.vue'
 import DesktopSidebar, { type DesktopSection } from '../desktop/DesktopSidebar.vue'
 import AppButton from './AppButton.vue'
+import AppNotifications from './AppNotifications.vue'
 import { errorMessage } from '../../lib/errors'
+import { provideFriendRequests } from '../../lib/friend-requests'
+import { clearNotifications } from '../../lib/notifications'
+import { useSession } from '../../lib/session'
 
 const route = useRoute()
 const router = useRouter()
+const { userId } = useSession()
+provideFriendRequests()
+watch(userId, clearNotifications)
 
 export type AppSection = NonNullable<RouteMeta['section']>
 
@@ -75,6 +82,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('online', updateOnline)
   window.removeEventListener('offline', updateOnline)
+  clearNotifications()
 })
 </script>
 
@@ -102,6 +110,7 @@ onBeforeUnmount(() => {
       </main>
     </div>
     <BottomNavbar :model-value="mobileTab" class="app-shell__bottom" @select="openSection" />
+    <AppNotifications />
   </div>
 </template>
 

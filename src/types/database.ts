@@ -881,6 +881,7 @@ export type Database = {
           activity_level: Database["public"]["Enums"]["activity_level"] | null;
           age_recorded_on: string | null;
           age_years: number | null;
+          allow_friend_requests: boolean;
           country_code: string;
           created_at: string;
           default_recovery_hours: number;
@@ -906,6 +907,7 @@ export type Database = {
           activity_level?: Database["public"]["Enums"]["activity_level"] | null;
           age_recorded_on?: string | null;
           age_years?: number | null;
+          allow_friend_requests?: boolean;
           country_code?: string;
           created_at?: string;
           default_recovery_hours?: number;
@@ -930,6 +932,7 @@ export type Database = {
           activity_level?: Database["public"]["Enums"]["activity_level"] | null;
           age_recorded_on?: string | null;
           age_years?: number | null;
+          allow_friend_requests?: boolean;
           country_code?: string;
           created_at?: string;
           default_recovery_hours?: number;

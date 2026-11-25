@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import CommunityAddMethodTabs from '../../components/community/CommunityAddMethodTabs.vue'
 import CommunitySearchField from '../../components/community/CommunitySearchField.vue'
 import CommunityQrInvite from '../../components/community/CommunityQrInvite.vue'
+import CommunityScannerArea from '../../components/community/CommunityScannerArea.vue'
 import type { CommunityAddMethod } from '../../components/community/community'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
@@ -111,7 +112,7 @@ watch(
   },
   { immediate: true },
 )
-const requests = useFriendRequests(() => method.value === 'qr')
+const requests = useFriendRequests()
 const receivedCount = computed(() => requests.data.value?.received.length ?? 0)
 const copied = ref(false)
 async function copyLink() {
@@ -187,12 +188,15 @@ async function scanImage(event: Event) {
 }
 
 watch(method, (value) => {
-  if (value === 'qr') return
+  if (value === 'qr') {
+    scanCamera()
+    return
+  }
   stop()
   imageScan++
   scanError.value = null
   cameraError.value = null
-})
+}, { flush: 'post' })
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
@@ -237,6 +241,28 @@ onBeforeUnmount(() => {
 
     <template v-else>
       <div class="grid-2">
+        <section class="card" aria-labelledby="scan-title">
+          <h2 id="scan-title" class="text-body-md-semibold">Načíst kód přítele</h2>
+          <CommunityScannerArea v-show="camera !== 'off'">
+            <video ref="video" muted playsinline aria-label="Náhled kamery" />
+          </CommunityScannerArea>
+          <p v-if="camera !== 'off'" class="muted text-body-sm" role="status">
+            {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na QR kód přítele.' }}
+          </p>
+          <p v-if="scanError || cameraError" class="danger-text text-body-sm" role="alert">{{ scanError || cameraError }}</p>
+          <div class="form-actions">
+            <AppButton v-if="camera === 'off'" @click="scanCamera">Skenovat kamerou</AppButton>
+            <AppButton v-else variant="secondary" block @click="stop">Zastavit kameru</AppButton>
+            <label class="app-upload">
+              <span class="text-body-sm-semibold">Nahrát obrázek s kódem</span>
+              <input type="file" accept="image/*" @change="scanImage" />
+            </label>
+          </div>
+          <form class="stack-sm" @submit.prevent="openInvite(manualCode)">
+            <AppField v-model="manualCode" label="Kód nebo odkaz pozvánky" />
+            <AppButton type="submit" variant="secondary">Otevřít pozvánku</AppButton>
+          </form>
+        </section>
         <section class="card">
           <CommunityQrInvite
             v-if="qrSrc"
@@ -252,26 +278,6 @@ onBeforeUnmount(() => {
           <div aria-live="polite">
             <AppButton v-if="receivedCount" variant="text" to="/komunita?tab=requests">Příchozí žádosti ({{ receivedCount }})</AppButton>
           </div>
-        </section>
-        <section class="card" aria-labelledby="scan-title">
-          <h2 id="scan-title" class="text-body-md-semibold">Načíst kód přítele</h2>
-          <video v-show="camera !== 'off'" ref="video" class="qr-video" muted playsinline aria-label="Náhled kamery" />
-          <p v-if="camera !== 'off'" class="muted text-body-sm" role="status">
-            {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na QR kód přítele.' }}
-          </p>
-          <div class="form-actions">
-            <AppButton v-if="camera === 'off'" @click="scanCamera">Skenovat kamerou</AppButton>
-            <AppButton v-else variant="secondary" @click="stop">Zastavit kameru</AppButton>
-            <label class="app-upload">
-              <span class="text-body-sm-semibold">Nahrát obrázek s kódem</span>
-              <input type="file" accept="image/*" @change="scanImage" />
-            </label>
-          </div>
-          <form class="stack-sm" @submit.prevent="openInvite(manualCode)">
-            <AppField v-model="manualCode" label="Kód nebo odkaz pozvánky" />
-            <AppButton type="submit" variant="secondary">Otevřít pozvánku</AppButton>
-          </form>
-          <p v-if="scanError || cameraError" class="danger-text text-body-sm" role="alert">{{ scanError || cameraError }}</p>
         </section>
       </div>
     </template>
@@ -289,13 +295,6 @@ onBeforeUnmount(() => {
 .search-account__text {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.qr-video {
-  width: 100%;
-  max-height: 280px;
-  border-radius: var(--radius-md);
-  background: #000;
 }
 
 .app-upload {

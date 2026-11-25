@@ -26,11 +26,18 @@ onBeforeUnmount(() => {
   if (dialog.value?.open) dialog.value.close()
 })
 
-// Swiping the handle (`[data-sheet-handle]` inside the content) down dismisses the sheet.
+const DRAG_SLOP = 6
 const CLOSE_DISTANCE = 80
 const CLOSE_VELOCITY = 0.5
 const dragY = ref(0)
-let drag: { pointerId: number; startY: number; startTime: number } | null = null
+let drag: {
+  input: 'pointer' | 'touch'
+  id: number
+  startX: number
+  startY: number
+  startTime: number
+  active: boolean
+} | null = null
 
 // The native modal keeps its backdrop and focus trap in place through the exit animation.
 watch(
@@ -70,26 +77,91 @@ watch(
   { immediate: true },
 )
 
+function isHandle(event: Event) {
+  return event.target instanceof Element && !!event.target.closest('[data-sheet-handle]')
+}
+
+function atTop() {
+  return (dialog.value?.scrollTop ?? 0) <= 0
+}
+
+function startDrag(input: 'pointer' | 'touch', id: number, startX: number, startY: number) {
+  drag = { input, id, startX, startY, startTime: performance.now(), active: false }
+}
+
+function moveDrag(x: number, y: number) {
+  if (!drag) return false
+  const dy = y - drag.startY
+  if (!drag.active) {
+    const dx = Math.abs(x - drag.startX)
+    if (Math.max(dx, Math.abs(dy)) < DRAG_SLOP) return false
+    if (dy <= dx) {
+      drag = null
+      return false
+    }
+    drag.active = true
+  }
+  dragY.value = Math.max(0, dy)
+  return true
+}
+
+function endDrag(released: boolean) {
+  if (!drag) return
+  const velocity = dragY.value / Math.max(1, performance.now() - drag.startTime)
+  const shouldClose = dragY.value > CLOSE_DISTANCE || (dragY.value > 10 && velocity > CLOSE_VELOCITY)
+  drag = null
+  dragY.value = 0
+  if (released && shouldClose) open.value = false
+}
+
 function onPointerDown(event: PointerEvent) {
   if (!open.value || drag || !event.isPrimary || event.button !== 0) return
-  const handle = (event.target as Element | null)?.closest?.('[data-sheet-handle]')
-  if (!handle) return
-  drag = { pointerId: event.pointerId, startY: event.clientY, startTime: performance.now() }
-  // Capturing on the handle keeps the trailing click off the <dialog>, which would count as a backdrop click.
-  ;(handle as HTMLElement).setPointerCapture?.(event.pointerId)
+  const handle = isHandle(event)
+  if (!handle && (event.pointerType === 'touch' || !atTop())) return
+  startDrag('pointer', event.pointerId, event.clientX, event.clientY)
+  if (handle) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent) {
-  if (drag?.pointerId === event.pointerId) dragY.value = Math.max(0, event.clientY - drag.startY)
+  if (drag?.input !== 'pointer' || drag.id !== event.pointerId) return
+  const wasActive = drag.active
+  if (moveDrag(event.clientX, event.clientY) && !wasActive) {
+    // Capture on the content so releasing doesn't click a control or the backdrop.
+    const content = event.currentTarget as HTMLElement
+    content.setPointerCapture(event.pointerId)
+  }
 }
 
 function onPointerEnd(event: PointerEvent) {
-  if (drag?.pointerId !== event.pointerId) return
-  const velocity = dragY.value / Math.max(1, performance.now() - drag.startTime)
-  const dismiss = dragY.value > CLOSE_DISTANCE || (dragY.value > 10 && velocity > CLOSE_VELOCITY)
-  drag = null
-  dragY.value = 0
-  if (event.type === 'pointerup' && dismiss) open.value = false
+  if (drag?.input !== 'pointer' || drag.id !== event.pointerId) return
+  if (event.type === 'pointerleave' && drag.active) return
+  endDrag(event.type === 'pointerup')
+}
+
+// Content relies on native scrolling. Take over only a downward pull started at the top.
+function onTouchStart(event: TouchEvent) {
+  if (event.touches.length !== 1) {
+    if (drag?.input === 'touch') endDrag(false)
+    return
+  }
+  if (!open.value || drag || !atTop() || isHandle(event)) return
+  const touch = event.touches[0]!
+  startDrag('touch', touch.identifier, touch.clientX, touch.clientY)
+}
+
+function onTouchMove(event: TouchEvent) {
+  const touch = event.touches[0]
+  if (drag?.input !== 'touch' || drag.id !== touch?.identifier) return
+  if (event.touches.length !== 1 || !event.cancelable) {
+    endDrag(false)
+    return
+  }
+  if (moveDrag(touch.clientX, touch.clientY)) event.preventDefault()
+}
+
+function onTouchEnd(event: TouchEvent) {
+  if (drag?.input !== 'touch' || drag.id !== event.changedTouches[0]?.identifier) return
+  endDrag(event.type === 'touchend')
 }
 </script>
 
@@ -103,13 +175,24 @@ function onPointerEnd(event: PointerEvent) {
     :aria-label="label"
     @cancel.prevent="open = false"
     @click="onClick"
-    @pointerdown="onPointerDown"
-    @pointermove="onPointerMove"
-    @pointerup="onPointerEnd"
-    @pointercancel="onPointerEnd"
-    @lostpointercapture="onPointerEnd"
   >
-    <slot v-if="rendered" />
+    <div
+      v-if="rendered"
+      class="logging-sheet__content"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerEnd"
+      @pointercancel="onPointerEnd"
+      @pointerleave="onPointerEnd"
+      @lostpointercapture="onPointerEnd"
+      @touchstart.passive="onTouchStart"
+      @touchmove="onTouchMove"
+      @touchend.passive="onTouchEnd"
+      @touchcancel.passive="onTouchEnd"
+      @dragstart.prevent
+    >
+      <slot />
+    </div>
   </dialog>
 </template>
 
@@ -126,9 +209,14 @@ function onPointerEnd(event: PointerEvent) {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--color-neutral-100);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   scroll-padding-top: calc(var(--space-lg) + 16px);
   transform: translateY(100%);
   transition: transform var(--sheet-transition);
+}
+
+.logging-sheet__content {
+  user-select: none;
 }
 
 .logging-sheet--shown {

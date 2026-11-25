@@ -8,6 +8,8 @@ import SaveStatus from '../../components/app/SaveStatus.vue'
 import { useSession } from '../../lib/session'
 import { useLoader, type MutationState } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
+import { showNotification } from '../../lib/notifications'
+import { updateProfileDetails } from '../../lib/api/settings'
 import { getSharingSettings, previewMySharing, updateSharingSettings } from '../../lib/api/social'
 
 type Key = 'share_weight' | 'share_energy' | 'share_macros' | 'share_streak'
@@ -18,7 +20,7 @@ const OPTIONS: { key: Key; label: string }[] = [
   { key: 'share_streak', label: 'Série přihlášení' },
 ]
 
-const { userId } = useSession()
+const { userId, details } = useSession()
 const settings = useLoader(() => getSharingSettings(userId.value!))
 const preview = useLoader(previewMySharing)
 void settings.reload()
@@ -34,6 +36,25 @@ watch(
 
 const state = ref<MutationState>('idle')
 const error = ref<string | null>(null)
+const requestsBusy = ref(false)
+const requestsError = ref<string | null>(null)
+
+async function setFriendRequests(allow: boolean) {
+  const id = userId.value
+  if (!id || requestsBusy.value) return
+  requestsBusy.value = true
+  requestsError.value = null
+  try {
+    const saved = await updateProfileDetails(id, { allow_friend_requests: allow })
+    if (userId.value !== id || details.value?.user_id !== id) return
+    details.value.allow_friend_requests = saved.allow_friend_requests
+    showNotification({ tone: 'success', title: allow ? 'Žádosti o přátelství povoleny' : 'Nové žádosti o přátelství vypnuty' })
+  } catch (e) {
+    requestsError.value = errorMessage(e, 'Nastavení žádostí se nepodařilo uložit.')
+  } finally {
+    requestsBusy.value = false
+  }
+}
 
 async function set(key: Key, value: boolean) {
   const previous = values.value[key]
@@ -54,8 +75,8 @@ async function set(key: Key, value: boolean) {
 
 <template>
   <div class="stack">
-    <PageHeader title="Moje sdílení" back="/komunita" back-label="Komunita">
-      <p class="muted text-body-sm">Vybrané statistiky uvidí jen potvrzení přátelé. Jejich sdílení je ve výchozím stavu vypnuté.</p>
+    <PageHeader title="Sdílení s přáteli" back="/komunita" back-label="Komunita">
+      <p class="muted text-body-sm">Vybrané statistiky uvidí jen potvrzení přátelé.</p>
     </PageHeader>
     <section class="card" aria-labelledby="preview-title">
       <h2 id="preview-title" class="text-body-md-semibold">Takhle tě vidí přátelé</h2>
@@ -93,5 +114,18 @@ async function set(key: Key, value: boolean) {
         <SaveStatus :state="state" :error="error" savedText="Uloženo – přátelé uvidí změnu hned" @retry="settings.reload" />
       </section>
     </PageState>
+    <section class="card" aria-labelledby="friend-settings">
+      <div class="row-between">
+        <h2 id="friend-settings" class="text-body-md-semibold">Přijímat žádosti o přátelství</h2>
+        <CommunitySharingSwitch
+          :model-value="details?.allow_friend_requests ?? true"
+          label="Přijímat žádosti o přátelství"
+          :disabled="!details || requestsBusy"
+          @update:model-value="setFriendRequests"
+        />
+      </div>
+      <p class="muted text-body-sm">Platí i pro pozvánky přes odkaz a QR kód.</p>
+      <p v-if="requestsError" class="danger-text text-body-sm" role="alert">{{ requestsError }}</p>
+    </section>
   </div>
 </template>

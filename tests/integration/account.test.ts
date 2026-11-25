@@ -55,7 +55,7 @@ describe('settings, consent and reminders', () => {
     expect(forged.error).not.toBeNull()
     // Consent does not touch community sharing.
     const sharing = must(await user.client.from('sharing_settings').select('share_weight, share_energy, share_macros, share_streak').eq('user_id', user.id).single())
-    expect(Object.values(sharing).every((v) => v === false)).toBe(true)
+    expect(sharing).toEqual({ share_weight: true, share_energy: true, share_macros: true, share_streak: true })
   })
 
   it('stores reminders per account and schedules them in local time without duplicates (#43)', async () => {

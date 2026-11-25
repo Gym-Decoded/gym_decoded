@@ -164,7 +164,7 @@ async function confirmDelete() {
       </ul>
     </PageState>
 
-    <div class="form-actions">
+    <div class="workout-links">
       <AppButton variant="secondary" to="/trenink/historie">Historie tréninků</AppButton>
       <AppButton variant="secondary" to="/trenink/cviky">Moje cviky</AppButton>
     </div>
@@ -192,3 +192,17 @@ async function confirmDelete() {
     </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.workout-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.workout-links > a {
+  padding-inline: var(--space-sm);
+  text-align: center;
+  white-space: normal;
+}
+</style>

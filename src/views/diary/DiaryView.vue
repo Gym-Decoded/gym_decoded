@@ -18,9 +18,9 @@ import QuickLogPanel from '../log/QuickLogPanel.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppButton from '../../components/app/AppButton.vue'
-import SaveStatus from '../../components/app/SaveStatus.vue'
 import { useSession, recordActivity } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
+import { dismissNotification, showNotification } from '../../lib/notifications'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
 import { duration, num, nutrientAmount } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
@@ -44,6 +44,7 @@ import { getDaySessions } from '../../lib/api/workouts'
 const route = useRoute()
 const router = useRouter()
 const { today, timeZone, activity, profile } = useSession()
+let diaryActive = true
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
 const isToday = computed(() => day.value === today())
@@ -106,9 +107,12 @@ function toggleCalendar() {
 }
 
 // Deferred deletion with undo (#12): the row disappears at once, the server call follows after 5 s.
-const pendingDeletes = ref<Map<string, ReturnType<typeof setTimeout>>>(new Map())
-const undoItem = ref<{ key: string; name: string } | null>(null)
-const deleteError = ref<string | null>(null)
+const UNDO_MS = 5000
+const pendingDeletes = ref(new Map<string, {
+  item: DiaryItem
+  timer: ReturnType<typeof setTimeout> | null
+  noticeId: number
+}>())
 const sectionKey = ref(0)
 
 function itemKey(item: DiaryItem) {
@@ -117,45 +121,48 @@ function itemKey(item: DiaryItem) {
 
 function scheduleDelete(item: DiaryItem) {
   const key = itemKey(item)
-  deleteError.value = null
-  const timer = setTimeout(() => void commitDelete(item), 5000)
-  pendingDeletes.value.set(key, timer)
-  undoItem.value = { key, name: item.name }
+  if (pendingDeletes.value.has(key)) return
+  const noticeId = showNotification({
+    tone: 'danger',
+    title: `„${item.name}“ smazáno`,
+    action: { label: 'Vrátit zpět', run: () => undoDelete(key) },
+    durationMs: UNDO_MS,
+  })
+  const timer = setTimeout(() => void commitDelete(key), UNDO_MS)
+  pendingDeletes.value.set(key, { item, timer, noticeId })
 }
 
-async function commitDelete(item: DiaryItem) {
-  const key = itemKey(item)
-  pendingDeletes.value.delete(key)
-  if (undoItem.value?.key === key) undoItem.value = null
+async function commitDelete(key: string) {
+  const pending = pendingDeletes.value.get(key)
+  if (!pending || pending.timer === null) return
+  clearTimeout(pending.timer)
+  pending.timer = null
+  dismissNotification(pending.noticeId)
+  const { item } = pending
   try {
     if (item.type === 'entry') await deleteEntry(item.id)
     else await deleteGroup(item.id)
   } catch (e) {
-    deleteError.value = `Položku „${item.name}“ se nepodařilo smazat: ${errorMessage(e)}`
-    sectionKey.value++
+    if (diaryActive) {
+      showNotification({ tone: 'danger', title: `„${item.name}“ se nepodařilo smazat`, detail: errorMessage(e) })
+      sectionKey.value++
+    }
+  } finally {
+    if (diaryActive) {
+      await diary.reload()
+      if (diaryActive && calendarOpen.value) void calendar.reload()
+    }
+    pendingDeletes.value.delete(key)
   }
-  await diary.reload()
-  if (calendarOpen.value) void calendar.reload()
 }
 
-function undo() {
-  if (!undoItem.value) return
-  const timer = pendingDeletes.value.get(undoItem.value.key)
-  if (timer) clearTimeout(timer)
-  pendingDeletes.value.delete(undoItem.value.key)
-  undoItem.value = null
+function undoDelete(key: string) {
+  const pending = pendingDeletes.value.get(key)
+  if (!pending || pending.timer === null) return
+  clearTimeout(pending.timer)
+  pendingDeletes.value.delete(key)
   sectionKey.value++
 }
-
-onBeforeUnmount(() => {
-  // Leaving the page confirms pending deletions immediately.
-  const items = allItems.value
-  for (const [key, timer] of pendingDeletes.value) {
-    clearTimeout(timer)
-    const item = items.find((i) => itemKey(i) === key)
-    if (item) void (item.type === 'entry' ? deleteEntry(item.id) : deleteGroup(item.id)).catch(() => undefined)
-  }
-})
 
 const allItems = computed<DiaryItem[]>(() => MEAL_ORDER.flatMap((m) => diary.data.value?.meals[m]?.items ?? []))
 const foodImages = useLoader(() =>
@@ -269,16 +276,34 @@ const additionalNutrients = computed(() => {
 const waterAmounts = [100, 250, 500]
 const waterLog = useMutation(logWater)
 const waterEntry = ref<LogWaterInput | null>(null)
+let waterErrorNotice: number | undefined
 
-watch(waterLog.state, (state, _, onCleanup) => {
-  if (state !== 'saved') return
-  const timer = setTimeout(() => { waterEntry.value = null }, 5000)
-  onCleanup(() => clearTimeout(timer))
-})
+function dismissWaterError() {
+  if (waterErrorNotice === undefined) return
+  dismissNotification(waterErrorNotice)
+  waterErrorNotice = undefined
+}
+watch(day, dismissWaterError)
 
 async function saveWater() {
   const entry = waterEntry.value
-  if (!entry || !(await waterLog.run(entry))) return
+  if (!entry || waterLog.state.value === 'pending') return
+  dismissWaterError()
+  const result = await waterLog.run(entry)
+  if (!diaryActive) return
+  if (!result) {
+    if (entry.day === day.value && waterLog.error.value) {
+      waterErrorNotice = showNotification({
+        tone: 'danger',
+        title: 'Vodu se nepodařilo zapsat',
+        detail: waterLog.error.value,
+        action: { label: 'Zkusit znovu', run: () => void saveWater() },
+      })
+    }
+    return
+  }
+  waterEntry.value = null
+  showNotification({ tone: 'success', title: 'Voda zapsána', detail: `${num(entry.quantity)} ml` })
   if (entry.day === day.value) await diary.reload()
   if (calendarOpen.value) void calendar.reload()
 }
@@ -293,6 +318,13 @@ function addWater(quantity: number) {
   }
   void saveWater()
 }
+
+onBeforeUnmount(() => {
+  diaryActive = false
+  dismissWaterError()
+  // Leaving the page confirms pending deletions immediately.
+  for (const key of pendingDeletes.value.keys()) void commitDelete(key)
+})
 
 const activityItems = computed<ActivityItem[]>(() => [
   ...(sessions.data.value ?? []).map((s) => ({
@@ -377,8 +409,6 @@ function openActivity(item: ActivityItem) {
           </p>
         </section>
 
-        <p v-if="deleteError" class="danger-text text-body-sm" role="alert">{{ deleteError }}</p>
-
         <div :key="sectionKey" class="grid-2">
           <MealSection
             v-for="meal in MEAL_ORDER"
@@ -402,28 +432,17 @@ function openActivity(item: ActivityItem) {
               v-for="amount in waterAmounts"
               :key="amount"
               variant="secondary"
+              :busy="waterLog.state.value === 'pending' && waterEntry?.quantity === amount && waterEntry.day === day"
               :disabled="waterLog.state.value === 'pending' || diary.data.value.day !== day"
               @click="addWater(amount)"
             >+{{ amount }} ml</AppButton>
           </div>
-          <SaveStatus
-            v-if="waterEntry?.day === day"
-            :state="waterLog.state.value"
-            :error="waterLog.error.value"
-            :saved-text="`Voda zapsána · ${waterEntry.quantity} ml`"
-            @retry="saveWater"
-          />
         </section>
 
         <ActivitySection :items="activityItems" note="Odcvičené tréninky se sem zapíšou automaticky. Aktivita nemění denní cíl příjmu." @add="router.push('/trenink')" @open="openActivity" />
         <p v-if="sessions.error.value" class="danger-text text-body-xs" role="alert">Tréninky se nepodařilo načíst: {{ sessions.error.value }}</p>
       </template>
     </PageState>
-
-    <div v-if="undoItem" class="diary__toast" role="status">
-      <span class="text-body-sm">„{{ undoItem.name }}“ smazáno</span>
-      <button type="button" class="link-button diary__undo" @click="undo">Vrátit zpět</button>
-    </div>
 
     <AppDialog v-model:open="groupDialogOpen" :title="groupDialog?.name ?? ''" description="Složené jídlo">
       <ul v-if="groupDialog" class="list-reset">
@@ -500,31 +519,5 @@ function openActivity(item: ActivityItem) {
 
 .diary__water-buttons > button {
   padding-inline: var(--space-xs);
-}
-
-.diary__toast {
-  position: fixed;
-  left: 50%;
-  bottom: calc(88px + env(safe-area-inset-bottom));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-md);
-  background: var(--color-black-800);
-  color: var(--color-white);
-  transform: translateX(-50%);
-}
-
-.diary__undo {
-  color: var(--color-primary-100);
-}
-
-@media (min-width: 1024px) {
-  .diary__toast {
-    left: calc(50% + var(--desktop-content-shift));
-    bottom: var(--space-2xl);
-  }
 }
 </style>

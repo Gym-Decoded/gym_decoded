@@ -47,6 +47,7 @@ describe('sharing privacy', () => {
   })
 
   it('shows a confirmed friend only the switched-on statistics', async () => {
+    must(await owner.client.from('sharing_settings').update({ share_energy: false, share_macros: false }).eq('user_id', owner.id).select())
     const shared = await snapshotFor(friend)
     expect(shared).toMatchObject({ streak: { current: 1 }, weight: { weight_kg: 81.5 } })
     expect(shared).not.toHaveProperty('energy')
@@ -66,6 +67,40 @@ describe('sharing privacy', () => {
     expect(attempt.data ?? []).toEqual([])
     const settings = must(await owner.client.from('sharing_settings').select('share_streak').eq('user_id', owner.id).single())
     expect(settings.share_streak).toBe(false)
+  })
+
+  it('blocks new friend requests from search, invite links and QR scans when the recipient opts out', async () => {
+    const preference = () => owner.client.from('profile_details').select('allow_friend_requests').eq('user_id', owner.id).single()
+    expect(must(await preference()).allow_friend_requests).toBe(true)
+
+    const edit = (allow: boolean) => owner.client.from('profile_details')
+      .update({ allow_friend_requests: allow }).eq('user_id', owner.id).select('allow_friend_requests').single()
+    expect(must(await edit(false)).allow_friend_requests).toBe(false)
+
+    const crossAccountEdit = await stranger.client.from('profile_details')
+      .update({ allow_friend_requests: true }).eq('user_id', owner.id).select('allow_friend_requests')
+    expect(crossAccountEdit.data ?? []).toEqual([])
+    expect(must(await preference()).allow_friend_requests).toBe(false)
+
+    const { invite_code } = must(await owner.client.from('profiles').select('invite_code').eq('id', owner.id).single())
+    const attempts = await Promise.all([
+      stranger.client.rpc('send_friend_request', { p_user_id: owner.id }),
+      stranger.client.rpc('send_friend_request_by_invite_code', { p_invite_code: invite_code }),
+      stranger.client.from('friend_requests').insert({ addressee_id: owner.id }),
+    ])
+    for (const attempt of attempts) {
+      expect(attempt.error).toMatchObject({ code: '42501', hint: 'friend_requests_disabled' })
+    }
+    expect(must(await owner.client.rpc('get_friend_requests'))).toMatchObject({ received: [] })
+
+    const outgoing = must(await owner.client.rpc('send_friend_request', { p_user_id: stranger.id }))
+    expect(outgoing.status).toBe('pending')
+    must(await owner.client.rpc('cancel_friend_request', { p_request_id: outgoing.id }))
+
+    expect(must(await edit(true)).allow_friend_requests).toBe(true)
+    const incoming = must(await stranger.client.rpc('send_friend_request', { p_user_id: owner.id }))
+    expect(incoming.status).toBe('pending')
+    must(await stranger.client.rpc('cancel_friend_request', { p_request_id: incoming.id }))
   })
 
   it('cuts off access when the friendship ends', async () => {

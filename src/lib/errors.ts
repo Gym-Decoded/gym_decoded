@@ -22,6 +22,7 @@ const AUTH_MESSAGES: Array<[string, string]> = [
 ]
 
 const HINT_MESSAGES: Record<string, string> = {
+  friend_requests_disabled: 'Tento uživatel nepřijímá nové žádosti o přátelství.',
   sales_disabled: 'Prodej zatím není spuštěný. Objednávku zatím nelze odeslat.',
   price_changed: 'Cena se mezitím změnila. Zkontroluj prosím nový souhrn.',
   unavailable: 'Některé zboží už není dostupné. Uprav prosím košík.',

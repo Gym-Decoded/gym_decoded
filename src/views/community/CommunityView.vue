@@ -22,7 +22,6 @@ import {
   cancelFriendRequest,
   getFriends,
   removeFriend,
-  respondFriendRequest,
   type SharedSnapshot,
 } from '../../lib/api/social'
 
@@ -33,12 +32,16 @@ const tab = computed<CommunityOverviewTab>({
   get: () => (route.query.tab === 'requests' ? 'requests' : 'friends'),
   set: (value) => void router.replace({ query: { ...route.query, tab: value === 'friends' ? undefined : value } }),
 })
-const requestType = ref<CommunityRequestType>('received')
+const requestType = computed<CommunityRequestType>({
+  get: () => route.query.typ === 'odeslane' ? 'sent' : 'received',
+  set: (value) => void router.replace({ query: { ...route.query, typ: value === 'sent' ? 'odeslane' : undefined } }),
+})
 const switcherOpen = ref(false)
 
 const friends = useLoader(getFriends)
 const requests = useFriendRequests()
 void friends.reload()
+watch(requests.accepted, () => void friends.reload())
 
 // Friends' shared values are never kept after sign-out or account switch.
 const stop = onUserReset(() => {
@@ -66,6 +69,15 @@ async function act(id: number, fn: () => Promise<unknown>) {
   } finally {
     busyId.value = null
     await Promise.all([requests.reload(), friends.reload()])
+  }
+}
+
+async function answer(id: number, accept: boolean) {
+  actionError.value = null
+  try {
+    await requests.respond(id, accept)
+  } catch (e) {
+    actionError.value = errorMessage(e)
   }
 }
 
@@ -182,9 +194,9 @@ function menuRemove() {
               :avatar-url="r.avatar_url"
               accept-label="Přijmout"
               decline-label="Odmítnout"
-              :busy="busyId === r.request_id"
-              @accept="act(r.request_id, () => respondFriendRequest(r.request_id, true))"
-              @decline="act(r.request_id, () => respondFriendRequest(r.request_id, false))"
+              :busy="requests.responding.has(r.request_id)"
+              @accept="answer(r.request_id, true)"
+              @decline="answer(r.request_id, false)"
             />
           </li>
         </ul>

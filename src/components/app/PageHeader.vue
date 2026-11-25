@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import AppIcon from '../base/AppIcon.vue'
+
 defineProps<{ title: string; back?: string; backLabel?: string }>()
 </script>
 
 <template>
   <header class="page-header">
     <RouterLink v-if="back" :to="back" class="page-header__back text-body-sm" :aria-label="backLabel ?? 'Zpět'">
-      <span aria-hidden="true">←</span> {{ backLabel ?? 'Zpět' }}
+      <AppIcon name="chevron-left-20" />
+      {{ backLabel ?? 'Zpět' }}
     </RouterLink>
     <div class="page-header__row">
       <div class="page-header__heading">
@@ -31,7 +34,7 @@ defineProps<{ title: string; back?: string; backLabel?: string }>()
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   color: var(--color-primary-main);
   text-decoration: none;
 }

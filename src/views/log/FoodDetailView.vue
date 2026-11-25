@@ -11,6 +11,7 @@ import SaveStatus from '../../components/app/SaveStatus.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import { useSession } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
+import { showNotification } from '../../lib/notifications'
 import { addDays, formatDate, isIsoDate } from '../../lib/dates'
 import { num, nutrientAmount, parseDecimal } from '../../lib/format'
 import { getFood, getNutrients, logFood, type MealType } from '../../lib/api/diary'
@@ -18,7 +19,7 @@ import { getCurrentTarget } from '../../lib/api/settings'
 
 const route = useRoute()
 const router = useRouter()
-const { today } = useSession()
+const { today, userId } = useSession()
 
 const foodId = computed(() => Number(route.params.id))
 const scannedCode = computed(() => typeof route.query.kod === 'string' && /^\d{6,14}$/.test(route.query.kod) ? route.query.kod : null)
@@ -131,8 +132,12 @@ const mealError = ref(false)
 async function submit() {
   mealError.value = !meal.value
   if (mealError.value || quantityError.value || servingsError.value) return
+  const id = userId.value
+  const name = food.data.value?.name
   const result = await save.run()
-  if (result) await router.push({ path: '/denik', query: day.value === today() ? {} : { den: day.value } })
+  if (!result || userId.value !== id) return
+  showNotification({ tone: 'success', title: 'Jídlo zapsáno', detail: name })
+  await router.push({ path: '/denik', query: day.value === today() ? {} : { den: day.value } })
 }
 
 const offUrl = computed(() => {

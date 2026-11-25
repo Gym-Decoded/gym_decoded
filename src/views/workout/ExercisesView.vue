@@ -201,7 +201,7 @@ async function confirmDelete() {
       <p class="muted text-body-xs">Společný katalog cviků upravit nelze. Archivovaný cvik zmizí z výběru, historie zůstane.</p>
     </form>
     <PageState :loading="exercises.loading.value" :error="exercises.error.value" :empty="!exercises.data.value?.length" empty-title="Zatím žádné vlastní cviky" @retry="exercises.reload">
-      <ul class="list-reset card">
+      <ul class="list-reset card exercise-list">
         <li v-for="e in exercises.data.value" :key="e.id" class="list-row">
           <span>
             <span class="text-body-sm-semibold">{{ e.name }}</span>
@@ -264,6 +264,10 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
+.exercise-list {
+  padding-inline: var(--space-lg);
+}
+
 .exercise-more {
   display: grid;
   flex: 0 0 44px;

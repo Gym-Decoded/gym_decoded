@@ -11,6 +11,7 @@ import AppDialog from '../../components/app/AppDialog.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useLoader } from '../../lib/mutation'
+import { showNotification } from '../../lib/notifications'
 import { errorMessage } from '../../lib/errors'
 import { num, parseDecimal } from '../../lib/format'
 import { deleteEntry, getEntry, updateEntry } from '../../lib/api/diary'
@@ -70,6 +71,7 @@ async function remove() {
   try {
     await deleteEntry(e.id)
     confirmDelete.value = false
+    showNotification({ tone: 'danger', title: `„${e.name}“ smazáno` })
     await backToDiary(e.logged_on)
   } catch (err) {
     error.value = errorMessage(err, 'Záznam se nepodařilo smazat.')
