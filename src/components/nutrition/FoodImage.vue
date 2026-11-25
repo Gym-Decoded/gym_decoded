@@ -6,7 +6,8 @@ const props = defineProps<{ src?: string | null; alt?: string; size: number }>()
 const placeholder = iconUrl('burger-inactive')
 const failed = ref<string | null>(null)
 const photo = computed(() =>
-  props.src?.startsWith('https://images.openfoodfacts.org/') && props.src !== failed.value ? props.src : null,
+  props.src?.match(/^https:\/\/(?:images\.openfoodfacts\.org\/|(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/)/)
+    && props.src !== failed.value ? props.src : null,
 )
 </script>
 

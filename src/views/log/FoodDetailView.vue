@@ -148,6 +148,13 @@ const offUrl = computed(() => {
 })
 
 const isCiqual = computed(() => food.data.value?.source === 'system' && food.data.value.source_ref?.startsWith('ciqual:'))
+const isBls = computed(() => food.data.value?.source === 'system' && food.data.value.source_ref?.startsWith('bls4:'))
+const isRegional = computed(() => food.data.value?.source === 'system' && food.data.value.source_ref?.startsWith('regional:'))
+const commonsPhoto = computed(() => {
+  const url = food.data.value?.image_url
+  const file = url?.match(/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[a-f0-9]\/\w{2}\/([^/?#]+)/)?.[1]
+  return file ? `https://commons.wikimedia.org/wiki/File:${file}` : null
+})
 </script>
 
 <template>
@@ -242,8 +249,16 @@ const isCiqual = computed(() => food.data.value?.source === 'system' && food.dat
               <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener">Anses. 2025. Ciqual French food composition table.</a>
               <a href="https://ciqual.anses.fr/cms/en/node/22" target="_blank" rel="noopener">Licence Ouverte 2.0</a>.
             </template>
+            <template v-else-if="isBls || isRegional">
+              {{ isRegional ? 'Orientační hodnoty podle modelového domácího receptu. Suroviny a výtěžnost se mohou lišit.' : 'Referenční hodnoty na 100 g jedlé části. Názvy byly přeloženy do češtiny.' }}
+              <a href="https://doi.org/10.25826/Data20251217-134202-0" target="_blank" rel="noopener">Max Rubner-Institut (2025), BLS 4.0</a> ·
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.
+            </template>
             <template v-else-if="food.data.value.source === 'user'">Vlastní potravina – hodnoty jsi zadal(a) ty.</template>
             <template v-else>Údaje Gym Decoded.</template>
+            <template v-if="commonsPhoto">
+              <a :href="commonsPhoto" target="_blank" rel="noopener">Fotografie, autor a licence na Wikimedia Commons</a>.
+            </template>
           </p>
         </section>
       </template>
