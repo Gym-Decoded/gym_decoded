@@ -35,7 +35,7 @@ test('shows an invite QR code and opens the camera only when requested', async (
   await scan.click()
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('status')).toHaveText('Namiř kameru na QR kód přítele.')
-  const track = await dialog.locator('video').evaluateHandle((video) =>
+  const track = await dialog.locator('video').evaluateHandle((video: HTMLVideoElement) =>
     (video.srcObject as MediaStream).getVideoTracks()[0]!,
   )
   await page.keyboard.press('Escape')
