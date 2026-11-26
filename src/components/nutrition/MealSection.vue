@@ -75,6 +75,7 @@ function setRowState(item: MealItem, state: FoodItemState) {
       :kcal="item.kcal"
       :state="rowState(item)"
       :edit-label="editLabel"
+      :detail-to="item.detailTo"
       @update:state="setRowState(item, $event)"
       @delete="emit('delete', item)"
       @edit="emit('edit', item)"

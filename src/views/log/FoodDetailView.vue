@@ -45,7 +45,7 @@ watch(
     const presetPortion = typeof route.query.porceId === 'string' ? f.food_portions.find((p) => String(p.id) === route.query.porceId) : null
     const preset = parseDecimal(typeof route.query.mnozstvi === 'string' ? route.query.mnozstvi : null)
     const def = f.food_portions.find((p) => p.is_default)
-    if (presetPortion) portionChoice.value = String(presetPortion.id)
+    if (presetPortion && (!preset || preset === presetPortion.quantity)) portionChoice.value = String(presetPortion.id)
     else if (preset) {
       portionChoice.value = 'custom'
       customQuantity.value = String(preset).replace('.', ',')

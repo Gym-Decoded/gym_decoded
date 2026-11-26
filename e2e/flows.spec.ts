@@ -77,6 +77,43 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(total).toBeVisible()
   })
 
+  test('opens the logged food detail and persists deletion across an immediate reload', async ({ page }) => {
+    const user = await readyUser('diary-detail-e2e')
+    const day = '2026-01-21'
+    const { data: food, error: foodError } = await user.client.from('foods').insert({
+      name: 'Banán', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 87.6, proteins: 1.06, 'vitamin-c': 7.16 },
+    }).select('id').single()
+    expect(foodError).toBeNull()
+    const { data: portion, error: portionError } = await user.client.from('food_portions').insert({
+      food_id: food!.id, kind: 'serving', label: '1 kus', quantity: 120, is_default: true,
+    }).select('id').single()
+    expect(portionError).toBeNull()
+    const logged = await user.client.rpc('log_food', {
+      p_food_id: food!.id, p_meal: 'snack', p_quantity: 16.6, p_servings: 2,
+      p_portion_id: portion!.id, p_days: [day], p_client_request_id: crypto.randomUUID(),
+    })
+    expect(logged.error).toBeNull()
+    await login(page, user, `/denik?den=${day}`)
+
+    const snacks = page.getByRole('region', { name: 'Svačiny' })
+    const banana = snacks.getByRole('button', { name: /^Banán/ })
+    await banana.click()
+    await expect(snacks.getByRole('button', { name: 'Upravit Banán' })).toBeVisible()
+    await snacks.getByRole('link', { name: 'Detail Banán' }).click()
+    await expect(page).toHaveURL(`/zapis/potravina/${food!.id}?den=${day}&cast=snack&mnozstvi=16.6&porce=2&porceId=${portion!.id}`)
+    await expect(page.getByText('Celkem 33,2 g', { exact: true })).toBeVisible()
+    await expect(page.getByRole('row', { name: /Vitamin C/ })).toContainText('2,3771 mg')
+
+    await page.goBack()
+    await banana.click()
+    await snacks.getByRole('button', { name: 'Smazat Banán' }).click()
+    await expect(banana).toBeHidden()
+    await page.reload()
+
+    await expect(snacks.getByText('Co si dáš ke svačině?')).toBeVisible()
+    expect(await sql('select id from public.food_log_entries where user_id = $1', [user.id])).toEqual([])
+  })
+
   test('records a weight with a decimal comma and keeps it in the history', async ({ page }) => {
     const user = await readyUser('weight-e2e')
     await login(page, user, '/zapis/vaha')
@@ -169,11 +206,12 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(sheet).toBeVisible()
     await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
     if (!isMobile) {
-      // Desktop keeps a narrow centered column and the sheet slides up over it.
+      const sidebar = (await page.locator('.desktop-sidebar').boundingBox())!
       const main = (await page.locator('#main').boundingBox())!
       const panel = (await sheet.boundingBox())!
       expect(main.width).toBeLessThanOrEqual(720)
-      expect(Math.abs(main.x + main.width / 2 - (panel.x + panel.width / 2))).toBeLessThan(2)
+      expect(panel.x).toBeCloseTo(sidebar.x, 0)
+      expect(panel.x + panel.width).toBeCloseTo(main.x + main.width, 0)
       expect(panel.y + panel.height).toBeCloseTo(page.viewportSize()!.height, 0)
     }
     await expect(sheet.getByRole('button', { name: 'Voda' })).toHaveCount(0)
@@ -197,7 +235,7 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
 
     await page.goto('/nastaveni')
     if (isMobile) await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button', { name: 'Deník' }).click()
-    else await page.getByRole('link', { name: 'Deník' }).click()
+    else await page.getByRole('link', { name: 'Gym Decoded – Deník' }).click()
     await expect(page).toHaveURL(/\/denik$/)
   })
 
@@ -279,6 +317,85 @@ test('accepts and declines friend requests from notifications outside Community'
 })
 
 test.describe('workout flow (#19, #20, #42)', () => {
+  test('adds checked exercises immediately and saves their order when building or editing a routine', async ({ page, isMobile }) => {
+    const user = await readyUser('workout-reorder-e2e')
+    const [squat, pushUp, cardio] = ['Testovací dřep', 'Testovací klik', 'Testovací ergometr'] as const
+    const fixtures = await user.client.from('exercises').insert([
+      { name: squat, muscle_group: 'chest', kind: 'strength', cardio_type: null },
+      { name: pushUp, muscle_group: 'chest', kind: 'strength', cardio_type: null },
+      { name: cardio, muscle_group: 'cardio', kind: 'cardio', cardio_type: 'other' },
+    ]).select('id, name')
+    if (fixtures.error) throw fixtures.error
+    const ids = new Map(fixtures.data.map(({ id, name }) => [name, id]))
+    await login(page, user, '/trenink/novy')
+    await page.getByLabel('Název tréninku').fill('Přesun cviků')
+    await page.getByRole('button', { name: '+ Přidat cviky' }).click()
+    const picker = page.getByRole('dialog', { name: 'Vybrat cviky' })
+    await picker.getByLabel('Hledat cvik').fill('Testovací')
+    const select = (name: string) => picker.getByRole('button', { name: `Vybrat cvik ${name}` })
+    for (const name of [squat, pushUp, cardio]) {
+      await select(name).click()
+      await expect(select(name)).toHaveAttribute('aria-pressed', 'true')
+    }
+    await expect(picker.getByRole('button', { name: /Přidat vybrané/ })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/trenink\/\d+\/upravit$/)
+    const workoutId = Number(new URL(page.url()).pathname.split('/')[2])
+    const savedOrder = async () => {
+      const result = await user.client.from('workout_exercises').select('exercise_id').eq('workout_id', workoutId).order('position')
+      if (result.error) throw result.error
+      return result.data.map(({ exercise_id }) => exercise_id)
+    }
+    await expect.poll(savedOrder).toEqual([ids.get(squat), ids.get(pushUp), ids.get(cardio)])
+    await select(cardio).click()
+    await expect(select(cardio)).toHaveAttribute('aria-pressed', 'false')
+    await select(cardio).click()
+    await expect(select(cardio)).toHaveAttribute('aria-pressed', 'true')
+    await picker.getByRole('button', { name: 'Zavřít výběr' }).click()
+
+    const list = page.getByRole('region', { name: 'Cviky v tréninku' })
+    const rows = list.getByRole('listitem')
+    const grip = list.getByRole('button', { name: `Přesunout cvik ${cardio}` })
+    await expect(rows).toHaveCount(3)
+    await list.getByLabel(`Série – ${squat}`).selectOption('4')
+    await list.getByRole('article', { name: `Kardio – ${cardio}` }).getByLabel('Doba', { exact: true }).fill('5')
+    const icon = grip.locator('[data-icon="drag"]')
+    await expect(icon).toHaveCSS('width', '14px')
+    await expect(icon).toHaveCSS('height', '22px')
+    await expect(icon).toHaveCSS('mask-image', /url/)
+    await grip.scrollIntoViewIfNeeded()
+    const source = (await grip.boundingBox())!
+    const target = (await rows.first().boundingBox())!
+    const x = Math.round(source.x + source.width / 2)
+    const y = Math.round(source.y + source.height / 2)
+    const targetY = Math.round(target.y + target.height / 2)
+
+    if (isMobile) {
+      const touch = await page.context().newCDPSession(page)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: targetY }] })
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } else {
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, targetY, { steps: 6 })
+      await page.mouse.up()
+    }
+
+    await expect(rows.first()).toContainText(cardio)
+    await expect.poll(savedOrder).toEqual([ids.get(cardio), ids.get(squat), ids.get(pushUp)])
+    await page.reload()
+    await expect(rows.first()).toContainText(cardio)
+    await expect(list.getByLabel(`Série – ${squat}`)).toHaveValue('4')
+    await expect(list.getByRole('article', { name: `Kardio – ${cardio}` }).getByLabel('Doba', { exact: true })).toHaveValue('5')
+
+    await grip.press('Space')
+    await grip.press('ArrowDown')
+    await grip.press('Enter')
+    await expect(rows.first()).toContainText(squat)
+    await expect(grip).toBeFocused()
+    await expect.poll(savedOrder).toEqual([ids.get(squat), ids.get(cardio), ids.get(pushUp)])
+  })
+
   test('builds a routine, trains it set by set and shows the recovery countdown', async ({ page }) => {
     const user = await readyUser('workout-e2e')
     await login(page, user, '/trenink/novy')
@@ -287,7 +404,7 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect(page.getByLabel('Název tréninku')).toHaveValue('Push den hrudnik')
     await page.getByRole('button', { name: '+ Přidat cviky' }).click()
     await page.getByRole('button', { name: /^Vybrat cvik / }).first().click()
-    await page.getByRole('button', { name: /^Přidat vybrané \(1\)/ }).click()
+    await page.getByRole('button', { name: 'Zavřít výběr' }).click()
     // Picked exercises save themselves; the workout exists before "Hotovo" is pressed.
     await expect(page).toHaveURL(/\/trenink\/\d+\/upravit$/)
     await page.getByRole('button', { name: 'Hotovo' }).click()
@@ -372,7 +489,7 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await page.getByRole('button', { name: '+ Přidat cviky' }).click()
     await page.getByLabel('Hledat cvik').fill('Běžecký pás')
     await page.getByRole('button', { name: 'Vybrat cvik Běžecký pás' }).click()
-    await page.getByRole('button', { name: /^Přidat vybrané \(1\)/ }).click()
+    await page.getByRole('button', { name: 'Zavřít výběr' }).click()
 
     const card = page.getByRole('article', { name: 'Kardio – Běžecký pás' })
     await card.getByRole('radio', { name: 'Časovač' }).click()

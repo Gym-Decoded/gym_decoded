@@ -4,24 +4,26 @@ function key(userId: string, name: string): string {
   return `${PREFIX}${userId}:${name}`
 }
 
-/** Per-account local storage; everything is removed on sign-out so another account never sees it. */
-export function readUserItem<T>(userId: string | undefined, name: string): T | null {
+/** Per-account browser storage, cleared on sign-out. */
+export function readUserItem<T>(userId: string | undefined, name: string, scope: 'local' | 'session' = 'local'): T | null {
   if (!userId) return null
   try {
-    const raw = localStorage.getItem(key(userId, name))
+    const storage = scope === 'session' ? sessionStorage : localStorage
+    const raw = storage.getItem(key(userId, name))
     return raw ? (JSON.parse(raw) as T) : null
   } catch {
     return null
   }
 }
 
-export function writeUserItem(userId: string | undefined, name: string, value: unknown): void {
+export function writeUserItem(userId: string | undefined, name: string, value: unknown, scope: 'local' | 'session' = 'local'): void {
   if (!userId) return
   try {
-    if (value === null || value === undefined) localStorage.removeItem(key(userId, name))
-    else localStorage.setItem(key(userId, name), JSON.stringify(value))
+    const storage = scope === 'session' ? sessionStorage : localStorage
+    if (value === null || value === undefined) storage.removeItem(key(userId, name))
+    else storage.setItem(key(userId, name), JSON.stringify(value))
   } catch {
-    // Storage full or disabled: drafts are a convenience only.
+    // Storage can be full or disabled.
   }
 }
 

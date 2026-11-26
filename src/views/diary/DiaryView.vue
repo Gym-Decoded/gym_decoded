@@ -24,6 +24,7 @@ import { dismissNotification, showNotification } from '../../lib/notifications'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
 import { duration, num, nutrientAmount } from '../../lib/format'
 import { errorMessage } from '../../lib/errors'
+import { readUserItem, writeUserItem } from '../../lib/storage'
 import {
   MEAL_ORDER,
   deleteEntry,
@@ -43,7 +44,7 @@ import { getDaySessions } from '../../lib/api/workouts'
 
 const route = useRoute()
 const router = useRouter()
-const { today, timeZone, activity, profile } = useSession()
+const { today, timeZone, activity, profile, userId } = useSession()
 let diaryActive = true
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
@@ -55,9 +56,46 @@ function goTo(target: string) {
   void router.replace({ query: { ...route.query, den: target === today() ? undefined : target } })
 }
 
-const diary = useLoader(() => getDiaryDay(day.value))
+type DiaryDeletion = Pick<DiaryItem, 'id' | 'type'>
+const deletionStorageUser = userId.value ?? undefined
+const deletionStorageKey = 'diary-deletes'
+
+function readPendingDeletes() {
+  const items = readUserItem<DiaryDeletion[]>(deletionStorageUser, deletionStorageKey, 'session')
+  return Array.isArray(items) ? items : []
+}
+
+function rememberDelete(item: DiaryDeletion, queued: boolean) {
+  if (userId.value !== deletionStorageUser) return
+  const items = readPendingDeletes().filter((pending) => itemKey(pending) !== itemKey(item))
+  if (queued) items.push({ id: item.id, type: item.type })
+  writeUserItem(deletionStorageUser, deletionStorageKey, items.length ? items : null, 'session')
+}
+
+async function persistDelete(item: DiaryDeletion) {
+  if (item.type === 'entry') await deleteEntry(item.id)
+  else await deleteGroup(item.id)
+  rememberDelete(item, false)
+}
+
+// A refresh ends the undo window. Finish any pending requests before reading the diary again.
+const recoveredDeletes = Promise.all(readPendingDeletes().map(async (item) => {
+  try {
+    await persistDelete(item)
+  } catch (e) {
+    if (diaryActive) {
+      rememberDelete(item, false)
+      showNotification({ tone: 'danger', title: 'Záznam se nepodařilo smazat', detail: errorMessage(e) })
+    }
+  }
+}))
+const diary = useLoader(async () => {
+  await recoveredDeletes
+  return getDiaryDay(day.value)
+})
 const sessions = useLoader(() => getDaySessions(day.value))
 const calendar = useLoader(async () => {
+  await recoveredDeletes
   const from = startOfMonth(calendarMonth.value)
   const rows = await getDiaryCalendar(from, endOfMonth(from))
   return rows.filter((r) => r.has_entries).map((r) => r.day)
@@ -115,13 +153,14 @@ const pendingDeletes = ref(new Map<string, {
 }>())
 const sectionKey = ref(0)
 
-function itemKey(item: DiaryItem) {
+function itemKey(item: DiaryDeletion) {
   return `${item.type}:${item.id}`
 }
 
 function scheduleDelete(item: DiaryItem) {
   const key = itemKey(item)
   if (pendingDeletes.value.has(key)) return
+  rememberDelete(item, true)
   const noticeId = showNotification({
     tone: 'danger',
     title: `„${item.name}“ smazáno`,
@@ -140,10 +179,10 @@ async function commitDelete(key: string) {
   dismissNotification(pending.noticeId)
   const { item } = pending
   try {
-    if (item.type === 'entry') await deleteEntry(item.id)
-    else await deleteGroup(item.id)
+    await persistDelete(item)
   } catch (e) {
     if (diaryActive) {
+      rememberDelete(item, false)
       showNotification({ tone: 'danger', title: `„${item.name}“ se nepodařilo smazat`, detail: errorMessage(e) })
       sectionKey.value++
     }
@@ -160,6 +199,7 @@ function undoDelete(key: string) {
   const pending = pendingDeletes.value.get(key)
   if (!pending || pending.timer === null) return
   clearTimeout(pending.timer)
+  rememberDelete(pending.item, false)
   pendingDeletes.value.delete(key)
   sectionKey.value++
 }
@@ -182,7 +222,9 @@ function describe(item: DiaryItem): string {
 }
 
 function mealItems(meal: MealType): MealItem[] {
-  return (diary.data.value?.meals[meal]?.items ?? [])
+  const data = diary.data.value
+  if (!data) return []
+  return (data.meals[meal]?.items ?? [])
     .filter((item) => !pendingDeletes.value.has(itemKey(item)))
     .map((item) => ({
       id: itemKey(item),
@@ -190,6 +232,16 @@ function mealItems(meal: MealType): MealItem[] {
       imageUrl: item.type === 'entry' ? foodImage(item.food_id) : null,
       portion: describe(item),
       kcal: Math.round(item.energy_kcal),
+      detailTo: item.type === 'entry' && item.food_id != null ? {
+        path: `/zapis/potravina/${item.food_id}`,
+        query: {
+          den: data.day,
+          cast: meal,
+          mnozstvi: String(item.quantity),
+          porce: String(item.servings),
+          porceId: item.portion_id == null ? undefined : String(item.portion_id),
+        },
+      } : undefined,
     }))
 }
 

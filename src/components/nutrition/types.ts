@@ -1,3 +1,5 @@
+import type { RouteLocationRaw } from 'vue-router'
+
 export type Macro = 'protein' | 'fat' | 'carb'
 
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
@@ -10,6 +12,7 @@ export interface MealItem {
   imageUrl?: string | null
   portion: string
   kcal: number
+  detailTo?: RouteLocationRaw
 }
 
 export interface DiaryDay {

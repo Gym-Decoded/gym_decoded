@@ -238,13 +238,10 @@ function onTouchEnd(event: TouchEvent) {
 }
 
 @media (min-width: 1024px) {
-  /* Slides up over the centered content column instead of spanning the whole screen. */
   .logging-sheet {
-    --sheet-width: 560px;
-
-    width: var(--sheet-width);
+    width: calc(var(--desktop-sidebar-width) + var(--desktop-column-gap) + var(--desktop-content-width));
     max-height: calc(100dvh - 64px);
-    margin: auto 0 0 calc(50% + var(--desktop-content-shift) - var(--sheet-width) / 2);
+    margin-inline: auto;
     box-shadow: 0 -8px 40px rgb(0 0 0 / 18%);
   }
 }

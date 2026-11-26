@@ -51,6 +51,7 @@ function commitRest() {
 
     <template v-else>
       <span class="workout-routine-row__cell workout-routine-row__cell--sets workout-routine-row__field">
+        <span class="workout-routine-row__caption text-body-xs-semibold" aria-hidden="true">Série</span>
         <select
           v-model.number="sets"
           class="workout-routine-row__select text-body-md-semibold"
@@ -61,6 +62,7 @@ function commitRest() {
         <AppIcon name="arrow-sm" class="workout-routine-row__arrow" />
       </span>
       <span class="workout-routine-row__cell workout-routine-row__cell--rest workout-routine-row__field">
+        <span class="workout-routine-row__caption text-body-xs-semibold" aria-hidden="true">Pauza</span>
         <input
           v-model="restText"
           class="workout-routine-row__input text-body-md-semibold"
@@ -125,6 +127,10 @@ function commitRest() {
 .workout-routine-row__field {
   padding: 0;
   background: var(--color-neutral-200);
+}
+
+.workout-routine-row__caption {
+  display: none;
 }
 
 .workout-routine-row__field:focus-within {
@@ -203,5 +209,33 @@ function commitRest() {
 .workout-routine-row__remove:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: -2px;
+}
+
+@container workout-order (width < 360px) {
+  .workout-routine-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--workout-exercise-remove-size);
+    grid-template-areas: 'name name remove' 'sets rest rest';
+    gap: var(--space-sm) var(--space-md);
+    padding-inline: var(--space-sm) var(--space-md);
+  }
+
+  .workout-routine-row__name { grid-area: name; }
+  .workout-routine-row__remove { grid-area: remove; margin-left: 0; }
+  .workout-routine-row__cell--sets { grid-area: sets; }
+  .workout-routine-row__cell--rest { grid-area: rest; }
+
+  .workout-routine-row__field {
+    width: auto;
+    margin: 20px 0 0;
+  }
+
+  .workout-routine-row__caption {
+    position: absolute;
+    bottom: calc(100% + var(--space-sm));
+    left: var(--space-md);
+    display: block;
+    color: var(--color-primary-800);
+  }
 }
 </style>

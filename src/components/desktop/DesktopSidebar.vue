@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 
@@ -16,6 +17,7 @@ function activate(section: DesktopSection) {
 
 withDefaults(
   defineProps<{
+    homeTo?: string
     tagline?: string
     footer?: string
   }>(),
@@ -49,7 +51,14 @@ const items: SidebarItem[] = [
 
 <template>
   <aside class="desktop-sidebar">
-    <p class="desktop-sidebar__brand text-heading-sm-d">GYM<br />DECODED</p>
+    <component
+      :is="homeTo ? RouterLink : 'p'"
+      :to="homeTo"
+      :aria-label="homeTo ? 'Gym Decoded – Deník' : undefined"
+      class="desktop-sidebar__brand text-heading-sm-d"
+    >
+      GYM<br />DECODED
+    </component>
     <p class="desktop-sidebar__note">{{ tagline }}</p>
 
     <nav class="desktop-sidebar__nav" aria-label="Hlavní navigace">
@@ -89,6 +98,7 @@ const items: SidebarItem[] = [
 
 .desktop-sidebar__brand {
   color: var(--desktop-primary);
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -131,6 +141,7 @@ const items: SidebarItem[] = [
   color: var(--desktop-primary);
 }
 
+.desktop-sidebar__brand:focus-visible,
 .desktop-sidebar__item:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;

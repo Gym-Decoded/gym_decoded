@@ -21,6 +21,7 @@ export const ICON_SIZES = {
   'close-20': [20, 20],
   community: [30, 22],
   'community-inactive': [30, 22],
+  drag: [14, 22],
   droplet: [16, 22],
   dumbbell: [37, 22],
   'dumbbell-inactive': [36, 22],

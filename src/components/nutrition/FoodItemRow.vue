@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import FoodImage from './FoodImage.vue'
 import type { FoodItemState } from './types'
 
@@ -13,6 +14,7 @@ withDefaults(
     deleteLabel?: string
     /** Shows an "Upravit" action next to "Smazat" when the row is opened. */
     editLabel?: string
+    detailTo?: RouteLocationRaw
   }>(),
   {
     foodName: 'Ovesná kaše',
@@ -84,16 +86,24 @@ function onPointerUp(event: PointerEvent) {
     <button
       v-if="state === 'swipe' && editLabel"
       type="button"
-      class="food-item-row__delete food-item-row__edit text-body-sm-semibold"
+      class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
       :aria-label="`${editLabel} ${foodName}`"
       @click="emit('edit')"
     >
       {{ editLabel }}
     </button>
+    <RouterLink
+      v-if="state === 'swipe' && detailTo"
+      :to="detailTo"
+      class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
+      :aria-label="`Detail ${foodName}`"
+    >
+      Detail
+    </RouterLink>
     <button
       v-if="state === 'swipe'"
       type="button"
-      class="food-item-row__delete text-body-sm-semibold"
+      class="food-item-row__action text-body-sm-semibold"
       :aria-label="`${deleteLabel} ${foodName}`"
       @click="remove"
     >
@@ -118,12 +128,12 @@ function onPointerUp(event: PointerEvent) {
   background: var(--color-neutral-200);
 }
 
-.food-item-row--swipe:has(.food-item-row__edit) {
+.food-item-row--swipe:has(.food-item-row__action--secondary) {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
-.food-item-row--swipe:has(.food-item-row__edit) .food-item-row__main {
+.food-item-row--swipe:has(.food-item-row__action--secondary) .food-item-row__main {
   flex-basis: 100%;
 }
 
@@ -173,7 +183,7 @@ function onPointerUp(event: PointerEvent) {
   white-space: nowrap;
 }
 
-.food-item-row__delete {
+.food-item-row__action {
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -185,14 +195,15 @@ function onPointerUp(event: PointerEvent) {
   background: var(--color-state-danger);
   color: var(--color-white);
   cursor: pointer;
+  text-decoration: none;
 }
 
-.food-item-row__edit {
+.food-item-row__action--secondary {
   background: var(--color-primary-main);
 }
 
 .food-item-row__main:focus-visible,
-.food-item-row__delete:focus-visible {
+.food-item-row__action:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;
 }

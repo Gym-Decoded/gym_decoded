@@ -89,7 +89,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell" :class="{ 'app-shell--statistics': section === 'statistics' }">
     <a href="#main" class="app-shell__skip">Přeskočit na obsah</a>
-    <DesktopSidebar :model-value="desktopSection" class="app-shell__sidebar" @select="openSection" />
+    <DesktopSidebar :model-value="desktopSection" :home-to="SECTION_PATHS.diary" class="app-shell__sidebar" @select="openSection" />
     <div class="app-shell__content">
       <p v-if="!online" class="app-shell__offline text-body-sm" role="status">
         Jsi offline. Rozepsané údaje zůstanou zachované, uložit je půjde po obnovení připojení.

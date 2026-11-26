@@ -87,10 +87,10 @@ const listModel = computed<WorkoutExerciseItem[]>({
     })),
   // Cardio items are edited in their own card (cardio slot) and removed through it.
   set: (items) => {
-    const byId = new Map(items.map((i) => [i.id, i]))
-    plan.value = plan.value.flatMap((p) => {
-      const item = byId.get(String(p.exercise_id))
-      if (!item) return []
+    const byId = new Map(plan.value.map((p) => [String(p.exercise_id), p]))
+    plan.value = items.flatMap((item) => {
+      const p = byId.get(item.id)
+      if (!p) return []
       return p.kind === 'cardio' ? [p] : [{ ...p, sets: item.sets, rest_seconds: item.restSeconds }]
     })
   },
@@ -118,18 +118,9 @@ function setCardioInvalid(exerciseId: number, invalid: boolean) {
   else invalidCardio.delete(exerciseId)
 }
 
-function removeCardio(exerciseId: number) {
+function removeExercise(exerciseId: number) {
   invalidCardio.delete(exerciseId)
   plan.value = plan.value.filter((p) => p.exercise_id !== exerciseId)
-}
-
-function move(index: number, delta: number) {
-  const target = index + delta
-  if (target < 0 || target >= plan.value.length) return
-  const next = [...plan.value]
-  const [item] = next.splice(index, 1)
-  next.splice(target, 0, item!)
-  plan.value = next
 }
 
 // Exercise picker -------------------------------------------------------------
@@ -141,7 +132,7 @@ const query = ref('')
 const candidates = ref<Exercise[]>([])
 const pickerLoading = ref(false)
 const pickerError = ref<string | null>(null)
-const selected = reactive(new Map<number, Exercise>())
+const plannedIds = computed(() => new Set(plan.value.map((exercise) => exercise.exercise_id)))
 
 const partOptions = computed(() => [ALL, ...(groups.data.value ?? []).map((g) => g.name_cs)])
 const partCode = computed(() => groups.data.value?.find((g) => g.name_cs === partFilter.value)?.code ?? null)
@@ -164,35 +155,36 @@ watch([query, partCode], () => {
 })
 
 function openPicker() {
-  selected.clear()
   pickerOpen.value = true
   void loadCandidates()
 }
 
 const selectionModel = computed<WorkoutExerciseItem[]>({
   get: () =>
-    candidates.value
-      .filter((c) => !plan.value.some((p) => p.exercise_id === c.id))
-      .map((c) => ({
-        id: String(c.id),
-        name: c.name,
-        description: c.kind === 'cardio' ? `Kardio${c.owner_id ? ' · vlastní cvik' : ''}` : `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
-        sets: 3,
-        restSeconds: 90,
-        selected: selected.has(c.id),
-      })),
+    candidates.value.map((c) => ({
+      id: String(c.id),
+      name: c.name,
+      description: c.kind === 'cardio' ? `Kardio${c.owner_id ? ' · vlastní cvik' : ''}` : `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
+      sets: 3,
+      restSeconds: 90,
+      selected: plannedIds.value.has(c.id),
+    })),
   set: (items) => {
-    for (const item of items) {
-      const exercise = candidates.value.find((c) => String(c.id) === item.id)
-      if (!exercise) continue
-      if (item.selected) selected.set(exercise.id, exercise)
-      else selected.delete(exercise.id)
+    const changed = items.find((item) => Boolean(item.selected) !== plannedIds.value.has(Number(item.id)))
+    if (!changed) return
+    const id = Number(changed.id)
+    if (!changed.selected) {
+      removeExercise(id)
+      return
     }
+    const exercise = candidates.value.find((candidate) => candidate.id === id)
+    if (exercise) addExercise(exercise)
   },
 })
 
-function confirmSelection() {
-  const added = [...selected.values()].map<PlanExercise>((e) =>
+function addExercise(e: Exercise) {
+  if (plannedIds.value.has(e.id)) return
+  const added: PlanExercise =
     e.kind === 'cardio'
       ? {
           exercise_id: e.id,
@@ -207,10 +199,8 @@ function confirmSelection() {
           target_incline_pct: null,
           target_level: null,
         }
-      : { exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, kind: 'strength', sets: 3, rest_seconds: 90 },
-  )
-  plan.value = [...plan.value, ...added]
-  pickerOpen.value = false
+      : { exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, kind: 'strength', sets: 3, rest_seconds: 90 }
+  plan.value = [...plan.value, added]
 }
 
 const newExercise = reactive({ name: '', muscle: '', kind: 'strength' as ExerciseKindValue, cardioType: 'other' as CardioTypeValue })
@@ -230,7 +220,7 @@ async function addCustomExercise() {
       kind: newExercise.kind,
       cardio_type: newExercise.kind === 'cardio' ? newExercise.cardioType : null,
     })
-    selected.set(created.id, created)
+    addExercise(created)
     candidates.value = [created, ...candidates.value]
     newExercise.name = ''
   } catch (e) {
@@ -252,7 +242,9 @@ const planError = computed(() =>
 )
 
 // Auto-save: picked exercises and every other change go to the server as soon as the routine is valid.
-const save = useMutation((requestId: string) => saveWorkout(requestId, savedId.value, name.value.trim(), plan.value))
+const save = useMutation((requestId: string, id: number | null, workoutName: string, exercises: PlanExercise[]) =>
+  saveWorkout(requestId, id, workoutName, exercises),
+)
 
 const snapshot = () => JSON.stringify({ name: name.value.trim(), plan: plan.value })
 let savedSnapshot = ''
@@ -271,7 +263,7 @@ async function autoSave(): Promise<number | null> {
     return null
   }
   const current = snapshot()
-  const id = await save.run()
+  const id = await save.run(savedId.value, name.value.trim(), plan.value)
   if (!id) return null
   savedSnapshot = current
   const uid = userId.value ?? undefined
@@ -312,30 +304,18 @@ async function submit() {
             <h2 id="plan-title" class="text-body-md-semibold">Cviky</h2>
             <AppButton variant="secondary" @click="openPicker">+ Přidat cviky</AppButton>
           </div>
-          <WorkoutExerciseList v-model:exercises="listModel" mode="routine" label="Cviky v tréninku">
+          <WorkoutExerciseList v-model:exercises="listModel" mode="routine" label="Cviky v tréninku" reorderable>
             <template #cardio="{ exercise }">
               <CardioPlanItem
                 :name="exercise.name"
                 :targets="cardioTargets(Number(exercise.id))"
                 @update:targets="updateCardio(Number(exercise.id), $event)"
                 @update:invalid="setCardioInvalid(Number(exercise.id), $event)"
-                @remove="removeCardio(Number(exercise.id))"
+                @remove="removeExercise(Number(exercise.id))"
               />
             </template>
           </WorkoutExerciseList>
           <p v-if="planError" class="danger-text text-body-sm" role="alert">{{ planError }}</p>
-          <details v-if="plan.length > 1">
-            <summary class="text-body-sm-semibold">Změnit pořadí</summary>
-            <ol class="list-reset">
-              <li v-for="(p, i) in plan" :key="p.exercise_id" class="list-row">
-                <span class="text-body-sm">{{ i + 1 }}. {{ p.name }}</span>
-                <span class="row">
-                  <button type="button" class="link-button" :disabled="i === 0" :aria-label="`Posunout ${p.name} nahoru`" @click="move(i, -1)">↑</button>
-                  <button type="button" class="link-button" :disabled="i === plan.length - 1" :aria-label="`Posunout ${p.name} dolů`" @click="move(i, 1)">↓</button>
-                </span>
-              </li>
-            </ol>
-          </details>
         </section>
 
         <div class="form-actions">
@@ -364,12 +344,12 @@ async function submit() {
               :groups="groups.data.value ?? []"
             />
             <p v-if="newExerciseError" class="danger-text text-body-xs" role="alert">{{ newExerciseError }}</p>
-            <AppButton variant="secondary" @click="addCustomExercise">Vytvořit a vybrat</AppButton>
+            <AppButton variant="secondary" @click="addCustomExercise">Vytvořit a přidat</AppButton>
           </div>
         </details>
       </div>
       <template #actions>
-        <AppButton :disabled="selected.size === 0" @click="confirmSelection">Přidat vybrané ({{ selected.size }})</AppButton>
+        <AppButton variant="secondary" @click="pickerOpen = false">Zavřít výběr</AppButton>
       </template>
     </AppDialog>
   </div>
