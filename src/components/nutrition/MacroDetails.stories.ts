@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 import { expect, fn, waitFor } from 'storybook/test'
 import MacroDetails from './MacroDetails.vue'
 
@@ -112,25 +112,36 @@ export const ToggleWithVModel: Story = {
     const toggle = canvas.getByRole('button', { name: 'Podrobnosti maker' })
     const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let completedTransitions = 0
-    panel.addEventListener('transitionend', (event) => {
-      if (event.target === panel && event.propertyName === 'grid-template-rows') completedTransitions++
-    })
 
-    await userEvent.click(toggle)
+    async function expectSlideTransition() {
+      // Vue can finish a transition on its timeout before the browser emits transitionend.
+      await nextTick()
+      const { transitionProperty, transitionDuration } = getComputedStyle(panel)
+      if (reducedMotion) {
+        await expect(transitionDuration).toBe('0s')
+      } else {
+        await expect(transitionProperty).toBe('grid-template-rows')
+        await expect(Number.parseFloat(transitionDuration)).toBeGreaterThan(0)
+      }
+    }
+
+    toggle.click()
+    await expectSlideTransition()
     await expect(args['onUpdate:expanded']).toHaveBeenCalledWith(true)
     await expect(canvas.getByTestId('state')).toHaveTextContent('true')
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await expect(canvas.getAllByRole('progressbar')).toHaveLength(8)
-    if (!reducedMotion) await waitFor(() => expect(completedTransitions).toBe(1))
+    await waitFor(() => expect(panel).not.toHaveClass('macro-details-slide-enter-active'))
+    await expect(panel).toBeVisible()
 
     const bottomToggle = canvas.getAllByRole('button', { name: 'Skrýt podrobnosti' })[1]!
-    await userEvent.click(bottomToggle)
+    bottomToggle.focus()
+    bottomToggle.click()
+    await expectSlideTransition()
     await expect(args['onUpdate:expanded']).toHaveBeenLastCalledWith(false)
     await expect(canvas.getByTestId('state')).toHaveTextContent('false')
     await expect(toggle).toHaveFocus()
     await expect(toggle).toHaveAttribute('aria-expanded', 'false')
-    if (!reducedMotion) await waitFor(() => expect(completedTransitions).toBe(2))
     await waitFor(() => expect(panel).not.toBeVisible())
 
     await userEvent.keyboard('{Enter}')
