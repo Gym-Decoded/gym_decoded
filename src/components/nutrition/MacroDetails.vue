@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
+import { computed, useId, useTemplateRef } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import NutrientBar from './NutrientBar.vue'
 import { isOverGoalThreshold, type Macro, type MacroDetailGroup } from './types'
@@ -57,6 +57,12 @@ const props = withDefaults(
 )
 
 const panelId = useId()
+const topToggle = useTemplateRef('topToggle')
+
+function closeFromBottom() {
+  topToggle.value?.focus()
+  expanded.value = false
+}
 
 // Column cells share one grid: items with the same index sit in the same row, so their bars line up
 // even when one label wraps onto more lines.
@@ -74,6 +80,7 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
 <template>
   <div class="macro-details" :class="{ 'macro-details--expanded': expanded, 'macro-details--columns': columns }">
     <button
+      ref="topToggle"
       type="button"
       class="macro-details__toggle"
       :aria-expanded="expanded"
@@ -83,52 +90,69 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
       <span class="macro-details__toggle-label text-body-xs-semibold">{{ expanded ? hideLabel : showLabel }}</span>
       <AppIcon name="arrow-sm" class="macro-details__arrow" />
     </button>
-    <div v-show="expanded" :id="panelId" class="macro-details__panel">
-      <div v-if="columns" class="macro-details__columns" :style="{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }">
-        <div
-          v-for="cell in columnCells"
-          :key="`${cell.macro}-${cell.item.label}`"
-          class="macro-details__cell"
-          :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(cell.item.current, cell.item.goal) }"
-          :data-macro="cell.macro"
-          :style="{ gridColumn: cell.column, gridRow: cell.row }"
-        >
-          <span class="macro-details__item-label text-body-xs">{{ cell.item.label }}</span>
-          <NutrientBar class="macro-details__cell-bar" :macro="cell.macro" :current="cell.item.current" :goal="cell.item.goal" :label="cell.item.label" />
-          <span class="macro-details__item-amount text-body-xs-semibold">{{ cell.item.current }} / {{ cell.item.goal }} {{ unit }}</span>
-        </div>
-      </div>
-      <template v-for="group in listGroups" :key="group.title">
-        <p class="macro-details__group-title text-body-xs-semibold">{{ group.title }}</p>
-        <div
-          v-for="item in group.items"
-          :key="item.label"
-          class="macro-details__item"
-          :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(item.current, item.goal) }"
-        >
-          <div class="macro-details__item-row text-body-xs">
-            <span class="macro-details__item-label">{{ item.label }}</span>
-            <span class="macro-details__item-amount text-body-xs-semibold">
-              {{ item.current }} / {{ item.goal }} {{ unit }}
-            </span>
+    <Transition name="macro-details-slide">
+      <div v-show="expanded" :id="panelId" class="macro-details__panel" :inert="!expanded">
+        <div class="macro-details__clip">
+          <div class="macro-details__content">
+            <div v-if="columns" class="macro-details__columns" :style="{ gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))` }">
+              <div
+                v-for="cell in columnCells"
+                :key="`${cell.macro}-${cell.item.label}`"
+                class="macro-details__cell"
+                :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(cell.item.current, cell.item.goal) }"
+                :data-macro="cell.macro"
+                :style="{ gridColumn: cell.column, gridRow: cell.row }"
+              >
+                <span class="macro-details__item-label text-body-xs">{{ cell.item.label }}</span>
+                <NutrientBar class="macro-details__cell-bar" :macro="cell.macro" :current="cell.item.current" :goal="cell.item.goal" :label="cell.item.label" />
+                <span class="macro-details__item-amount text-body-xs-semibold">{{ cell.item.current }} / {{ cell.item.goal }} {{ unit }}</span>
+              </div>
+            </div>
+            <template v-for="group in listGroups" :key="group.title">
+              <p class="macro-details__group-title text-body-xs-semibold">{{ group.title }}</p>
+              <div
+                v-for="item in group.items"
+                :key="item.label"
+                class="macro-details__item"
+                :class="{ 'macro-details__item--over-goal': isOverGoalThreshold(item.current, item.goal) }"
+              >
+                <div class="macro-details__item-row text-body-xs">
+                  <span class="macro-details__item-label">{{ item.label }}</span>
+                  <span class="macro-details__item-amount text-body-xs-semibold">
+                    {{ item.current }} / {{ item.goal }} {{ unit }}
+                  </span>
+                </div>
+                <NutrientBar :macro="group.macro" :current="item.current" :goal="item.goal" :label="item.label" />
+              </div>
+            </template>
+            <slot name="additional" />
+            <div class="macro-details__notice" role="note">
+              <span class="macro-details__notice-icon text-body-xs-semibold" aria-hidden="true">!</span>
+              <p class="macro-details__notice-text text-body-xs">{{ notice }}</p>
+            </div>
+            <button
+              type="button"
+              class="macro-details__toggle macro-details__toggle--bottom"
+              :aria-expanded="expanded"
+              :aria-controls="panelId"
+              @click="closeFromBottom"
+            >
+              <span class="macro-details__toggle-label text-body-xs-semibold">{{ hideLabel }}</span>
+              <AppIcon name="arrow-sm" class="macro-details__arrow" />
+            </button>
           </div>
-          <NutrientBar :macro="group.macro" :current="item.current" :goal="item.goal" :label="item.label" />
         </div>
-      </template>
-      <slot name="additional" />
-      <div class="macro-details__notice" role="note">
-        <span class="macro-details__notice-icon text-body-xs-semibold" aria-hidden="true">!</span>
-        <p class="macro-details__notice-text text-body-xs">{{ notice }}</p>
       </div>
-    </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
 .macro-details {
+  --macro-details-transition: 280ms cubic-bezier(.2, .75, .25, 1);
+
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
   width: 100%;
   padding-top: var(--space-md);
 }
@@ -154,16 +178,51 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
 
 .macro-details__arrow {
   color: var(--color-black-900);
+  transition: transform var(--macro-details-transition);
 }
 
-.macro-details--expanded .macro-details__arrow {
+.macro-details--expanded .macro-details__arrow,
+.macro-details__toggle--bottom .macro-details__arrow {
   transform: rotate(180deg);
 }
 
 .macro-details__panel {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.macro-details-slide-enter-active,
+.macro-details-slide-leave-active {
+  transition: grid-template-rows var(--macro-details-transition);
+}
+
+.macro-details-slide-enter-from,
+.macro-details-slide-leave-to {
+  grid-template-rows: 0fr;
+}
+
+.macro-details__clip {
+  min-height: 0;
+}
+
+.macro-details-slide-enter-active .macro-details__clip,
+.macro-details-slide-leave-active .macro-details__clip {
+  overflow: clip;
+}
+
+.macro-details__content {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
+  padding-top: var(--space-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .macro-details__arrow,
+  .macro-details-slide-enter-active,
+  .macro-details-slide-leave-active {
+    transition: none;
+  }
 }
 
 .macro-details__group-title {

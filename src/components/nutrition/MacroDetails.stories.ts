@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, fn } from 'storybook/test'
+import { expect, fn, waitFor } from 'storybook/test'
 import MacroDetails from './MacroDetails.vue'
 
 const meta = {
@@ -32,9 +32,13 @@ export const Collapsed: Story = {
 export const Expanded: Story = {
   args: { expanded: true },
   play: async ({ canvas }) => {
-    const toggle = canvas.getByRole('button', { name: 'Skrýt podrobnosti' })
+    const toggles = canvas.getAllByRole('button', { name: 'Skrýt podrobnosti' })
+    await expect(toggles).toHaveLength(2)
+    const [toggle, bottomToggle] = toggles as [HTMLElement, HTMLElement]
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-    await expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toBeVisible()
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    await expect(panel).toBeVisible()
+    await expect(panel).toContainElement(bottomToggle)
     await expect(getComputedStyle(toggle.querySelector('.app-icon')!).transform).toBe('matrix(-1, 0, 0, -1, 0, 0)')
     const title = canvas.getByText('Bílkoviny')
     await expect(getComputedStyle(title).textTransform).toBe('uppercase')
@@ -105,16 +109,33 @@ export const ToggleWithVModel: Story = {
     template: '<MacroDetails v-bind="args" v-model:expanded="expanded" /><output data-testid="state">{{ expanded }}</output>',
   }),
   play: async ({ canvas, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Podrobnosti maker' }))
+    const toggle = canvas.getByRole('button', { name: 'Podrobnosti maker' })
+    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let completedTransitions = 0
+    panel.addEventListener('transitionend', (event) => {
+      if (event.target === panel && event.propertyName === 'grid-template-rows') completedTransitions++
+    })
+
+    await userEvent.click(toggle)
     await expect(args['onUpdate:expanded']).toHaveBeenCalledWith(true)
     await expect(canvas.getByTestId('state')).toHaveTextContent('true')
-    const toggle = canvas.getByRole('button', { name: 'Skrýt podrobnosti' })
     await expect(toggle).toHaveAttribute('aria-expanded', 'true')
     await expect(canvas.getAllByRole('progressbar')).toHaveLength(8)
-    toggle.focus()
-    await userEvent.keyboard('{Enter}')
+    if (!reducedMotion) await waitFor(() => expect(completedTransitions).toBe(1))
+
+    const bottomToggle = canvas.getAllByRole('button', { name: 'Skrýt podrobnosti' })[1]!
+    await userEvent.click(bottomToggle)
     await expect(args['onUpdate:expanded']).toHaveBeenLastCalledWith(false)
     await expect(canvas.getByTestId('state')).toHaveTextContent('false')
-    await expect(canvas.getByRole('button', { name: 'Podrobnosti maker' })).toHaveAttribute('aria-expanded', 'false')
+    await expect(toggle).toHaveFocus()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    if (!reducedMotion) await waitFor(() => expect(completedTransitions).toBe(2))
+    await waitFor(() => expect(panel).not.toBeVisible())
+
+    await userEvent.keyboard('{Enter}')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.keyboard('{Enter}')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   },
 }

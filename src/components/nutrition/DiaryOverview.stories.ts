@@ -93,7 +93,9 @@ export const Default: Story = {
     await expect(canvas.queryByRole('button', { name: /^Přidat \d+ ml$/ })).toBeNull()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Podrobnosti maker' }))
-    await expect(canvas.getByRole('button', { name: 'Skrýt podrobnosti' })).toHaveAttribute('aria-expanded', 'true')
+    const closeToggles = canvas.getAllByRole('button', { name: 'Skrýt podrobnosti' })
+    await expect(closeToggles).toHaveLength(2)
+    for (const toggle of closeToggles) await expect(toggle).toHaveAttribute('aria-expanded', 'true')
 
     await userEvent.click(canvas.getByRole('button', { name: /^Banán/ }))
     await userEvent.click(canvas.getByRole('button', { name: 'Smazat Banán' }))

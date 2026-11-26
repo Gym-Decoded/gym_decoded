@@ -10,14 +10,12 @@ import type { CommunityAddMethod } from '../../components/community/community'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
-import AppField from '../../components/app/AppField.vue'
+import AppDialog from '../../components/app/AppDialog.vue'
 import UserAvatar from '../../components/app/UserAvatar.vue'
 import { useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { APP_URL } from '../../lib/config'
-import { createCodeReader } from '../../lib/barcode'
 import { useCodeCamera } from '../../lib/code-camera'
-import { useFriendRequests } from '../../lib/friend-requests'
 import { searchProfiles, sendFriendRequest, respondFriendRequest, type ProfileCard } from '../../lib/api/social'
 
 const router = useRouter()
@@ -112,23 +110,9 @@ watch(
   },
   { immediate: true },
 )
-const requests = useFriendRequests()
-const receivedCount = computed(() => requests.data.value?.received.length ?? 0)
-const copied = ref(false)
-async function copyLink() {
-  try {
-    await navigator.clipboard.writeText(inviteUrl.value)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 2000)
-  } catch {
-    copied.value = false
-  }
-}
-
+const scannerOpen = ref(false)
 const scanError = ref<string | null>(null)
-const manualCode = ref('')
 const video = ref<HTMLVideoElement | null>(null)
-let imageScan = 0
 
 function codeFrom(text: string): string | null {
   const value = text.trim()
@@ -142,66 +126,35 @@ function codeFrom(text: string): string | null {
   }
 }
 
-function openInvite(text: string, scanned = false) {
+function openScannedInvite(text: string) {
   const code = codeFrom(text)
   if (!code) {
-    scanError.value = 'Kód nebo odkaz pozvánky není platný.'
+    scanError.value = 'Načtený QR kód není platná pozvánka.'
     return false
   }
-  stop()
-  imageScan++
-  void router.push({ path: `/pozvanka/${code}`, query: scanned ? { qr: '1' } : {} })
+  scannerOpen.value = false
+  void router.push({ path: `/pozvanka/${code}`, query: { qr: '1' } })
   return true
 }
 
-const { state: camera, error: cameraError, start, stop } = useCodeCamera(video, 'invite', (text) => openInvite(text, true))
+const { state: camera, error: cameraError, start, stop } = useCodeCamera(video, 'invite', openScannedInvite)
 
 function scanCamera() {
-  imageScan++
   scanError.value = null
+  scannerOpen.value = true
   void start()
 }
 
-async function scanImage(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
-  input.value = ''
-  stop()
-  cameraError.value = null
-  scanError.value = null
-  const current = ++imageScan
-  const url = URL.createObjectURL(file)
-  try {
-    const image = new Image()
-    image.src = url
-    const [read] = await Promise.all([createCodeReader('invite'), image.decode()])
-    const code = await read(image)
-    if (current !== imageScan) return
-    if (code) openInvite(code, true)
-    else scanError.value = 'Na obrázku jsme QR kód nenašli.'
-  } catch {
-    if (current === imageScan) scanError.value = 'Obrázek se nepodařilo přečíst.'
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
-
 watch(method, (value) => {
-  if (value === 'qr') {
-    scanCamera()
-    return
+  if (value === 'search') {
+    scannerOpen.value = false
+    stop()
   }
-  stop()
-  imageScan++
-  scanError.value = null
-  cameraError.value = null
-}, { flush: 'post' })
+})
 
 onBeforeUnmount(() => {
   clearTimeout(timer)
   controller?.abort()
-  imageScan++
 })
 </script>
 
@@ -240,46 +193,28 @@ onBeforeUnmount(() => {
     </template>
 
     <template v-else>
-      <div class="grid-2">
-        <section class="card" aria-labelledby="scan-title">
-          <h2 id="scan-title" class="text-body-md-semibold">Načíst kód přítele</h2>
+      <CommunityQrInvite
+        v-if="qrSrc"
+        :name="profile?.display_name || profile?.username || ''"
+        :handle="`@${profile?.username ?? ''}`"
+        hint="Jakmile si kamarád načte kód a otevře pozvánku, přijde ti žádost o přátelství."
+        :qr-src="qrSrc"
+      />
+      <p v-else-if="qrError" class="danger-text text-body-sm" role="alert">QR kód se nepodařilo vytvořit.</p>
+      <AppButton block aria-haspopup="dialog" @click="scanCamera">Naskenovat QR kód</AppButton>
+
+      <AppDialog v-model:open="scannerOpen" title="Naskenovat QR kód" @close="stop">
+        <div class="stack-sm">
           <CommunityScannerArea v-show="camera !== 'off'">
             <video ref="video" muted playsinline aria-label="Náhled kamery" />
           </CommunityScannerArea>
           <p v-if="camera !== 'off'" class="muted text-body-sm" role="status">
             {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na QR kód přítele.' }}
           </p>
-          <p v-if="scanError || cameraError" class="danger-text text-body-sm" role="alert">{{ scanError || cameraError }}</p>
-          <div class="form-actions">
-            <AppButton v-if="camera === 'off'" @click="scanCamera">Skenovat kamerou</AppButton>
-            <AppButton v-else variant="secondary" block @click="stop">Zastavit kameru</AppButton>
-            <label class="app-upload">
-              <span class="text-body-sm-semibold">Nahrát obrázek s kódem</span>
-              <input type="file" accept="image/*" @change="scanImage" />
-            </label>
-          </div>
-          <form class="stack-sm" @submit.prevent="openInvite(manualCode)">
-            <AppField v-model="manualCode" label="Kód nebo odkaz pozvánky" />
-            <AppButton type="submit" variant="secondary">Otevřít pozvánku</AppButton>
-          </form>
-        </section>
-        <section class="card">
-          <CommunityQrInvite
-            v-if="qrSrc"
-            title="Můj QR kód"
-            :name="profile?.display_name || profile?.username || ''"
-            :handle="`@${profile?.username ?? ''}`"
-            hint="Jakmile si kamarád načte kód a otevře pozvánku, přijde ti žádost o přátelství."
-            :qr-src="qrSrc"
-          />
-          <p v-else-if="qrError" class="danger-text text-body-sm" role="alert">QR kód se nepodařilo vytvořit.</p>
-          <AppField :model-value="inviteUrl" label="Odkaz pozvánky" disabled />
-          <AppButton variant="secondary" :disabled="!inviteUrl" @click="copyLink">{{ copied ? 'Zkopírováno' : 'Zkopírovat odkaz' }}</AppButton>
-          <div aria-live="polite">
-            <AppButton v-if="receivedCount" variant="text" to="/komunita?tab=requests">Příchozí žádosti ({{ receivedCount }})</AppButton>
-          </div>
-        </section>
-      </div>
+          <p v-if="cameraError || scanError" class="danger-text text-body-sm" role="alert">{{ cameraError || scanError }}</p>
+          <AppButton v-if="cameraError" @click="scanCamera">Zkusit znovu</AppButton>
+        </div>
+      </AppDialog>
     </template>
   </div>
 </template>
@@ -295,11 +230,5 @@ onBeforeUnmount(() => {
 .search-account__text {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.app-upload {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
 }
 </style>
