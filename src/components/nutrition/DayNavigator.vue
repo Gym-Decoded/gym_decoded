@@ -25,7 +25,7 @@ defineEmits<{ prev: []; next: [] }>()
     </button>
     <p class="day-navigator__date text-body-sm-semibold" aria-live="polite">
       <AppIcon name="calendar-inactive" :width="13" class="day-navigator__calendar" />
-      <span class="day-navigator__label">{{ label }}</span>
+      <span :key="label" class="day-navigator__label">{{ label }}</span>
     </p>
     <button type="button" class="day-navigator__button" :aria-label="nextLabel" @click="$emit('next')">
       <AppIcon name="arrow-sm" class="day-navigator__arrow day-navigator__arrow--next" />
@@ -77,5 +77,18 @@ defineEmits<{ prev: []; next: [] }>()
   align-items: center;
   gap: var(--space-sm);
   white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .day-navigator__label {
+    animation: day-label-enter 160ms ease-out;
+  }
+
+  @keyframes day-label-enter {
+    from {
+      opacity: 0.5;
+      translate: 0 2px;
+    }
+  }
 }
 </style>

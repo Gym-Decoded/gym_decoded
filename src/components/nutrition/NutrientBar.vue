@@ -47,6 +47,12 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
   border-radius: var(--space-xs);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .nutrient-bar__fill {
+    transition: width 280ms cubic-bezier(.2, .75, .25, 1), background-color 160ms ease-out;
+  }
+}
+
 .nutrient-bar--protein .nutrient-bar__fill {
   background: var(--color-nutrient-proteins);
 }

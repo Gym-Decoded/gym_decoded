@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import WorkoutCard from '../../components/workout/WorkoutCard.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
@@ -31,8 +31,12 @@ const clock = useNow(60_000)
 onMounted(clock.start)
 onBeforeUnmount(clock.stop)
 
-const sorted = computed(() => sortByReadiness(overview.data.value ?? [], clock.now.value))
+const sorted = computed(() =>
+  sortByReadiness(overview.data.value ?? [], clock.now.value)
+    .sort((a, b) => Number(b.is_favorite) - Number(a.is_favorite)),
+)
 const favoriteError = ref<string | null>(null)
+const pendingFavorites = reactive(new Set<number>())
 
 // The overview is a shallow ref, so the row is replaced (not mutated) for the star to re-render at once.
 function setFavoriteLocally(workoutId: number, value: boolean) {
@@ -41,6 +45,8 @@ function setFavoriteLocally(workoutId: number, value: boolean) {
 }
 
 async function toggleFavorite(w: WorkoutOverview, value: boolean) {
+  if (pendingFavorites.has(w.workout_id)) return
+  pendingFavorites.add(w.workout_id)
   favoriteError.value = null
   setFavoriteLocally(w.workout_id, value)
   try {
@@ -48,6 +54,8 @@ async function toggleFavorite(w: WorkoutOverview, value: boolean) {
   } catch (e) {
     setFavoriteLocally(w.workout_id, !value)
     favoriteError.value = errorMessage(e)
+  } finally {
+    pendingFavorites.delete(w.workout_id)
   }
 }
 
@@ -153,6 +161,7 @@ async function confirmDelete() {
             :recovery-days="Math.round(w.recovery_hours / 24)"
             :hours-since-completion="null"
             :favorite="w.is_favorite"
+            :favorite-pending="pendingFavorites.has(w.workout_id)"
             @update:favorite="toggleFavorite(w, $event)"
             @open="router.push(`/trenink/${w.workout_id}`)"
             @overview="router.push(`/trenink/${w.workout_id}`)"

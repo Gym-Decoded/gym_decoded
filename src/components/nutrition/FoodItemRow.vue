@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useId, useTemplateRef, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import FoodImage from './FoodImage.vue'
 import type { FoodItemState } from './types'
@@ -26,6 +27,15 @@ withDefaults(
 )
 
 const emit = defineEmits<{ delete: []; edit: [] }>()
+const actionsId = useId()
+const main = useTemplateRef('main')
+const actions = useTemplateRef('actions')
+
+watch(state, (value) => {
+  if (value === 'default' && actions.value?.contains(document.activeElement)) {
+    main.value?.focus({ preventScroll: true })
+  }
+})
 
 const SWIPE_THRESHOLD = 30
 let startX: number | null = null
@@ -33,11 +43,14 @@ let startX: number | null = null
 let suppressClick = false
 
 function toggle() {
-  if (suppressClick) {
-    suppressClick = false
-    return
-  }
   state.value = state.value === 'swipe' ? 'default' : 'swipe'
+}
+
+function onClickCapture(event: MouseEvent) {
+  if (!suppressClick) return
+  suppressClick = false
+  event.preventDefault()
+  event.stopPropagation()
 }
 
 function remove() {
@@ -73,9 +86,11 @@ function onPointerUp(event: PointerEvent) {
     :class="`food-item-row--${state}`"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
+    @pointercancel="startX = null"
+    @click.capture="onClickCapture"
     @keydown="onKeydown"
   >
-    <button type="button" class="food-item-row__main" :aria-expanded="state === 'swipe'" @click="toggle">
+    <button ref="main" type="button" class="food-item-row__main" :aria-expanded="state === 'swipe'" :aria-controls="actionsId" @click="toggle">
       <FoodImage :src="imageUrl" :size="40" />
       <span class="food-item-row__details">
         <span class="food-item-row__name text-body-sm-semibold">{{ foodName }}</span>
@@ -83,58 +98,56 @@ function onPointerUp(event: PointerEvent) {
       </span>
       <span class="food-item-row__kcal text-body-sm-semibold">{{ kcal }} kcal</span>
     </button>
-    <button
-      v-if="state === 'swipe' && editLabel"
-      type="button"
-      class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
-      :aria-label="`${editLabel} ${foodName}`"
-      @click="emit('edit')"
+    <div
+      :id="actionsId"
+      ref="actions"
+      class="food-item-row__panel"
+      :inert="state !== 'swipe'"
+      :aria-hidden="state !== 'swipe' || undefined"
     >
-      {{ editLabel }}
-    </button>
-    <RouterLink
-      v-if="state === 'swipe' && detailTo"
-      :to="detailTo"
-      class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
-      :aria-label="`Detail ${foodName}`"
-    >
-      Detail
-    </RouterLink>
-    <button
-      v-if="state === 'swipe'"
-      type="button"
-      class="food-item-row__action text-body-sm-semibold"
-      :aria-label="`${deleteLabel} ${foodName}`"
-      @click="remove"
-    >
-      {{ deleteLabel }}
-    </button>
+      <div class="food-item-row__clip">
+        <div class="food-item-row__actions">
+          <button
+            v-if="editLabel"
+            type="button"
+            class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
+            :aria-label="`${editLabel} ${foodName}`"
+            @click="emit('edit')"
+          >
+            {{ editLabel }}
+          </button>
+          <RouterLink
+            v-if="detailTo"
+            :to="detailTo"
+            class="food-item-row__action food-item-row__action--secondary text-body-sm-semibold"
+            :aria-label="`Detail ${foodName}`"
+          >
+            Detail
+          </RouterLink>
+          <button
+            type="button"
+            class="food-item-row__action text-body-sm-semibold"
+            :aria-label="`${deleteLabel} ${foodName}`"
+            @click="remove"
+          >
+            {{ deleteLabel }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .food-item-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
   width: 100%;
-  padding: 12px 0;
+  padding: 12px var(--space-md);
   border-radius: var(--radius-md);
   touch-action: pan-y;
 }
 
 .food-item-row--swipe {
-  padding: var(--space-md);
   background: var(--color-neutral-200);
-}
-
-.food-item-row--swipe:has(.food-item-row__action--secondary) {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.food-item-row--swipe:has(.food-item-row__action--secondary) .food-item-row__main {
-  flex-basis: 100%;
 }
 
 .food-item-row--deleted {
@@ -144,10 +157,9 @@ function onPointerUp(event: PointerEvent) {
 
 .food-item-row__main {
   display: flex;
-  flex: 1 0 0;
   align-items: center;
   gap: var(--space-md);
-  min-width: 0;
+  width: 100%;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -183,18 +195,48 @@ function onPointerUp(event: PointerEvent) {
   white-space: nowrap;
 }
 
+.food-item-row__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+
+.food-item-row--swipe .food-item-row__panel {
+  grid-template-rows: 1fr;
+}
+
+.food-item-row__clip {
+  min-height: 0;
+  overflow: clip;
+}
+
+.food-item-row__actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+  padding-top: var(--space-md);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .food-item-row__panel {
+    transition: grid-template-rows 220ms cubic-bezier(.2, .75, .25, 1);
+  }
+}
+
 .food-item-row__action {
   display: flex;
-  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 71px;
-  padding: var(--space-md);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--space-md) var(--space-sm);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--color-state-danger);
   color: var(--color-white);
   cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: center;
   text-decoration: none;
 }
 
@@ -202,9 +244,13 @@ function onPointerUp(event: PointerEvent) {
   background: var(--color-primary-main);
 }
 
-.food-item-row__main:focus-visible,
-.food-item-row__action:focus-visible {
+.food-item-row__main:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: 2px;
+}
+
+.food-item-row__action:focus-visible {
+  outline: 2px solid var(--color-white);
+  outline-offset: -4px;
 }
 </style>

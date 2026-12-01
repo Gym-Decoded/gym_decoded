@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
 import AppIcon from '../base/AppIcon.vue'
 import WorkoutCardActions from './WorkoutCardActions.vue'
@@ -14,6 +14,7 @@ const props = withDefaults(
     durationEstimate?: string
     calorieEstimate?: string
     showEstimates?: boolean
+    favoritePending?: boolean
     /** Recovery countdown copy; an empty string hides the badge. */
     recovery?: string
     /**
@@ -41,6 +42,14 @@ const props = withDefaults(
 )
 
 const favorite = defineModel<boolean>('favorite', { default: true })
+const favoriteButton = useTemplateRef('favoriteButton')
+
+watch(favorite, async () => {
+  const button = favoriteButton.value
+  if (!button || document.activeElement !== button) return
+  await nextTick()
+  if (button.isConnected && document.activeElement === document.body) button.focus()
+})
 
 const emit = defineEmits<{ open: []; overview: []; edit: []; rename: []; delete: [] }>()
 
@@ -109,12 +118,14 @@ const showRecovery = computed(
         <span class="workout-card__meta text-body-xs">{{ meta }}</span>
       </button>
       <button
+        ref="favoriteButton"
         type="button"
         class="workout-card__favorite"
         :class="{ 'workout-card__favorite--on': favorite }"
         aria-label="Oblíbený trénink"
         :aria-pressed="favorite"
-        @click="favorite = !favorite"
+        :aria-disabled="favoritePending || undefined"
+        @click="!favoritePending && (favorite = !favorite)"
       >
         <AppIcon :name="favorite ? 'star' : 'star-inactive'" />
       </button>

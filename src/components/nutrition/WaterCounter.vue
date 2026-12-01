@@ -129,6 +129,12 @@ function add() {
   opacity: 0.28;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .water-counter__drop {
+    transition: opacity 220ms ease-out;
+  }
+}
+
 .water-counter__hint {
   flex: 1 0 0;
   min-width: 0;

@@ -43,15 +43,17 @@ const ARC_PATH = `M ${73 - OFFSET} ${73 + OFFSET} A ${RADIUS} ${RADIUS} 0 1 1 ${
         aria-hidden="true"
       >
         <path class="kcal-header__track" :d="ARC_PATH" :stroke-width="STROKE" stroke-linecap="round" />
-        <path
-          v-if="percent > 0"
-          class="kcal-header__progress"
-          :d="ARC_PATH"
-          :stroke-width="STROKE"
-          stroke-linecap="round"
-          pathLength="100"
-          :stroke-dasharray="`${percent} 100`"
-        />
+        <Transition name="kcal-header-progress" appear>
+          <path
+            v-if="percent > 0"
+            class="kcal-header__progress"
+            :d="ARC_PATH"
+            :stroke-width="STROKE"
+            stroke-linecap="round"
+            pathLength="100"
+            :stroke-dasharray="`${percent} 100`"
+          />
+        </Transition>
       </svg>
       <KcalStat class="kcal-header__consumed" size="md" :value="consumed" :label="consumedLabel" />
     </div>
@@ -89,6 +91,18 @@ const ARC_PATH = `M ${73 - OFFSET} ${73 + OFFSET} A ${RADIUS} ${RADIUS} 0 1 1 ${
 
 .kcal-header__progress {
   stroke: var(--color-nutrient-kcal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kcal-header__progress {
+    transition: stroke-dasharray 320ms cubic-bezier(.2, .75, .25, 1), opacity 150ms ease-out;
+  }
+
+  .kcal-header-progress-enter-from,
+  .kcal-header-progress-leave-to {
+    stroke-dasharray: 0 100;
+    opacity: 0;
+  }
 }
 
 .kcal-header__consumed {

@@ -139,9 +139,21 @@ const calendarModel = computed({
   set: (value: string) => goTo(value),
 })
 
-function toggleCalendar() {
-  if (!calendarOpen.value) calendarMonth.value = day.value
-  calendarOpen.value = !calendarOpen.value
+let calendarTrigger: HTMLButtonElement | null = null
+
+function closeCalendar() {
+  calendarTrigger?.focus({ preventScroll: true })
+  calendarOpen.value = false
+}
+
+function toggleCalendar(event: MouseEvent) {
+  if (calendarOpen.value) {
+    closeCalendar()
+    return
+  }
+  calendarTrigger = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+  calendarMonth.value = day.value
+  calendarOpen.value = true
 }
 
 // Deferred deletion with undo (#12): the row disappears at once, the server call follows after 5 s.
@@ -412,27 +424,32 @@ function openActivity(item: ActivityItem) {
 
 <template>
   <div class="stack diary">
-    <HomeHeader
-      :title="profile?.display_name ? `Ahoj, ${profile.display_name}` : 'Deník'"
-      :week="week"
-      :streak-days="activity?.current_streak ?? 0"
-      :day-picker-expanded="calendarOpen"
-      account-label="Nastavení účtu"
-      :avatar-url="profile?.avatar_url"
-      :account-name="profile?.display_name || profile?.username"
-      @pick-day="toggleCalendar"
-      @select-day="goTo"
-      @open-account="router.push('/nastaveni')"
-    />
-
-    <DiaryMonthCalendar
-      v-if="calendarOpen"
-      v-model="calendarModel"
-      v-model:month="calendarMonth"
-      :today="today()"
-      :logged-days="calendar.data.value ?? []"
-      @close="calendarOpen = false"
-    />
+    <div>
+      <HomeHeader
+        :title="profile?.display_name ? `Ahoj, ${profile.display_name}` : 'Deník'"
+        :week="week"
+        :streak-days="activity?.current_streak ?? 0"
+        :day-picker-expanded="calendarOpen"
+        account-label="Nastavení účtu"
+        :avatar-url="profile?.avatar_url"
+        :account-name="profile?.display_name || profile?.username"
+        @pick-day="toggleCalendar"
+        @select-day="goTo"
+        @open-account="router.push('/nastaveni')"
+      />
+      <div class="diary__calendar" :class="{ 'diary__calendar--open': calendarOpen }" :inert="!calendarOpen" :aria-hidden="!calendarOpen || undefined">
+        <div class="diary__calendar-clip">
+          <DiaryMonthCalendar
+            v-model="calendarModel"
+            v-model:month="calendarMonth"
+            class="diary__calendar-content"
+            :today="today()"
+            :logged-days="calendar.data.value ?? []"
+            @close="closeCalendar"
+          />
+        </div>
+      </div>
+    </div>
 
     <div class="row-between">
       <DayNavigator :label="relativeDayLabel(day, today())" prev-label="Předchozí den" next-label="Další den" @prev="goTo(addDays(day, -1))" @next="goTo(addDays(day, 1))" />
@@ -525,6 +542,32 @@ function openActivity(item: ActivityItem) {
 </template>
 
 <style scoped>
+.diary__calendar {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.diary__calendar--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.diary__calendar-clip {
+  min-height: 0;
+  overflow: clip;
+}
+
+.diary__calendar-content {
+  margin-top: var(--space-lg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .diary__calendar {
+    transition: grid-template-rows 220ms cubic-bezier(.2, .75, .25, 1), opacity 150ms ease-out;
+  }
+}
+
 .diary__macros {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
