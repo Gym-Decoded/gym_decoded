@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test'
+import { indexablePages } from '../src/seo/pages'
+
+const origin = 'https://gym-decoded.example'
+
+test('public pages are discoverable and contain their unique content without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  try {
+    const page = await context.newPage()
+    const map = await context.request.get('/sitemap.xml')
+    expect(map.status()).toBe(200)
+    const locations = (await map.text()).match(/(?<=<loc>).*?(?=<\/loc>)/g)
+    expect(locations).toEqual(indexablePages.map(({ path }) => new URL(path, origin).href))
+
+    const robots = await context.request.get('/robots.txt')
+    expect(robots.status()).toBe(200)
+    expect(await robots.text()).toContain(`Sitemap: ${origin}/sitemap.xml`)
+
+    for (const entry of indexablePages) {
+      expect((await page.goto(entry.path))?.status()).toBe(200)
+      const canonical = new URL(entry.path, origin).href
+      await expect(page).toHaveTitle(entry.title)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', entry.description)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow/)
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
+      await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical)
+      const graph = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
+      expect(graph['@graph']).toContainEqual(expect.objectContaining({ '@type': 'WebPage', url: canonical }))
+    }
+
+    await expect(page.getByRole('link', { name: 'Open Database License (ODbL)' })).toBeVisible()
+    const image = await context.request.get('/seo/gym-decoded-share.jpg')
+    expect(image.ok()).toBe(true)
+    expect(image.headers()['content-type']).toContain('image/jpeg')
+  } finally {
+    await context.close()
+  }
+})
+
+test('private routes send noindex, duplicates redirect and missing paths return 404', async ({ request }) => {
+  for (const path of ['/vitej', '/prihlaseni?redirect=/denik', '/denik', '/obchod/produkt/tricko-core', '/trenink/historie/42']) {
+    const response = await request.get(path)
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toMatch(/<meta[^>]+name="robots"[^>]+content="noindex"/)
+    expect(html).not.toContain('rel="canonical"')
+  }
+
+  const alias = await request.get('/funkce/kaloricky-denik/?ref=test', { maxRedirects: 0 })
+  expect(alias.status()).toBe(308)
+  expect(alias.headers().location).toBe('/funkce/kaloricky-denik?ref=test')
+
+  for (const path of ['/nenalezena', '/funkce/nenalezena', '/trenink/historie/abc']) {
+    const response = await request.get(path)
+    expect(response.status()).toBe(404)
+    expect(await response.text()).toContain('Stránka nenalezena')
+  }
+})

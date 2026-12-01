@@ -8,6 +8,7 @@ import { useLoader } from '../lib/mutation'
 import { formatDate } from '../lib/dates'
 import { useSession } from '../lib/session'
 import { STATUS_URL, SUPPORT_EMAIL } from '../lib/config'
+import sources from '../seo/about-sources.html?raw'
 import { getLegalDocuments } from '../lib/api/settings'
 
 const route = useRoute()
@@ -39,39 +40,19 @@ watch(
 </script>
 
 <template>
-  <main id="main" class="about">
+  <a class="about__skip" href="#main">Přejít na obsah</a>
+  <main id="main" class="about" tabindex="-1">
     <header class="row-between">
-      <RouterLink :to="session ? '/denik' : '/prihlaseni'" aria-label="Gym Decoded – domů"><BrandHorizontal /></RouterLink>
+      <a :href="session ? '/denik' : '/'" aria-label="Gym Decoded – domů"><BrandHorizontal /></a>
       <AppButton variant="secondary" :to="session ? '/nastaveni' : '/prihlaseni'">{{ session ? 'Zpět do aplikace' : 'Přihlásit se' }}</AppButton>
     </header>
+    <nav class="about__breadcrumbs text-body-sm" aria-label="Drobečková navigace">
+      <a href="/">Domů</a>
+      <span aria-current="page">O aplikaci</span>
+    </nav>
     <h1 class="text-heading-sm-m">O aplikaci a zdroje dat</h1>
 
-    <section id="zdroje" class="card stack-sm" aria-labelledby="sources-heading">
-      <h2 id="sources-heading" class="text-body-lg-semibold">Databáze potravin</h2>
-      <p class="text-body-sm">
-        Katalog potravin vychází z databáze <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a>,
-        kterou tvoří komunita přispěvatelů. Databáze je dostupná pod licencí
-        <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">Open Database License (ODbL)</a>,
-        jednotlivé záznamy pod licencí
-        <a href="https://opendatacommons.org/licenses/dbcl/1-0/" target="_blank" rel="noopener noreferrer">Database Contents License</a>.
-        Fotografie produktů jsou pod licencí
-        <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>.
-      </p>
-      <p class="text-body-sm">
-        Gym Decoded používá výběr produktů prodávaných v Česku a na Slovensku s upravenými nutričními hodnotami a porcemi. Tato odvozená
-        databáze je dostupná pod stejnou licencí ODbL. U produktů z Open Food Facts najdeš odkaz na původní záznam.
-      </p>
-      <p class="text-body-sm">
-        Obecné potraviny čerpají také z referenční tabulky
-        <a href="https://doi.org/10.5281/zenodo.17550133" target="_blank" rel="noopener noreferrer">Anses. 2025. Ciqual French food composition table.</a>
-        Hodnoty jsou vztažené ke 100 g jedlé části. Data jsou dostupná pod licencí
-        <a href="https://ciqual.anses.fr/cms/en/node/22" target="_blank" rel="noopener noreferrer">Licence Ouverte 2.0</a>.
-      </p>
-      <p class="text-body-sm">
-        Údaje v katalogu nemusí být úplné ani přesné. Vlastní potraviny a záznamy v deníku jsou soukromé, nejsou součástí katalogu a nikam se
-        nepublikují.
-      </p>
-    </section>
+    <div v-html="sources" />
 
     <PageState :loading="docs.loading.value && !docs.data.value" :error="docs.error.value" @retry="docs.reload">
       <section v-for="s in SECTIONS" :id="s.anchor" :key="s.kind" class="card stack-sm" :aria-labelledby="`${s.anchor}-heading`">
@@ -84,7 +65,7 @@ watch(
       </section>
     </PageState>
 
-    <section class="card stack-sm text-body-sm" aria-label="Kontakt">
+    <section v-if="SUPPORT_EMAIL || STATUS_URL" class="card stack-sm text-body-sm" aria-label="Kontakt">
       <p v-if="SUPPORT_EMAIL">Kontakt: <a :href="`mailto:${SUPPORT_EMAIL}`">{{ SUPPORT_EMAIL }}</a></p>
       <p v-if="STATUS_URL"><a :href="STATUS_URL" target="_blank" rel="noopener noreferrer">Stav služby</a></p>
     </section>
@@ -103,5 +84,34 @@ watch(
 
 .legal-text {
   white-space: pre-wrap;
+}
+
+.about__breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.about__breadcrumbs span::before {
+  margin-inline-end: var(--space-md);
+  content: '/' / '';
+}
+
+.about__skip {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-md);
+  left: var(--space-md);
+  padding: var(--space-md);
+  background: var(--color-white);
+  transform: translateY(calc(-100% - var(--space-lg)));
+}
+
+.about__skip:focus {
+  transform: none;
+}
+
+.about :deep(section[id]) {
+  scroll-margin-top: var(--space-lg);
 }
 </style>

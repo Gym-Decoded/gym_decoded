@@ -3,11 +3,13 @@ import path from 'node:path'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import vue from '@vitejs/plugin-vue'
 import { playwright } from '@vitest/browser-playwright'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { seoBuild } from './scripts/seo-build.ts'
+import { getSiteOrigin } from './src/seo/head.ts'
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [vue()],
+export default defineConfig(({ command, mode }) => ({
+  plugins: [vue(), seoBuild(command === 'build' ? getSiteOrigin(loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL) : undefined)],
   test: {
     coverage: {
       include: ['src/**/*.{ts,vue}'],
@@ -56,4 +58,4 @@ export default defineConfig({
       },
     ],
   },
-})
+}))

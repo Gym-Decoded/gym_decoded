@@ -5,6 +5,8 @@ import { admin, expectAccessible, latestMail, login, readyUser, sql } from './he
 test.describe('account and onboarding (#3, #4, #7)', () => {
   test('private pages redirect to sign-in and unknown paths show 404', async ({ page }) => {
     await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Kalorický a tréninkový deník' })).toBeVisible()
+    await page.getByRole('link', { name: 'Otevřít aplikaci' }).click()
     await expect(page).toHaveURL(/\/vitej$/)
     await expect(page.getByRole('link', { name: 'Vytvořit účet zdarma' })).toBeVisible()
     await page.getByRole('button', { name: 'Snímek 3 ze 3' }).click()
@@ -18,7 +20,8 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
     await expect(page.getByRole('heading', { name: 'Přihlášení' })).toBeVisible()
     await expectAccessible(page)
 
-    await page.goto('/neexistuje')
+    const notFound = await page.goto('/neexistuje')
+    expect(notFound?.status()).toBe(404)
     await expect(page.getByRole('heading', { name: 'Stránka nenalezena' })).toBeVisible()
 
     await page.goto('/o-aplikaci#zdroje')

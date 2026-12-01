@@ -10,6 +10,7 @@ které v repozitáři nejsou; zbytek je ověřený v lokálním/CI prostředí.
 | `VITE_SUPABASE_URL` | URL API (`https://supabase.gymdecoded.com`, lokálně `http://127.0.0.1:54321`) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable klíč (veřejný); **nikdy** secret / service role |
 | `VITE_APP_URL` | veřejná adresa aplikace (pozvánky, QR) |
+| `VITE_SITE_URL` | produkční HTTPS adresa webu bez cesty, parametrů a fragmentu. Zapíná indexaci, kanonické URL, sitemapu a náhledy pro sdílení |
 | `VITE_SUPPORT_EMAIL`, `VITE_STATUS_URL` | kontakt podpory a status stránka (zobrazí se v Nastavení a chybových stavech) |
 | `VITE_AUTH_GOOGLE` | `true` až po zapnutí Google v Supabase Auth (#6) |
 | `VITE_AUTH_APPLE` | `true` až po zapnutí Apple v Supabase Auth (#6); do té doby se tlačítko z Figmy nezobrazuje |
@@ -36,16 +37,34 @@ Rollback: migrace jsou dopředné. Při chybě se nasadí opravná migrace; obno
 
 ### Frontend
 
-`npm run build` vytvoří statický `dist/`. Hosting musí mít SPA fallback (všechny cesty → `index.html`), HTTPS a
-hlavičky `Cache-Control: no-cache` pro `index.html`. Příklad nginx:
+`npm run build` vytvoří statický `dist/`. Titulní stránka, tři stránky funkcí a stránka O aplikaci mají vlastní HTML.
+Platné cesty aplikace obsluhuje `app.html`. Neznámé cesty vracejí stav 404 s dokumentem `404.html`.
+Pro nginx vlož do stávajícího HTTPS bloku `server` tyto direktivy a uprav cestu k vydání:
 
 ```nginx
-location / { try_files $uri /index.html; }
-location /assets/ { add_header Cache-Control "public, max-age=31536000, immutable"; }
+root /srv/gym-decoded/dist;
+add_header Cache-Control "no-cache";
+include /srv/gym-decoded/dist/seo-nginx.conf;
 ```
+
+Vygenerovaný soubor nahrazuje původní obecný SPA fallback. Na jiném hostingu nastav stejná pravidla podle
+`seo-nginx.conf` a použij je také pro `robots.txt`, `sitemap.xml` a přesměrování alternativních adres veřejných stránek.
+Po vydání ověř konfiguraci přes `nginx -t`. Hostitelská přesměrování z HTTP a případných alternativních domén směřuj
+trvale na stejnou HTTPS adresu jako v `VITE_SITE_URL`.
 
 **[vlastník]** Zvolit hosting a doménu, nastavit v Supabase Auth `SITE_URL` a povolené redirecty
 (`https://<app>/potvrzeni`, `/nove-heslo`, `/nastaveni/ucet`), pak spustit smoke test prvního načtení.
+
+### Indexace a Search Console
+
+1. Pro produkční build nastav `VITE_SITE_URL` na skutečný veřejný HTTPS origin. Při prázdné hodnotě build
+   nastaví `noindex` a sitemapu nevygeneruje. Prázdnou hodnotu používej lokálně a na náhledech.
+2. Na produkční doméně ověř stav 200 pro `/`, všechny adresy z `/sitemap.xml`, `/robots.txt` a obrázek pro sdílení.
+   Zkontroluj shodu kanonických URL se sitemapou, `noindex` v HTML přihlášení a aplikace, stav 308 u koncového
+   lomítka veřejné stránky a stav 404 u neexistující adresy.
+3. **[vlastník]** Ověř doménu v [Google Search Console](https://search.google.com/search-console), odešli
+   `/sitemap.xml` a zkontroluj titulní stránku pomocí kontroly URL. Po získání dat sleduj indexaci, výkon vyhledávání
+   a Core Web Vitals.
 
 ### Edge Functions a plánované úlohy
 

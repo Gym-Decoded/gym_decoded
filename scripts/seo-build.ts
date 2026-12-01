@@ -1,0 +1,147 @@
+import { readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Plugin } from 'vite'
+import { paths } from '../src/router/paths.ts'
+import { about, features, home, indexablePages } from '../src/seo/pages.ts'
+import { escapeHtml, renderAbout, renderFeature, renderHome, renderNotFound } from './public-pages.ts'
+
+const appFile = 'app.html'
+const notFound = renderNotFound()
+const publicFiles = new Map(indexablePages.map(({ path }) => [
+  path,
+  path === '/' ? 'index.html' : `${path.slice(1)}/index.html`,
+]))
+
+const appRoutes = Object.values(paths).filter((path) => path !== paths.about).map((path) => {
+  const absolute = path.startsWith('/') ? path : '/' + path
+  return absolute.replace(/:\w+(?:\(([^)]+)\))?/g, (_, pattern: string | undefined) =>
+    pattern ? pattern.replaceAll('\\d', '[0-9]') : '[^/]+')
+})
+const appRoutePattern = `^(?:${appRoutes.join('|')})/?$`
+const appRoute = new RegExp(appRoutePattern, 'i')
+
+function publicRedirect(path: string) {
+  const withoutIndex = path.replace(/\/index\.html$/, '/')
+  const normalized = withoutIndex.replace(/\/+$/, '') || '/'
+  return normalized !== path && publicFiles.has(normalized) ? normalized : undefined
+}
+
+function robots(origin?: string) {
+  const sitemap = origin ? `\nSitemap: ${new URL('/sitemap.xml', origin).href}\n` : ''
+  return 'User-agent: *\nAllow: /\n' + sitemap
+}
+
+function sitemap(origin: string) {
+  const urls = indexablePages.map(({ path }) => `  <url><loc>${escapeHtml(new URL(path, origin).href)}</loc></url>`)
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + urls.join('\n') + '\n</urlset>\n'
+}
+
+function nginxRoutes() {
+  const pageLocations = [...publicFiles].flatMap(([path, file]) => [
+    `location = ${path} { try_files /${file} =404; }`,
+    `location = /${file} { return 308 ${path}$is_args$args; }`,
+    ...(path === '/' ? [] : [`location = ${path}/ { return 308 ${path}$is_args$args; }`]),
+  ])
+  return [
+    '# Include inside the HTTPS server block with its root set to this build directory.',
+    ...pageLocations,
+    `location ~* "${appRoutePattern}" { try_files /${appFile} =404; }`,
+    'location = /robots.txt { try_files $uri =404; }',
+    'location = /sitemap.xml { try_files $uri =404; }',
+    'location = /favicon.svg { try_files $uri =404; }',
+    'location ^~ /assets/ { try_files $uri =404; add_header Cache-Control "public, max-age=31536000, immutable"; }',
+    'location ^~ /seo/ { try_files $uri =404; add_header Cache-Control "public, max-age=86400"; }',
+    'error_page 404 /404.html;',
+    'location = /404.html { internal; }',
+    'location / { return 404; }',
+    '',
+  ].join('\n')
+}
+
+function send(request: IncomingMessage, response: ServerResponse, body: string, type = 'text/html', status = 200) {
+  response.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache' })
+  response.end(request.method === 'HEAD' ? undefined : body)
+}
+
+function redirect(response: ServerResponse, location: string) {
+  response.writeHead(308, { Location: location })
+  response.end()
+}
+
+export function seoBuild(origin?: string): Plugin {
+  const staticPages = new Map([
+    [home.path, renderHome(origin)],
+    ...features.map((feature) => [feature.path, renderFeature(feature, origin)] as const),
+  ])
+  const readSources = (root: string) => readFileSync(resolve(root, 'src/seo/about-sources.html'), 'utf8')
+  let projectRoot: string
+
+  return {
+    name: 'gym-decoded-seo',
+    configResolved(config) {
+      projectRoot = config.root
+    },
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const index = bundle['index.html']
+        if (index?.type !== 'asset') return
+
+        const shell = String(index.source)
+        this.emitFile({ type: 'asset', fileName: appFile, source: shell })
+        index.source = staticPages.get(home.path)!
+        for (const feature of features) {
+          this.emitFile({ type: 'asset', fileName: publicFiles.get(feature.path)!, source: staticPages.get(feature.path)! })
+        }
+        this.emitFile({ type: 'asset', fileName: publicFiles.get(about.path)!, source: renderAbout(shell, readSources(projectRoot), origin) })
+        this.emitFile({ type: 'asset', fileName: '404.html', source: notFound })
+        this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots(origin) })
+        this.emitFile({ type: 'asset', fileName: 'seo-nginx.conf', source: nginxRoutes() })
+        if (origin) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap(origin) })
+      },
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return next()
+        const { pathname, search } = new URL(request.url ?? '/', 'http://localhost')
+        const canonical = publicRedirect(pathname)
+        if (canonical) return redirect(response, canonical + search)
+        const page = staticPages.get(pathname)
+        if (page) return send(request, response, page)
+        if (pathname === '/robots.txt') return send(request, response, robots(), 'text/plain')
+        if (pathname !== about.path) return next()
+
+        const shell = readFileSync(resolve(projectRoot, 'index.html'), 'utf8')
+        void server.transformIndexHtml(pathname, shell, request.url).then(
+          (html) => send(request, response, renderAbout(html, readSources(projectRoot))),
+          next,
+        )
+      })
+    },
+    configurePreviewServer(server) {
+      const outDir = resolve(server.config.root, server.config.build.outDir)
+      server.middlewares.use((request, response, next) => {
+        if (request.method !== 'GET' && request.method !== 'HEAD') return next()
+        const { pathname, search } = new URL(request.url ?? '/', 'http://localhost')
+        const canonical = publicRedirect(pathname)
+        if (canonical) return redirect(response, canonical + search)
+
+        const file = publicFiles.get(pathname) ?? (appRoute.test(pathname) ? appFile : undefined)
+        if (file) {
+          request.url = '/' + file
+          response.setHeader('Cache-Control', 'no-cache')
+        } else if (pathname === '/robots.txt' || pathname === '/sitemap.xml' || pathname === '/favicon.svg'
+          || pathname.startsWith('/assets/') || pathname.startsWith('/seo/')) {
+          // A missing file must not fall through to Vite's default SPA fallback.
+          const asset = resolve(outDir, '.' + pathname)
+          if (!statSync(asset, { throwIfNoEntry: false })?.isFile()) return send(request, response, notFound, 'text/html', 404)
+        } else {
+          return send(request, response, notFound, 'text/html', 404)
+        }
+        next()
+      })
+    },
+  }
+}

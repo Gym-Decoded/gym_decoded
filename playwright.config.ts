@@ -31,6 +31,11 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
     // Process variables override .env.local, so the bundle never points at production.
-    env: { VITE_SUPABASE_URL: SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY, VITE_SUPPORT_EMAIL: 'podpora@example.test' },
+    env: {
+      VITE_SUPABASE_URL: SUPABASE_URL,
+      VITE_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+      VITE_SUPPORT_EMAIL: 'podpora@example.test',
+      VITE_SITE_URL: 'https://gym-decoded.example',
+    },
   },
 })

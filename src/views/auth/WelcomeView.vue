@@ -18,7 +18,7 @@ const route = useRoute()
       <AuthButton label="Vytvořit účet zdarma" :to="{ path: '/registrace', query: route.query }" />
       <AuthButton label="Přihlásit se" variant="text" :to="{ path: '/prihlaseni', query: route.query }" />
     </div>
-    <p class="welcome__footer text-body-xs">Gym Decoded</p>
+    <a class="welcome__footer text-body-xs" href="/">O aplikaci Gym Decoded</a>
   </AuthLayout>
 </template>
 
