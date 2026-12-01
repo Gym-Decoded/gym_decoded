@@ -2,7 +2,7 @@
 import { computed, useId, useTemplateRef } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import NutrientBar from './NutrientBar.vue'
-import { isOverGoalThreshold, type Macro, type MacroDetailGroup } from './types'
+import { isOverGoalThreshold, type Macro, type MacroDetailGroup, type MacroDetailItem } from './types'
 
 const expanded = defineModel<boolean>('expanded', { default: false })
 
@@ -75,6 +75,10 @@ const columnCells = computed(() =>
   ),
 )
 const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.fullWidth) : props.groups))
+
+function detailAmount({ current, goal }: MacroDetailItem) {
+  return goal === null ? String(current) : `${current} / ${goal}`
+}
 </script>
 
 <template>
@@ -104,8 +108,8 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
                 :style="{ gridColumn: cell.column, gridRow: cell.row }"
               >
                 <span class="macro-details__item-label text-body-xs">{{ cell.item.label }}</span>
-                <NutrientBar class="macro-details__cell-bar" :macro="cell.macro" :current="cell.item.current" :goal="cell.item.goal" :label="cell.item.label" />
-                <span class="macro-details__item-amount text-body-xs-semibold">{{ cell.item.current }} / {{ cell.item.goal }} {{ unit }}</span>
+                <NutrientBar v-if="cell.item.goal !== null" class="macro-details__cell-bar" :macro="cell.macro" :current="cell.item.current" :goal="cell.item.goal" :label="cell.item.label" />
+                <span class="macro-details__item-amount text-body-xs-semibold">{{ detailAmount(cell.item) }} {{ unit }}</span>
               </div>
             </div>
             <template v-for="group in listGroups" :key="group.title">
@@ -119,10 +123,10 @@ const listGroups = computed(() => (props.columns ? props.groups.filter((g) => g.
                 <div class="macro-details__item-row text-body-xs">
                   <span class="macro-details__item-label">{{ item.label }}</span>
                   <span class="macro-details__item-amount text-body-xs-semibold">
-                    {{ item.current }} / {{ item.goal }} {{ unit }}
+                    {{ detailAmount(item) }} {{ unit }}
                   </span>
                 </div>
-                <NutrientBar :macro="group.macro" :current="item.current" :goal="item.goal" :label="item.label" />
+                <NutrientBar v-if="item.goal !== null" :macro="group.macro" :current="item.current" :goal="item.goal" :label="item.label" />
               </div>
             </template>
             <slot name="additional" />

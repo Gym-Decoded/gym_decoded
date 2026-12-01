@@ -80,8 +80,10 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
   test('opens the logged food detail and persists deletion across an immediate reload', async ({ page }) => {
     const user = await readyUser('diary-detail-e2e')
     const day = '2026-01-21'
+    const target = await user.client.from('nutrition_targets').update({ energy_kcal: 2400 }).eq('user_id', user.id)
+    expect(target.error).toBeNull()
     const { data: food, error: foodError } = await user.client.from('foods').insert({
-      name: 'Banán', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 87.6, proteins: 1.06, 'vitamin-c': 7.16 },
+      name: 'Banán', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 87.6, proteins: 1.06, sugars: 10, 'vitamin-c': 7.16 },
     }).select('id').single()
     expect(foodError).toBeNull()
     const { data: portion, error: portionError } = await user.client.from('food_portions').insert({
@@ -94,6 +96,11 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     })
     expect(logged.error).toBeNull()
     await login(page, user, `/denik?den=${day}`)
+
+    const incompleteNotice = page.getByText('1 položka nemá úplné nutriční údaje')
+    await expect(incompleteNotice).toBeVisible()
+    await page.getByRole('button', { name: 'Zobrazit podrobnosti' }).click()
+    await expect(page.getByText('3.3 / 60 g', { exact: true })).toBeVisible()
 
     const snacks = page.getByRole('region', { name: 'Svačiny' })
     const banana = snacks.getByRole('button', { name: /^Banán/ })
@@ -111,6 +118,9 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await page.reload()
 
     await expect(snacks.getByText('Co si dáš ke svačině?')).toBeVisible()
+    await expect(incompleteNotice).toHaveCount(0)
+    await page.getByRole('button', { name: 'Zobrazit podrobnosti' }).click()
+    await expect(page.getByText('0 / 60 g', { exact: true })).toBeVisible()
     expect(await sql('select id from public.food_log_entries where user_id = $1', [user.id])).toEqual([])
   })
 

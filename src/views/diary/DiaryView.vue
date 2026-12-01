@@ -297,10 +297,20 @@ const detailGroups = computed<MacroDetailGroup[]>(() => {
   const t = totals.value
   if (!t) return []
   const g = target.value
+  // Use the same defaults as suggest_nutrition_targets when a saved target omits these values.
   return [
-    { macro: 'carb', title: 'Sacharidy', items: [{ label: 'Cukry', current: t.sugars_g, goal: g?.sugars_g ?? 0 }, { label: 'Vláknina', current: t.fiber_g, goal: g?.fiber_g ?? 0 }] },
-    { macro: 'fat', title: 'Tuky', items: [{ label: 'Nasycené mastné kyseliny', current: t.saturated_fat_g, goal: g?.saturated_fat_g ?? 0 }] },
-    { macro: 'protein', title: 'Další', fullWidth: true, items: [{ label: 'Sůl', current: t.salt_g, goal: g?.salt_g ?? 0 }] },
+    {
+      macro: 'carb', title: 'Sacharidy', items: [
+        { label: 'Cukry', current: t.sugars_g, goal: g ? g.sugars_g ?? Math.round(g.energy_kcal * 0.1 / 4) : null },
+        { label: 'Vláknina', current: t.fiber_g, goal: g ? g.fiber_g ?? Math.round(g.energy_kcal / 1000 * 14) : null },
+      ],
+    },
+    {
+      macro: 'fat', title: 'Tuky', items: [
+        { label: 'Nasycené mastné kyseliny', current: t.saturated_fat_g, goal: g ? g.saturated_fat_g ?? Math.round(g.energy_kcal * 0.1 / 9) : null },
+      ],
+    },
+    { macro: 'protein', title: 'Další', fullWidth: true, items: [{ label: 'Sůl', current: t.salt_g, goal: g ? g.salt_g ?? 5 : null }] },
   ]
 })
 const detailsExpanded = ref(false)

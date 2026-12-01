@@ -1,7 +1,7 @@
 -- Gym Decoded – repeatable Open Food Facts catalogue import (#38, #41).
 --
 -- Loads only functions and staging tables into the private food_import schema; running this file
--- changes no catalogue data. Requires migration 20261120193814_catalog_contract (import_runs, roles).
+-- changes no catalogue data. Requires migrations through 20261126210911_energy_drinks_and_catalogue_photos.
 -- Run as the VPS owner or as gym_catalog_importer with psql, never from the browser or the API.
 --
 -- Source: the OFF JSONL dump (https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz,
@@ -123,30 +123,6 @@ begin
 
   return v_out;
 end
-$$;
-
-create or replace function food_import.off_image_url(p_data jsonb)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  with front as (
-    select key as lang, value ->> 'rev' as rev
-    from jsonb_each(coalesce(p_data -> 'images' -> 'selected' -> 'front', '{}'::jsonb))
-    order by (key = coalesce(p_data ->> 'lang', 'cs')) desc, (key = 'cs') desc, key
-    limit 1
-  ),
-  code as (
-    select case
-      when char_length(p_data ->> 'code') > 8 then
-        regexp_replace(lpad(p_data ->> 'code', 13, '0'), '^(\d{3})(\d{3})(\d{3})(\d+)$', '\1/\2/\3/\4')
-      else p_data ->> 'code'
-    end as path
-  )
-  select 'https://images.openfoodfacts.org/images/products/' || code.path || '/front_' || front.lang || '.' || front.rev || '.400.jpg'
-  from front, code
-  where front.rev ~ '^\d+$'
 $$;
 
 create or replace function food_import.format_amount(p_value numeric)
@@ -344,7 +320,7 @@ begin
   on conflict do nothing;
 
   with upserted as (
-    insert into public.foods (
+    insert into public.foods as food (
       source, source_ref, owner_id, barcode, name, brand, kind, base_unit, quantity_text, image_url,
       categories, nutrition_prepared, alcohol_vol_percent, nutrients, popularity, import_run_id, retired_at
     )
@@ -363,7 +339,8 @@ begin
     where c.reject_reason is null
     on conflict (source, source_ref) do update set
       barcode = excluded.barcode, name = excluded.name, brand = excluded.brand, kind = excluded.kind,
-      base_unit = excluded.base_unit, quantity_text = excluded.quantity_text, image_url = excluded.image_url,
+      base_unit = excluded.base_unit, quantity_text = excluded.quantity_text,
+      image_url = coalesce(excluded.image_url, food.image_url),
       categories = excluded.categories, nutrition_prepared = excluded.nutrition_prepared,
       alcohol_vol_percent = excluded.alcohol_vol_percent, nutrients = excluded.nutrients,
       popularity = excluded.popularity, import_run_id = excluded.import_run_id, retired_at = null
@@ -421,7 +398,9 @@ begin
         else '1 kus (' || food_import.format_amount(v.quantity) || ' ' || v.unit || ')'
       end,
       v.quantity, left(v.source_label, 120),
-      row_number() over (partition by v.food_id order by v.sort) = 1 and not (v.kind = 'package' and v.quantity > 1000),
+      row_number() over (partition by v.food_id order by v.sort) = 1
+        and not (v.kind = 'package' and v.quantity > 1000)
+        and not exists (select from public.food_portions p where p.food_id = v.food_id and p.is_default),
       v.sort
     from valid v
     on conflict (food_id, kind, quantity) do update set label = excluded.label, source_label = excluded.source_label

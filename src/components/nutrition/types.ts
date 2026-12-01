@@ -25,7 +25,7 @@ export interface DiaryDay {
 export interface MacroDetailItem {
   label: string
   current: number
-  goal: number
+  goal: number | null
 }
 
 export interface MacroDetailGroup {
@@ -49,6 +49,6 @@ export function progressPercent(current: number, goal: number): number {
 }
 
 /** Flags a positive goal exceeded by 20% or more. */
-export function isOverGoalThreshold(current: number, goal: number): boolean {
-  return goal > 0 && current / goal >= 1.2 - Number.EPSILON
+export function isOverGoalThreshold(current: number, goal: number | null): boolean {
+  return goal !== null && goal > 0 && current / goal >= 1.2 - Number.EPSILON
 }
