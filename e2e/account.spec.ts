@@ -128,11 +128,20 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
     expect(data!.terms_accepted_at).toBeTruthy()
   })
 
-  test('signs out and protects pages again', async ({ page }) => {
+  test('opens the diary from home when signed in and protects pages after sign-out', async ({ page }) => {
     const user = await readyUser('signout')
     await login(page, user, '/nastaveni')
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/denik$/)
+    await expect(page.getByRole('button', { name: 'Nastavení účtu' })).toBeVisible()
+
+    await page.goto('/nastaveni')
     await page.getByRole('button', { name: 'Odhlásit se' }).click()
     await expect(page).toHaveURL(/\/prihlaseni/)
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Kalorický a tréninkový deník' })).toBeVisible()
+    await expect(page).toHaveURL('/')
+
     await page.goto('/denik')
     await expect(page).toHaveURL(/\/vitej$/)
     await page.goto('/trenink')

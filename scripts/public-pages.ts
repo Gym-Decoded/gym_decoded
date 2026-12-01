@@ -45,7 +45,7 @@ function actions() {
   </div>`
 }
 
-function renderDocument(body: string, head: string) {
+function renderDocument(body: string, head: string, sessionScript?: string) {
   return `<!doctype html>
 <html lang="cs">
   <head>
@@ -56,7 +56,7 @@ function renderDocument(body: string, head: string) {
     <link rel="icon" href="/seo/icon-96.png" type="image/png" sizes="96x96">
     <link rel="apple-touch-icon" href="/seo/apple-touch-icon.png">
     ${head}
-    ${publicStyles}
+    ${publicStyles}${sessionScript ? `\n    <script type="module" src="${escapeHtml(sessionScript)}"></script>` : ''}
   </head>
   <body class="public-site">
     <a class="site-skip" href="#main">Přejít na obsah</a>
@@ -79,7 +79,7 @@ function renderDocument(body: string, head: string) {
 </html>\n`
 }
 
-export function renderHome(origin?: string) {
+export function renderHome(sessionScript: string, origin?: string) {
   return renderDocument(`
     <main id="main" class="site-width" tabindex="-1">
       <section class="site-hero">
@@ -107,7 +107,7 @@ export function renderHome(origin?: string) {
         </ol>
         <p>Účet si můžeš vytvořit zdarma a aplikaci otevřít v prohlížeči na mobilu i počítači.</p>
       </section>
-    </main>`, renderHead(home, origin))
+    </main>`, renderHead(home, origin), sessionScript)
 }
 
 export function renderFeature(feature: (typeof features)[number], origin?: string) {

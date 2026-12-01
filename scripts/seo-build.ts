@@ -7,6 +7,7 @@ import { about, features, home, indexablePages } from '../src/seo/pages.ts'
 import { escapeHtml, renderAbout, renderFeature, renderHome, renderNotFound } from './public-pages.ts'
 
 const appFile = 'app.html'
+const homeSessionEntry = '/src/seo/home-session.ts'
 const notFound = renderNotFound()
 const publicFiles = new Map(indexablePages.map(({ path }) => [
   path,
@@ -71,17 +72,23 @@ function redirect(response: ServerResponse, location: string) {
 }
 
 export function seoBuild(origin?: string): Plugin {
-  const staticPages = new Map([
-    [home.path, renderHome(origin)],
-    ...features.map((feature) => [feature.path, renderFeature(feature, origin)] as const),
-  ])
+  const featurePages = new Map<string, string>(features.map((feature) => [feature.path, renderFeature(feature, origin)]))
+  const devHome = renderHome(homeSessionEntry)
   const readSources = (root: string) => readFileSync(resolve(root, 'src/seo/about-sources.html'), 'utf8')
   let projectRoot: string
+  let building: boolean
+  let homeSessionRef: string
 
   return {
     name: 'gym-decoded-seo',
     configResolved(config) {
       projectRoot = config.root
+      building = config.command === 'build'
+    },
+    buildStart() {
+      if (building) {
+        homeSessionRef = this.emitFile({ type: 'chunk', id: resolve(projectRoot, '.' + homeSessionEntry), name: 'home-session' })
+      }
     },
     generateBundle: {
       order: 'post',
@@ -91,9 +98,9 @@ export function seoBuild(origin?: string): Plugin {
 
         const shell = String(index.source)
         this.emitFile({ type: 'asset', fileName: appFile, source: shell })
-        index.source = staticPages.get(home.path)!
-        for (const feature of features) {
-          this.emitFile({ type: 'asset', fileName: publicFiles.get(feature.path)!, source: staticPages.get(feature.path)! })
+        index.source = renderHome('/' + this.getFileName(homeSessionRef), origin)
+        for (const [path, page] of featurePages) {
+          this.emitFile({ type: 'asset', fileName: publicFiles.get(path)!, source: page })
         }
         this.emitFile({ type: 'asset', fileName: publicFiles.get(about.path)!, source: renderAbout(shell, readSources(projectRoot), origin) })
         this.emitFile({ type: 'asset', fileName: '404.html', source: notFound })
@@ -108,7 +115,8 @@ export function seoBuild(origin?: string): Plugin {
         const { pathname, search } = new URL(request.url ?? '/', 'http://localhost')
         const canonical = publicRedirect(pathname)
         if (canonical) return redirect(response, canonical + search)
-        const page = staticPages.get(pathname)
+        if (pathname === home.path) return send(request, response, devHome)
+        const page = featurePages.get(pathname)
         if (page) return send(request, response, page)
         if (pathname === '/robots.txt') return send(request, response, robots(), 'text/plain')
         if (pathname !== about.path) return next()

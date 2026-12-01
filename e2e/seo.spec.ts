@@ -22,7 +22,7 @@ test('public pages are discoverable and contain their unique content without Jav
       await expect(page).toHaveTitle(entry.title)
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
       await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', entry.description)
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /^index, follow/)
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow, max-image-preview:large')
       await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', canonical)
       await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', canonical)
       const graph = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
