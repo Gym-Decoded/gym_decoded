@@ -2,7 +2,7 @@ import { paths } from '../router/paths'
 import { getSessionStorageKey, supabaseConfigured } from '../utils/supabase-config'
 
 async function openDiaryForSignedInVisitor() {
-  if (!supabaseConfigured) return
+  if (window.location.pathname !== '/' || !supabaseConfigured) return
 
   try {
     // Only load the auth client if there is a saved session to check.

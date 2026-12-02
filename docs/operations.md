@@ -39,7 +39,15 @@ Rollback: migrace jsou dopředné. Při chybě se nasadí opravná migrace; obno
 
 `npm run build` vytvoří statický `dist/`. Titulní stránka, tři stránky funkcí a stránka O aplikaci mají vlastní HTML.
 Platné cesty aplikace obsluhuje `app.html`. Neznámé cesty vracejí stav 404 s dokumentem `404.html`.
-Pro nginx vlož do stávajícího HTTPS bloku `server` tyto direktivy a uprav cestu k vydání:
+
+**Hostinger (LiteSpeed) nebo Apache.** Nasaď celý obsah `dist/` do kořene webu (`public_html` na Hostingeru),
+včetně skrytého souboru `.htaccess`. Při nasazení z Gitu ponech výstupní složku `dist`, aby se nasadil i vygenerovaný
+`.htaccess`. Při ručním nasazení nahraď starý SPA fallback na `index.html` pravidly z tohoto souboru a zachovej
+případná vlastní pravidla pro HTTPS a domény. Veřejné podstránky jsou nyní uložené jako soubory `.html`, proto po
+nahrání odstraň z předchozího buildu složky `funkce/kaloricky-denik/`, `funkce/treninkovy-denik/`,
+`funkce/statistiky-pokroku/` a `o-aplikaci/`, pokud v kořeni zůstaly. Vyprázdni případnou cache Hostinger CDN.
+
+**Nginx.** Do stávajícího HTTPS bloku `server` vlož následující direktivy s upravenou cestou k vydání.
 
 ```nginx
 root /srv/gym-decoded/dist;
@@ -60,8 +68,9 @@ trvale na stejnou HTTPS adresu jako v `VITE_SITE_URL`.
 1. Pro produkční build nastav `VITE_SITE_URL` na skutečný veřejný HTTPS origin. Při prázdné hodnotě build
    nastaví `noindex` a sitemapu nevygeneruje. Prázdnou hodnotu používej lokálně a na náhledech.
 2. Na produkční doméně ověř stav 200 pro `/`, všechny adresy z `/sitemap.xml`, `/robots.txt` a obrázek pro sdílení.
-   Zkontroluj shodu kanonických URL se sitemapou, `noindex` v HTML přihlášení a aplikace, stav 308 u koncového
-   lomítka veřejné stránky a stav 404 u neexistující adresy.
+   Zkontroluj shodu kanonických URL se sitemapou, `noindex` v HTML `/denik` a `/registrace`, stav 308
+   u adresy `/index.html` a stav 404 u neexistující adresy. Hostinger obsluhuje i veřejné adresy s koncovým lomítkem
+   kvůli dříve uloženým přesměrováním a v obou případech uvádí stejnou kanonickou URL.
 3. **[vlastník]** Ověř doménu v [Google Search Console](https://search.google.com/search-console), odešli
    `/sitemap.xml` a zkontroluj titulní stránku pomocí kontroly URL. Po získání dat sleduj indexaci, výkon vyhledávání
    a Core Web Vitals.

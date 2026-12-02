@@ -11,21 +11,23 @@ const homeSessionEntry = '/src/seo/home-session.ts'
 const notFound = renderNotFound()
 const publicFiles = new Map(indexablePages.map(({ path }) => [
   path,
-  path === '/' ? 'index.html' : `${path.slice(1)}/index.html`,
+  path === '/' ? 'index.html' : `${path.slice(1)}.html`,
+]))
+const publicAliases = new Map<string, string>([...publicFiles].flatMap(([path, file]) => [
+  [`/${file}`, path] as const,
+  ...(path === '/' ? [] : [[`${path}/index.html`, path] as const]),
 ]))
 
 const appRoutes = Object.values(paths).filter((path) => path !== paths.about).map((path) => {
-  const absolute = path.startsWith('/') ? path : '/' + path
-  return absolute.replace(/:\w+(?:\(([^)]+)\))?/g, (_, pattern: string | undefined) =>
+  return path.replace(/^\//, '').replace(/:\w+(?:\(([^)]+)\))?/g, (_, pattern: string | undefined) =>
     pattern ? pattern.replaceAll('\\d', '[0-9]') : '[^/]+')
 })
-const appRoutePattern = `^(?:${appRoutes.join('|')})/?$`
-const appRoute = new RegExp(appRoutePattern, 'i')
+const appRoutePattern = `(?:${appRoutes.join('|')})/?$`
+const appRoute = new RegExp(`^/${appRoutePattern}`, 'i')
 
 function publicRedirect(path: string) {
-  const withoutIndex = path.replace(/\/index\.html$/, '/')
-  const normalized = withoutIndex.replace(/\/+$/, '') || '/'
-  return normalized !== path && publicFiles.has(normalized) ? normalized : undefined
+  const normalized = path.replace(/\/+$/, '') || '/'
+  return publicAliases.get(path) ?? (normalized !== path && publicFiles.has(normalized) ? normalized : undefined)
 }
 
 function robots(origin?: string) {
@@ -42,13 +44,13 @@ function sitemap(origin: string) {
 function nginxRoutes() {
   const pageLocations = [...publicFiles].flatMap(([path, file]) => [
     `location = ${path} { try_files /${file} =404; }`,
-    `location = /${file} { return 308 ${path}$is_args$args; }`,
     ...(path === '/' ? [] : [`location = ${path}/ { return 308 ${path}$is_args$args; }`]),
   ])
   return [
     '# Include inside the HTTPS server block with its root set to this build directory.',
     ...pageLocations,
-    `location ~* "${appRoutePattern}" { try_files /${appFile} =404; }`,
+    ...[...publicAliases].map(([alias, path]) => `location = ${alias} { return 308 ${path}$is_args$args; }`),
+    `location ~* "^/${appRoutePattern}" { try_files /${appFile} =404; }`,
     'location = /robots.txt { try_files $uri =404; }',
     'location = /sitemap.xml { try_files $uri =404; }',
     'location = /favicon.svg { try_files $uri =404; }',
@@ -57,6 +59,39 @@ function nginxRoutes() {
     'error_page 404 /404.html;',
     'location = /404.html { internal; }',
     'location / { return 404; }',
+    '',
+  ].join('\n')
+}
+
+function apacheRoutes() {
+  const aliases = [...publicAliases].flatMap(([alias, path]) => {
+    const pattern = alias.slice(1).replaceAll('.', '\\.')
+    return [
+      // Check the original request so internal rewrites to HTML files do not redirect.
+      `RewriteCond %{THE_REQUEST} "\\s/${pattern}(?:[?\\s])"`,
+      `RewriteRule ^${pattern}$ ${path} [R=308,L]`,
+    ]
+  })
+  const pages = [...publicFiles].map(([path, file]) => {
+    const pattern = path === '/' ? '' : `${path.slice(1)}/?`
+    return `RewriteRule ^${pattern}$ /${file} [L]`
+  })
+  return [
+    '# Install at the document root on Hostinger (LiteSpeed) or Apache.',
+    'ErrorDocument 404 /404.html',
+    'RewriteEngine On',
+    ...aliases,
+    '# Serve both public URL forms because the previous host may have cached redirects to the slash form.',
+    ...pages,
+    `RewriteRule ^${appRoutePattern} /${appFile} [NC,L]`,
+    'RewriteCond %{REQUEST_FILENAME} -f',
+    'RewriteRule ^ - [L]',
+    'RewriteRule ^ - [R=404,L]',
+    '<IfModule mod_headers.c>',
+    '  <FilesMatch "\\.html$">',
+    '    Header set Cache-Control "no-cache"',
+    '  </FilesMatch>',
+    '</IfModule>',
     '',
   ].join('\n')
 }
@@ -106,6 +141,7 @@ export function seoBuild(origin?: string): Plugin {
         this.emitFile({ type: 'asset', fileName: '404.html', source: notFound })
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots(origin) })
         this.emitFile({ type: 'asset', fileName: 'seo-nginx.conf', source: nginxRoutes() })
+        this.emitFile({ type: 'asset', fileName: '.htaccess', source: apacheRoutes() })
         if (origin) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap(origin) })
       },
     },

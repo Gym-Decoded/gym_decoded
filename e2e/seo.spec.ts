@@ -39,7 +39,9 @@ test('public pages are discoverable and contain their unique content without Jav
 })
 
 test('private routes send noindex, duplicates redirect and missing paths return 404', async ({ request }) => {
-  for (const path of ['/vitej', '/prihlaseni?redirect=/denik', '/denik', '/obchod/produkt/tricko-core', '/trenink/historie/42']) {
+  const appPaths = ['/vitej', '/prihlaseni?redirect=/denik', '/denik', '/registrace',
+    '/obchod/produkt/tricko-core', '/trenink/historie/42']
+  for (const path of appPaths) {
     const response = await request.get(path)
     expect(response.status()).toBe(200)
     const html = await response.text()
@@ -47,13 +49,31 @@ test('private routes send noindex, duplicates redirect and missing paths return 
     expect(html).not.toContain('rel="canonical"')
   }
 
-  const alias = await request.get('/funkce/kaloricky-denik/?ref=test', { maxRedirects: 0 })
-  expect(alias.status()).toBe(308)
-  expect(alias.headers().location).toBe('/funkce/kaloricky-denik?ref=test')
+  for (const suffix of ['/', '/index.html', '.html']) {
+    const alias = await request.get(`/funkce/kaloricky-denik${suffix}?ref=test`, { maxRedirects: 0 })
+    expect(alias.status()).toBe(308)
+    expect(alias.headers().location).toBe('/funkce/kaloricky-denik?ref=test')
+  }
 
   for (const path of ['/nenalezena', '/funkce/nenalezena', '/trenink/historie/abc']) {
     const response = await request.get(path)
     expect(response.status()).toBe(404)
     expect(await response.text()).toContain('Stránka nenalezena')
   }
+})
+
+test('homepage HTML served on a different path does not start a session check', async ({ page, request }) => {
+  const homepage = await request.get('/')
+  await page.route('**/denik', (route) => route.fulfill({ response: homepage }))
+  await page.addInitScript(() => {
+    const getItem = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (key.endsWith('-auth-token')) document.documentElement.dataset.sessionChecked = 'true'
+      return getItem.call(this, key)
+    }
+  })
+
+  await page.goto('/denik')
+  await expect(page.getByRole('heading', { name: 'Kalorický a tréninkový deník' })).toBeVisible()
+  expect(await page.locator('html').getAttribute('data-session-checked')).toBeNull()
 })
