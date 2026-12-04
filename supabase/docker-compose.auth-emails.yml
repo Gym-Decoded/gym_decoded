@@ -4,6 +4,11 @@ services:
       auth-email-templates:
         condition: service_healthy
     environment:
+      # GoTrue uses the OTP rate for signup, resend, and recovery requests.
+      GOTRUE_RATE_LIMIT_OTP: "12"
+      GOTRUE_RATE_LIMIT_VERIFY: "20"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "30"
+      GOTRUE_SMTP_MAX_FREQUENCY: "60s"
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://auth-email-templates/confirmation.html
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Ověř svůj e-mail v Gym Decoded
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://auth-email-templates/recovery.html

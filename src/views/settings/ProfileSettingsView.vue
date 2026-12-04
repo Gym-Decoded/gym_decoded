@@ -116,7 +116,7 @@ async function save() {
   if (!uid || Object.values(errors.value).some(Boolean)) return
   busy.value = true
   try {
-    await updateProfileCard(uid, { username: form.username, display_name: form.display_name.trim() || undefined })
+    await updateProfileCard(uid, { username: form.username, display_name: form.display_name.trim() })
     await updateProfileDetails(uid, {
       goals: form.goals,
       activity_level: form.activity,

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { admin, anonClient, befriend, createUser, deleteUser, must, sql, type TestUser } from './env'
 
@@ -26,6 +27,49 @@ describe('settings, consent and reminders', () => {
     expect(tooLong.error?.code).toBe('23514')
     const tooShort = await user.client.from('profiles').update({ username: 'ab' }).eq('id', user.id)
     expect(tooShort.error?.code).toBe('23514')
+  })
+
+  it('moderates profile names and enforces the cooldown on concurrent edits', async () => {
+    const profile = user.client.from('profiles')
+    const blockedTag = await profile.update({ username: '4dm1n' }).eq('id', user.id)
+    expect(blockedTag.error?.hint).toBe('username_blocked')
+    const blockedName = await profile.update({ display_name: 'P.Í.Č.A' }).eq('id', user.id)
+    expect(blockedName.error?.hint).toBe('display_name_blocked')
+
+    const names = ['Hana Špíčková', 'Eliška Veselá']
+    const edits = await Promise.all(names.map(display_name =>
+      profile.update({ display_name }).eq('id', user.id).select('display_name').single(),
+    ))
+    expect(edits.map(result => result.status).sort()).toEqual([200, 429])
+    const saved = must(await profile.select('display_name').eq('id', user.id).single())
+    expect(names).toContain(saved.display_name)
+
+    const unchanged = await profile.update(saved).eq('id', user.id).select('display_name').single()
+    expect(must(unchanged)).toEqual(saved)
+    const otherEdit = await other.client.from('profiles').update({ display_name: 'Petr' }).eq('id', other.id)
+    expect(otherEdit.error).toBeNull()
+
+    await sql("update private.profile_name_changes set changed_at = now() - interval '31 seconds' where user_id = $1", [user.id])
+    const afterCooldown = await profile.update({ display_name: '' }).eq('id', user.id).select('display_name').single()
+    expect(must(afterCooldown).display_name).toBe('')
+  })
+
+  it('assigns a safe tag and name when signup metadata or e-mail produced a blocked name', async () => {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: `admin.${randomUUID()}@example.test`,
+      password: `Test-${randomUUID()}`,
+      email_confirm: true,
+      user_metadata: { display_name: 'Gym Decoded podpora' },
+    })
+    if (error) throw error
+    const created = data.user
+    try {
+      const card = must(await admin.from('profiles').select('username, display_name').eq('id', created.id).single())
+      expect(card.username).toMatch(/^u[a-z0-9]{6}$/)
+      expect(card.display_name).toBe('')
+    } finally {
+      await admin.auth.admin.deleteUser(created.id)
+    }
   })
 
   it('rejects an unknown time zone and keeps the profile private (#17)', async () => {

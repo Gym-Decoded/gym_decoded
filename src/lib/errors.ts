@@ -22,6 +22,9 @@ const AUTH_MESSAGES: Array<[string, string]> = [
 ]
 
 const HINT_MESSAGES: Record<string, string> = {
+  username_blocked: 'Zvol jiné uživatelské jméno. Tento tag je nevhodný nebo vyhrazený.',
+  display_name_blocked: 'Zvol jiné zobrazované jméno. Toto jméno je nevhodné nebo vyhrazené.',
+  profile_name_rate_limit: 'Mezi změnami jména a tagu počkej alespoň 30 sekund.',
   friend_requests_disabled: 'Tento uživatel nepřijímá nové žádosti o přátelství.',
   sales_disabled: 'Prodej zatím není spuštěný. Objednávku zatím nelze odeslat.',
   price_changed: 'Cena se mezitím změnila. Zkontroluj prosím nový souhrn.',
@@ -50,6 +53,7 @@ export function errorMessage(error: unknown, fallback = 'Něco se nepovedlo. Zku
   for (const [prefix, text] of AUTH_MESSAGES) {
     if (message.startsWith(prefix)) return text
   }
+  if (e.status === 429 || e.code === 'PT429') return 'Příliš mnoho požadavků. Zkus to za chvíli.'
   if (e.code === '42501' || e.status === 401 || e.status === 403) return 'K této akci nemáš oprávnění nebo vypršelo přihlášení.'
   if (e.code === '23505') return 'Tento záznam už existuje.'
   if (e.code === '23514' || e.code === '22023' || e.code === '22P02' || e.code === '22003') return 'Zadané hodnoty nejsou platné.'

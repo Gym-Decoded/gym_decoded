@@ -51,7 +51,7 @@ async function verify() {
   const { error: e } = await supabase.auth.verifyOtp({ email: email.value.trim(), token: code.value, type: 'email' })
   busy.value = false
   if (e) {
-    codeInvalid.value = true
+    codeInvalid.value = e.status !== 429
     error.value = errorMessage(e, 'Kód není platný nebo vypršel. Pošli si nový.')
   }
 }

@@ -28,6 +28,12 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
     await expect(page.getByRole('link', { name: 'Open Database License (ODbL)' })).toBeVisible()
   })
 
+  test('fits the entire verification code and submit button in the viewport', async ({ page }) => {
+    await page.goto('/potvrzeni?email=layout@example.test')
+    await expect(page.getByRole('group', { name: 'Ověřovací kód' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Ověřit e-mail' })).toBeInViewport({ ratio: 1 })
+  })
+
   test('registers, confirms the e-mail, finishes onboarding and keeps the session after reload', async ({ page }) => {
     const email = `e2e-${randomUUID().slice(0, 8)}@example.test`
     const password = `Heslo-${randomUUID().slice(0, 8)}`

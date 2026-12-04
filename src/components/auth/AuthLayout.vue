@@ -118,6 +118,7 @@ withDefaults(
   .auth-layout--welcome .auth-layout__panel {
     align-items: stretch;
     gap: var(--space-xl);
+    min-width: 0;
     max-width: none;
     margin: 0;
     padding: var(--space-3xl) clamp(var(--space-2xl), 8.33vw, 120px);
