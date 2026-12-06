@@ -13,6 +13,11 @@ const meta = {
   args: {
     title: 'Celé tělo A',
     meta: '3 cviky · pauzy podle nastavení',
+    workoutType: 'Síla',
+    favorite: true,
+    recoveryDays: 3,
+    durationEstimate: '65 min',
+    calorieEstimate: '~460 kcal',
     recovery: 'Třídenní odpočet · ještě 2 dny',
     onOpen: fn(),
     onOverview: fn(),

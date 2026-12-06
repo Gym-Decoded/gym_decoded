@@ -6,6 +6,7 @@ import CardioTracker from '../../components/workout/CardioTracker.vue'
 import WorkoutPlayerControls from '../../components/workout/WorkoutPlayerControls.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
+import { usePersistedRef, usePreviousPerformance, useRestTimer } from '../../components/workout/session'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -16,13 +17,12 @@ import { useLoader } from '../../lib/mutation'
 import { errorMessage, isNetworkError } from '../../lib/errors'
 import { formatDate, useNow } from '../../lib/dates'
 import { clock, duration, num, parseDecimal, plural } from '../../lib/format'
-import { readUserItem, writeUserItem } from '../../lib/storage'
+import { writeUserItem } from '../../lib/storage'
 import { recoveryLengthLabel } from '../../lib/recovery'
 import {
   completeExercise,
   finishSession,
   getActiveSession,
-  getPreviousPerformance,
   getSession,
   getWorkoutsOverview,
   logCardio,
@@ -30,7 +30,6 @@ import {
   pauseSession,
   resumeSession,
   type CardioEntry,
-  type PreviousPerformance,
   type SessionExercise,
   type SessionPayload,
   type SessionSet,
@@ -65,28 +64,7 @@ const elapsed = computed(() => {
   return s.value?.status === 'in_progress' ? base + (ticker.now.value - loadedAt.value) / 1000 : base
 })
 
-// Rest timer: stored as an absolute end time so sleeping devices and reloads show the right remaining time.
-const restKey = computed(() => (s.value ? `rest-${s.value.id}` : ''))
-const restEndsAt = ref<number | null>(null)
-watch(restKey, (key) => (restEndsAt.value = key ? readUserItem<number>(userId.value ?? undefined, key) : null), { immediate: true })
-const restRemaining = computed(() => (restEndsAt.value ? Math.max(0, (restEndsAt.value - ticker.now.value) / 1000) : 0))
-watch(restRemaining, (left, before) => {
-  if (before > 0 && left === 0) {
-    restEndsAt.value = null
-    writeUserItem(userId.value ?? undefined, restKey.value, null)
-    navigator.vibrate?.(200)
-  }
-})
-
-function startRest(seconds: number) {
-  restEndsAt.value = Date.now() + seconds * 1000
-  writeUserItem(userId.value ?? undefined, restKey.value, restEndsAt.value)
-}
-
-function skipRest() {
-  restEndsAt.value = null
-  writeUserItem(userId.value ?? undefined, restKey.value, null)
-}
+const { remaining: restRemaining, start: startRest, skip: skipRest } = useRestTimer(() => s.value?.id, ticker.now)
 
 const load = ref<number | null>(20)
 const reps = ref('')
@@ -141,8 +119,7 @@ async function recordSet() {
     error.value = 'Zátěž musí být 0–1000 kg.'
     return
   }
-  const setNumber = (ex.sets[ex.sets.length - 1]?.set_number ?? 0) + 1
-  pendingSet.value = { exerciseId: ex.id, setNumber, load: l, reps: r }
+  pendingSet.value = { exerciseId: ex.id, setNumber: nextSetNumber.value, load: l, reps: r }
   await sendPendingSet()
 }
 
@@ -187,25 +164,7 @@ async function goNext() {
   viewIndex.value = next < firstOpenIndex.value ? next : null
 }
 
-// What the user did last time in the same exercise, cached per session exercise.
-const previous = ref<Record<number, PreviousPerformance | null>>({})
-watch(
-  () => current.value?.id,
-  async (id) => {
-    const ex = current.value
-    if (id == null || !ex || ex.exercise_id == null || id in previous.value) return
-    const own = exercises.value.map((e) => e.id)
-    const result = await getPreviousPerformance(ex.exercise_id, ex.kind, own).catch(() => undefined)
-    if (result !== undefined) previous.value = { ...previous.value, [id]: result }
-  },
-  { immediate: true },
-)
-const currentPrevious = computed(() => (current.value ? previous.value[current.value.id] : undefined))
-const nextSetNumber = computed(() => {
-  const sets = current.value?.sets ?? []
-  return (sets[sets.length - 1]?.set_number ?? 0) + 1
-})
-const previousSet = computed(() => currentPrevious.value?.sets.find((set) => set.set_number === nextSetNumber.value) ?? null)
+const { previous, nextSetNumber, previousSet } = usePreviousPerformance(current, exercises)
 
 function cardioText(c: CardioEntry): string {
   const parts = [clock(c.duration_seconds)]
@@ -218,18 +177,10 @@ function cardioText(c: CardioEntry): string {
 
 // Cardio: the stopwatch survives reloads in user storage, keyed by the session exercise.
 const cardioKey = (id: number) => `cardio-${id}`
-const cardioClock = ref<CardioClock>({ ...STOPPED_CLOCK })
-watch(
-  () => (current.value?.kind === 'cardio' ? current.value.id : null),
-  (id) => {
-    cardioClock.value = id ? (readUserItem<CardioClock>(userId.value ?? undefined, cardioKey(id)) ?? { ...STOPPED_CLOCK }) : { ...STOPPED_CLOCK }
-  },
-  { immediate: true },
+const cardioClock = usePersistedRef<CardioClock>(
+  () => (current.value?.kind === 'cardio' ? cardioKey(current.value.id) : null),
+  () => ({ ...STOPPED_CLOCK }),
 )
-watch(cardioClock, (value) => {
-  const ex = current.value
-  if (ex?.kind === 'cardio') writeUserItem(userId.value ?? undefined, cardioKey(ex.id), value)
-})
 
 function clearCardioClock(id: number) {
   writeUserItem(userId.value ?? undefined, cardioKey(id), null)
@@ -343,82 +294,70 @@ function finishedSummary(p: SessionPayload): string {
           <AppButton variant="secondary" @click="skipRest">Přeskočit pauzu</AppButton>
         </section>
 
-        <section v-if="current && current.kind === 'cardio'" class="card" aria-labelledby="current-title">
-          <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }} · kardio</p>
-          <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
-          <p class="text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
-          <div v-if="current.exercise_id != null" class="previous text-body-sm">
-            <p v-if="currentPrevious === null" class="muted">Tento cvik děláš poprvé.</p>
-            <p v-else-if="currentPrevious?.cardio">
-              Minule ({{ formatDate(currentPrevious.performed_on) }}): <strong>{{ cardioText(currentPrevious.cardio) }}</strong>
-            </p>
-            <RouterLink class="previous__link" :to="`/statistiky/cviky/${current.exercise_id}`">Statistiky cviku</RouterLink>
-          </div>
-          <CardioTracker
-            :key="current.id"
-            v-model:clock="cardioClock"
-            :name="current.name"
-            :mode="current.cardio_mode ?? 'stopwatch'"
-            :target-seconds="current.target_duration_seconds"
-            :target-speed-kmh="current.target_speed_kmh"
-            :target-incline-pct="current.target_incline_pct"
-            :target-level="current.target_level"
-            :disabled="s.status === 'paused'"
-            :busy="busy"
-            @save="saveCardio"
-          />
-          <WorkoutPlayerControls
-            :paused="s.status === 'paused'"
-            :can-previous="currentIndex > 0"
-            :can-next="!!current"
-            :busy="busy"
-            @previous="goPrevious"
-            @toggle="togglePause"
-            @next="goNext"
-          />
-          <AppButton variant="secondary" block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
-        </section>
-        <section v-else-if="current" class="card" aria-labelledby="current-title">
-          <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }}</p>
-          <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
-          <p class="text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ restLabel(current.rest_seconds) }}</p>
-          <div v-if="current.exercise_id != null" class="previous text-body-sm">
-            <p v-if="currentPrevious === null" class="muted">Tento cvik děláš poprvé.</p>
-            <p v-else-if="currentPrevious && previousSet">
-              Minule ({{ formatDate(currentPrevious.performed_on) }}), série {{ nextSetNumber }}:
-              <strong>{{ num(previousSet.load_kg) }} kg × {{ previousSet.reps }}</strong>
-            </p>
-            <p v-else-if="currentPrevious" class="muted">
-              Minule ({{ formatDate(currentPrevious.performed_on) }}) jsi dal jen {{ currentPrevious.sets.length }}
-              {{ plural(currentPrevious.sets.length, 'sérii', 'série', 'sérií') }}.
-            </p>
-            <RouterLink class="previous__link" :to="`/statistiky/cviky/${current.exercise_id}`">Statistiky cviku</RouterLink>
-          </div>
-          <ul class="list-reset">
-            <li v-for="set in current.sets" :key="set.id" class="list-row text-body-sm">
-              <div class="session-set">
-                <span>Série {{ set.set_number }}</span>
-                <strong>{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
+        <section class="card" :aria-labelledby="current ? 'current-title' : undefined">
+          <template v-if="current">
+            <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }}<template v-if="current.kind === 'cardio'"> · kardio</template></p>
+            <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
+            <p v-if="current.kind === 'cardio'" class="text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
+            <p v-else class="text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ restLabel(current.rest_seconds) }}</p>
+            <div v-if="current.exercise_id != null" class="previous text-body-sm">
+              <p v-if="previous === null" class="muted">Tento cvik děláš poprvé.</p>
+              <p v-else-if="current.kind === 'cardio' && previous?.cardio">
+                Minule ({{ formatDate(previous.performed_on) }}): <strong>{{ cardioText(previous.cardio) }}</strong>
+              </p>
+              <p v-else-if="previous && previousSet">
+                Minule ({{ formatDate(previous.performed_on) }}), série {{ nextSetNumber }}:
+                <strong>{{ num(previousSet.load_kg) }} kg × {{ previousSet.reps }}</strong>
+              </p>
+              <p v-else-if="previous && current.kind !== 'cardio'" class="muted">
+                Minule ({{ formatDate(previous.performed_on) }}) jsi dal jen {{ previous.sets.length }}
+                {{ plural(previous.sets.length, 'sérii', 'série', 'sérií') }}.
+              </p>
+              <RouterLink class="previous__link" :to="`/statistiky/cviky/${current.exercise_id}`">Statistiky cviku</RouterLink>
+            </div>
+            <CardioTracker
+              v-if="current.kind === 'cardio'"
+              :key="current.id"
+              v-model:clock="cardioClock"
+              :name="current.name"
+              :mode="current.cardio_mode ?? 'stopwatch'"
+              :target-seconds="current.target_duration_seconds"
+              :target-speed-kmh="current.target_speed_kmh"
+              :target-incline-pct="current.target_incline_pct"
+              :target-level="current.target_level"
+              :disabled="s.status === 'paused'"
+              :busy="busy"
+              @save="saveCardio"
+            />
+            <template v-else>
+              <ul class="list-reset">
+                <li v-for="set in current.sets" :key="set.id" class="list-row text-body-sm">
+                  <div class="session-set">
+                    <span>Série {{ set.set_number }}</span>
+                    <strong>{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
+                  </div>
+                  <button
+                    type="button"
+                    class="chip text-body-xs-semibold"
+                    :aria-label="`Opravit sérii ${set.set_number}`"
+                    :disabled="busy || session.loading.value"
+                    @click="editingSet = set"
+                  >
+                    Opravit
+                  </button>
+                </li>
+                <li v-if="pendingSet && pendingSet.exerciseId === current.id" class="list-row text-body-sm danger-text">
+                  <span>Série {{ pendingSet.setNumber }} – neuloženo</span>
+                  <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
+                </li>
+              </ul>
+              <div class="grid-2">
+                <ExerciseLoadInput v-model="load" label="Zátěž" unit="kg" :step="2.5" :min="0" />
+                <AppField v-model="reps" label="Skutečná opakování" inputmode="numeric" />
               </div>
-              <button
-                type="button"
-                class="chip text-body-xs-semibold"
-                :aria-label="`Opravit sérii ${set.set_number}`"
-                :disabled="busy || session.loading.value"
-                @click="editingSet = set"
-              >
-                Opravit
-              </button>
-            </li>
-            <li v-if="pendingSet && pendingSet.exerciseId === current.id" class="list-row text-body-sm danger-text">
-              <span>Série {{ pendingSet.setNumber }} – neuloženo</span>
-              <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
-            </li>
-          </ul>
-          <div class="grid-2">
-            <ExerciseLoadInput v-model="load" label="Zátěž" unit="kg" :step="2.5" :min="0" />
-            <AppField v-model="reps" label="Skutečná opakování" inputmode="numeric" />
-          </div>
+            </template>
+          </template>
+          <p v-else class="text-body-md-semibold">Všechny cviky jsou hotové.</p>
           <WorkoutPlayerControls
             :paused="s.status === 'paused'"
             :can-previous="currentIndex > 0"
@@ -429,22 +368,12 @@ function finishedSummary(p: SessionPayload): string {
             @next="goNext"
           />
           <div class="session-actions">
-            <AppButton variant="secondary" block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
-            <AppButton block :busy="busy" :disabled="s.status === 'paused'" @click="recordSet">Zapsat sérii {{ current.sets.length + 1 }}</AppButton>
+            <AppButton :variant="current ? 'secondary' : 'primary'" block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
+            <AppButton v-if="current && current.kind !== 'cardio'" block :busy="busy" :disabled="s.status === 'paused'" @click="recordSet">
+              Zapsat sérii {{ current.sets.length + 1 }}
+            </AppButton>
           </div>
-          <p class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
-        </section>
-        <section v-else class="card">
-          <p class="text-body-md-semibold">Všechny cviky jsou hotové.</p>
-          <WorkoutPlayerControls
-            :paused="s.status === 'paused'"
-            :can-previous="currentIndex > 0"
-            :can-next="false"
-            :busy="busy"
-            @previous="goPrevious"
-            @toggle="togglePause"
-          />
-          <AppButton block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
+          <p v-if="current && current.kind !== 'cardio'" class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
         </section>
 
         <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
@@ -479,7 +408,8 @@ function finishedSummary(p: SessionPayload): string {
 
 .session-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--space-md);
 }
 
@@ -502,11 +432,6 @@ function finishedSummary(p: SessionPayload): string {
   color: var(--color-primary-main);
   font-weight: var(--font-weight-medium);
   text-underline-offset: 3px;
-}
-
-.previous__link:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .rest {

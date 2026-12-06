@@ -1,10 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
+import type { Macro } from '../../lib/nutrition'
 
-export type Macro = 'protein' | 'fat' | 'carb'
-
-export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack'
-
-export type FoodItemState = 'default' | 'swipe' | 'deleted'
+export type FoodItemState = 'default' | 'swipe'
 
 export interface MealItem {
   id: string | number
@@ -13,13 +10,6 @@ export interface MealItem {
   portion: string
   kcal: number
   detailTo?: RouteLocationRaw
-}
-
-export interface DiaryDay {
-  date: string
-  dateLabel: string
-  label: string
-  logged: boolean
 }
 
 export interface MacroDetailItem {
@@ -34,12 +24,6 @@ export interface MacroDetailGroup {
   items: MacroDetailItem[]
   /** In the column layout, list the group across all columns instead of under its macro. */
   fullWidth?: boolean
-}
-
-export const MACRO_LABELS: Record<Macro, string> = {
-  protein: 'Protein',
-  fat: 'Tuky',
-  carb: 'Sacharidy',
 }
 
 /** Share of `current` in `goal` as a percentage clamped to 0–100. */

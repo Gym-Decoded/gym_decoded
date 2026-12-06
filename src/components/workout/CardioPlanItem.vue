@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, watch, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import AppField from '../app/AppField.vue'
-import { CARDIO_LIMITS, CARDIO_MODE_LABELS, cardioSummary, formatOptional, parseOptional, type CardioMode, type CardioTargetsValue } from './cardio'
+import CardioModeToggle from './CardioModeToggle.vue'
+import { CARDIO_FIELDS, cardioSummary, formatOptional, useCardioFields, type CardioMode, type CardioTargets } from './cardio'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     name: string
     /** Read-only overview: one summary line instead of the inputs. */
@@ -13,36 +14,20 @@ const props = withDefaults(
   { readonly: false },
 )
 
-const targets = defineModel<CardioTargetsValue>('targets', { required: true })
+const targets = defineModel<CardioTargets>('targets', { required: true })
 /** True while a field holds a value that cannot be saved. */
 const invalid = defineModel<boolean>('invalid', { default: false })
 const emit = defineEmits<{ remove: [] }>()
 
-const MODES: CardioMode[] = ['stopwatch', 'timer']
-
-const fields = reactive({
+const { keys, fields, parsed, errors, invalid: fieldsInvalid } = useCardioFields({
   duration: targets.value.target_duration_seconds ? String(Math.round(targets.value.target_duration_seconds / 60)) : '',
   speed: formatOptional(targets.value.target_speed_kmh),
   incline: formatOptional(targets.value.target_incline_pct),
   level: formatOptional(targets.value.target_level),
 })
 
-const parsed = computed(() => ({
-  duration: parseOptional(fields.duration, CARDIO_LIMITS.durationMinutes, true),
-  speed: parseOptional(fields.speed, CARDIO_LIMITS.speed),
-  incline: parseOptional(fields.incline, CARDIO_LIMITS.incline),
-  level: parseOptional(fields.level, CARDIO_LIMITS.level, true),
-}))
-
-const errors = computed(() => ({
-  duration: parsed.value.duration === undefined ? 'Zadej 1–360 min.' : null,
-  speed: parsed.value.speed === undefined ? 'Zadej 0,1–80 km/h.' : null,
-  incline: parsed.value.incline === undefined ? 'Zadej 0–40 %.' : null,
-  level: parsed.value.level === undefined ? 'Zadej celé číslo 1–50.' : null,
-}))
-
 watchEffect(() => {
-  invalid.value = Object.values(errors.value).some(Boolean)
+  invalid.value = fieldsInvalid.value
 })
 
 // Each valid field is written through; an invalid one keeps the last saved value and shows its error.
@@ -63,7 +48,7 @@ const summary = computed(() => cardioSummary(targets.value))
 </script>
 
 <template>
-  <article class="cardio-plan-item" :aria-label="`Kardio – ${props.name}`">
+  <article class="cardio-plan-item" :aria-label="`Kardio – ${name}`">
     <div class="cardio-plan-item__head">
       <span class="cardio-plan-item__badge text-body-xs-semibold">Kardio</span>
       <p class="cardio-plan-item__name text-body-md-semibold">{{ name }}</p>
@@ -82,25 +67,17 @@ const summary = computed(() => cardioSummary(targets.value))
     <p v-if="readonly" class="cardio-plan-item__summary text-body-sm">{{ summary }}</p>
 
     <template v-else>
-      <div class="cardio-plan-item__modes" role="radiogroup" :aria-label="`Měření – ${name}`">
-        <button
-          v-for="mode in MODES"
-          :key="mode"
-          type="button"
-          role="radio"
-          class="cardio-plan-item__mode text-body-sm-semibold"
-          :class="{ 'cardio-plan-item__mode--active': targets.cardio_mode === mode }"
-          :aria-checked="targets.cardio_mode === mode"
-          @click="setMode(mode)"
-        >
-          {{ CARDIO_MODE_LABELS[mode] }}
-        </button>
-      </div>
+      <CardioModeToggle :model-value="targets.cardio_mode" :label="`Měření – ${name}`" @update:model-value="setMode" />
       <div class="cardio-plan-item__fields">
-        <AppField v-model="fields.duration" label="Doba" inputmode="numeric" suffix="min" :error="errors.duration" />
-        <AppField v-model="fields.speed" label="Rychlost" inputmode="decimal" suffix="km/h" :error="errors.speed" />
-        <AppField v-model="fields.incline" label="Sklon" inputmode="decimal" suffix="%" :error="errors.incline" />
-        <AppField v-model="fields.level" label="Úroveň / odpor" inputmode="numeric" :error="errors.level" />
+        <AppField
+          v-for="key in keys"
+          :key="key"
+          v-model="fields[key]"
+          :label="CARDIO_FIELDS[key].label"
+          :inputmode="CARDIO_FIELDS[key].inputmode"
+          :suffix="CARDIO_FIELDS[key].suffix"
+          :error="errors[key]"
+        />
       </div>
       <p class="cardio-plan-item__hint text-body-xs">
         {{ targets.cardio_mode === 'timer' ? 'Časovač odpočítá zadanou dobu.' : 'Stopky měří, jak dlouho cvičíš.' }}
@@ -160,35 +137,6 @@ const summary = computed(() => cardioSummary(targets.value))
 
 .cardio-plan-item__remove:hover {
   background: var(--color-neutral-100);
-}
-
-.cardio-plan-item__remove:focus-visible,
-.cardio-plan-item__mode:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
-.cardio-plan-item__modes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-100);
-}
-
-.cardio-plan-item__mode {
-  min-height: 40px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-neutral-900);
-  cursor: pointer;
-}
-
-.cardio-plan-item__mode--active {
-  background: var(--color-primary-main);
-  color: var(--color-white);
 }
 
 .cardio-plan-item__fields {

@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { login, readyUser, sql } from './helpers'
+import { expect, login, readyUser, sql, test } from './helpers'
 
 test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
   test('logs a catalogue food and a drink that counts as water', async ({ page }) => {
@@ -75,6 +74,17 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await page.reload()
     await expect(water).toBeVisible()
     await expect(total).toBeVisible()
+
+    // Leaving the diary keeps the undo window running.
+    await water.click()
+    await breakfast.getByRole('button', { name: 'Smazat Voda' }).click()
+    await expect(water).toBeHidden()
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).filter({ visible: true }).getByRole('link', { name: 'Trénink' }).click()
+    await expect(page).toHaveURL(/\/trenink/)
+    await undo.click()
+    await expect(undo).toBeHidden()
+    await page.goBack()
+    await expect(water).toBeVisible()
   })
 
   test('opens the logged food detail and persists deletion across an immediate reload', async ({ page }) => {
@@ -244,7 +254,7 @@ test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
     await expect(sheet).toBeHidden()
 
     await page.goto('/nastaveni')
-    if (isMobile) await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('button', { name: 'Deník' }).click()
+    if (isMobile) await page.getByRole('navigation', { name: 'Hlavní navigace' }).getByRole('link', { name: 'Deník' }).click()
     else await page.getByRole('link', { name: 'Gym Decoded – Deník' }).click()
     await expect(page).toHaveURL(/\/denik$/)
   })

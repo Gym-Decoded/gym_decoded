@@ -6,7 +6,7 @@
 import webpush from 'npm:web-push@3.6.7'
 import { adminClient, env, json, requireServiceRole, serve } from '../_shared/supabase.ts'
 
-interface Subscription {
+type Subscription = {
   id: number
   platform: 'web' | 'ios' | 'android'
   endpoint: string

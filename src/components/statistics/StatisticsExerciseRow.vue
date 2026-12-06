@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
-import { formatKg, formatNumber } from './statistics'
+import { kg, num } from '../../lib/format'
 
 const props = defineProps<{ name: string; lastLoadKg?: number | null; lastReps?: number | null; favoritePending?: boolean }>()
 const favorite = defineModel<boolean>('favorite', { default: false })
@@ -24,8 +24,8 @@ async function toggleFavorite(event: MouseEvent) {
     <th scope="row">
       <button type="button" class="exercise-row__open" @click.stop="emit('open')">{{ name }}</button>
     </th>
-    <td>{{ formatKg(lastLoadKg) }}</td>
-    <td>{{ lastReps == null || !Number.isFinite(lastReps) ? '—' : formatNumber(lastReps) }}</td>
+    <td>{{ kg(lastLoadKg) }}</td>
+    <td>{{ num(lastReps) }}</td>
     <td>
       <button
         type="button"

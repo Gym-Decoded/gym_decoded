@@ -1,19 +1,34 @@
-import { readonly, shallowRef } from 'vue'
-import type { FriendRequestItem } from './api/social'
+import { markRaw, readonly, shallowRef, type Component } from 'vue'
 
-interface Notice {
+interface NoticeBase {
   tone: 'success' | 'danger' | 'info'
+  durationMs?: number
+  /** Lets the module that showed the notice find it again, e.g. to withdraw it. */
+  key?: string
+}
+
+export interface MessageNotice extends NoticeBase {
   title: string
   detail?: string
   action?: { label: string; run: () => void }
-  friendRequest?: FriendRequestItem
-  durationMs?: number
 }
 
-const notices = shallowRef<Array<Notice & { id: number }>>([])
+/** A notice with its own content and controls; the component receives `noticeId` besides `props`. */
+export interface ComponentNotice extends NoticeBase {
+  component: Component
+  props: Record<string, unknown>
+}
+
+export type Notice = MessageNotice | ComponentNotice
+export type ShownNotice = Notice & { id: number }
+
+const notices = shallowRef<ShownNotice[]>([])
 export const notifications = readonly(notices)
 const timers = new Map<number, ReturnType<typeof setTimeout>>()
 let nextId = 0
+
+/** Notices with something to act on stay longer and are the last to make room for new ones. */
+const isInteractive = (notice: Notice) => 'component' in notice || Boolean(notice.action)
 
 export function dismissNotification(id: number) {
   const timer = timers.get(id)
@@ -25,12 +40,13 @@ export function dismissNotification(id: number) {
 
 export function showNotification(notice: Notice) {
   if (notices.value.length === 3) {
-    const oldest = notices.value.find((item) => !item.action && !item.friendRequest) ?? notices.value[0]!
+    const oldest = notices.value.find((item) => !isInteractive(item)) ?? notices.value[0]!
     dismissNotification(oldest.id)
   }
   const id = ++nextId
-  notices.value = [...notices.value, { ...notice, id }]
-  timers.set(id, setTimeout(() => dismissNotification(id), notice.durationMs ?? (notice.action || notice.friendRequest ? 8000 : 5000)))
+  const shown = 'component' in notice ? { ...notice, component: markRaw(notice.component), id } : { ...notice, id }
+  notices.value = [...notices.value, shown]
+  timers.set(id, setTimeout(() => dismissNotification(id), notice.durationMs ?? (isInteractive(notice) ? 8000 : 5000)))
   return id
 }
 

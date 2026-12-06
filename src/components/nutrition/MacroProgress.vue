@@ -1,20 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import NutrientBar from './NutrientBar.vue'
-import { isOverGoalThreshold, MACRO_LABELS, type Macro } from './types'
+import { isOverGoalThreshold } from './types'
+import { MACRO_LABELS, type Macro } from '../../lib/nutrition'
 
 const props = withDefaults(
   defineProps<{
-    macro?: Macro
-    current?: number
-    goal?: number
+    macro: Macro
+    current: number
+    goal: number
     /** Overrides the default Czech macro name. */
     label?: string
     unit?: string
     /** Stretches the component and its bar to the full width of the parent instead of a fixed 100 px bar. */
     fill?: boolean
   }>(),
-  { macro: 'protein', current: 51, goal: 159, label: undefined, unit: 'g', fill: false },
+  { label: undefined, unit: 'g', fill: false },
 )
 
 const title = computed(() => props.label ?? MACRO_LABELS[props.macro])

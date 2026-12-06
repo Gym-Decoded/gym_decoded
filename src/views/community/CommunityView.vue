@@ -1,22 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
-import ShopTextLink from '../../components/shop/ShopTextLink.vue'
 import CommunityOverviewHeader from '../../components/community/CommunityOverviewHeader.vue'
 import CommunityOverviewTabs from '../../components/community/CommunityOverviewTabs.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
 import CommunityRequestSwitcher from '../../components/community/CommunityRequestSwitcher.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
-import type { CommunityOverviewTab, CommunityRequestType } from '../../components/community/community'
+import { friendCardProps, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
-import { useLoader } from '../../lib/mutation'
+import AppActionMenu from '../../components/app/AppActionMenu.vue'
+import { useLoader, useTargetDialog } from '../../lib/mutation'
 import { useFriendRequests } from '../../lib/friend-requests'
 import { errorMessage } from '../../lib/errors'
-import { anchoredPopupStyle } from '../../lib/popup'
 import { onUserReset } from '../../lib/session'
 import {
   cancelFriendRequest,
@@ -81,48 +80,17 @@ async function answer(id: number, accept: boolean) {
   }
 }
 
-const initials = (name: string, username: string) =>
-  (name || username)
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase()
+const remove = useTargetDialog(async (friend: SharedSnapshot) => {
+  await removeFriend(friend.user_id)
+  await Promise.all([requests.reload(), friends.reload()])
+})
 
-const removing = ref<SharedSnapshot | null>(null)
-const removeOpen = computed({ get: () => removing.value !== null, set: (v) => { if (!v) removing.value = null } })
-async function confirmRemove() {
-  const friend = removing.value
-  if (!friend) return
-  removing.value = null
-  await act(-1, () => removeFriend(friend.user_id))
-}
-
-// Ellipsis menu per friend ------------------------------------------------------
+const menu = useTemplateRef('menu')
 const menuFor = ref<SharedSnapshot | null>(null)
-const menu = useTemplateRef<HTMLDialogElement>('menu')
-const menuPopup = ref<Record<string, string>>({})
 
-async function openMenu(f: SharedSnapshot, event: MouseEvent) {
-  const trigger = event.currentTarget as HTMLElement
+function openMenu(f: SharedSnapshot, event: MouseEvent) {
   menuFor.value = f
-  await nextTick()
-  menu.value?.showModal()
-  const dialog = menu.value?.getBoundingClientRect()
-  if (dialog) menuPopup.value = anchoredPopupStyle(trigger.getBoundingClientRect(), dialog)
-}
-
-function closeMenu(event?: MouseEvent) {
-  if (event && event.target !== menu.value) return
-  menu.value?.close()
-  menuFor.value = null
-  menuPopup.value = {}
-}
-
-function menuRemove() {
-  const f = menuFor.value
-  closeMenu()
-  if (f) removing.value = f
+  void menu.value?.show(event.currentTarget as HTMLElement)
 }
 </script>
 
@@ -144,18 +112,7 @@ function menuRemove() {
       <template #empty><AppButton to="/komunita/pridat">Přidat přítele</AppButton></template>
       <ul class="list-reset grid-2">
         <li v-for="f in friends.data.value" :key="f.user_id" class="stack-sm">
-          <CommunityFriendCard
-            :name="f.display_name || f.username"
-            :handle="`@${f.username}`"
-            :initials="initials(f.display_name, f.username)"
-            :avatar-url="f.avatar_url"
-            :streak-days="f.streak ? f.streak.current : null"
-            :weight-kg="f.weight?.weight_kg ?? null"
-            :energy-kcal="f.energy ? Number(f.energy.energy_kcal) : null"
-            :protein-g="f.macros ? Number(f.macros.protein_g) : null"
-            :carbs-g="f.macros ? Number(f.macros.carbs_g) : null"
-            :fat-g="f.macros ? Number(f.macros.fat_g) : null"
-          >
+          <CommunityFriendCard v-bind="friendCardProps(f)">
             <template #actions>
               <button
                 type="button"
@@ -205,7 +162,6 @@ function menuRemove() {
             <CommunitySentRequest
               :name="r.display_name || r.username"
               :handle="`@${r.username}`"
-              :initials="initials(r.display_name, r.username)"
               :avatar-url="r.avatar_url"
               status="Čeká na přijetí"
               cancel-label="Zrušit žádost"
@@ -217,25 +173,20 @@ function menuRemove() {
       </PageState>
     </template>
 
-    <dialog
+    <AppActionMenu
       ref="menu"
-      :aria-label="`Možnosti přítele ${menuFor ? menuFor.display_name || menuFor.username : ''}`"
-      class="friend-menu"
-      :style="menuPopup"
-      @cancel.prevent="closeMenu()"
-      @click="closeMenu"
-    >
-      <section v-if="menuFor" class="friend-menu__body" @keydown.esc.prevent.stop="closeMenu()">
-        <h2 class="text-body-md-semibold">{{ menuFor.display_name || menuFor.username }}</h2>
-        <button type="button" class="friend-menu__remove text-body-md-semibold" @click="menuRemove">Odebrat z přátel</button>
-        <ShopTextLink label="Zavřít" touch-target @click="closeMenu()" />
-      </section>
-    </dialog>
+      :label="`Možnosti přítele ${menuFor ? menuFor.display_name || menuFor.username : ''}`"
+      :title="menuFor ? menuFor.display_name || menuFor.username : ''"
+      :items="[{ id: 'remove', label: 'Odebrat z přátel', danger: true }]"
+      @select="menuFor && remove.show(menuFor)"
+      @close="menuFor = null"
+    />
 
-    <AppDialog v-model:open="removeOpen" title="Odebrat z přátel?" description="Přestanete si navzájem zobrazovat sdílené údaje.">
+    <AppDialog v-model:open="remove.open.value" title="Odebrat z přátel?" description="Přestanete si navzájem zobrazovat sdílené údaje.">
+      <p v-if="remove.error.value" class="danger-text text-body-sm" role="alert">{{ remove.error.value }}</p>
       <template #actions>
-        <AppButton variant="secondary" @click="removing = null">Zrušit</AppButton>
-        <AppButton variant="danger" @click="confirmRemove">Odebrat</AppButton>
+        <AppButton variant="secondary" :disabled="remove.busy.value" @click="remove.open.value = false">Zrušit</AppButton>
+        <AppButton variant="danger" :busy="remove.busy.value" @click="remove.confirm()">Odebrat</AppButton>
       </template>
     </AppDialog>
   </div>
@@ -267,55 +218,5 @@ function menuRemove() {
   border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
-}
-
-.friend-more:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
-.friend-menu {
-  width: min(310px, calc(100% - 32px));
-  max-width: none;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-}
-
-.friend-menu::backdrop {
-  background: rgb(0 0 0 / 12%);
-}
-
-.friend-menu__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  width: 100%;
-  padding: var(--space-xl);
-  border: 1px solid var(--color-neutral-200);
-  border-radius: var(--radius-lg);
-  background: var(--color-neutral-100);
-  box-shadow: 0 8px 12px rgb(20 36 59 / 16%);
-}
-
-.friend-menu__remove {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 44px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--color-state-danger-strong);
-  color: var(--color-white);
-  cursor: pointer;
-}
-
-.friend-menu__remove:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

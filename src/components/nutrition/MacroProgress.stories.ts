@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=16-114' },
   },
   argTypes: {
-    macro: { control: 'inline-radio', options: ['protein', 'fat', 'carb'] },
+    macro: { control: 'inline-radio', options: ['protein', 'fat', 'carbs'] },
   },
 } satisfies Meta<typeof MacroProgress>
 
@@ -46,7 +46,7 @@ export const Fat: Story = {
 }
 
 export const Carb: Story = {
-  args: { macro: 'carb', current: 122, goal: 286 },
+  args: { macro: 'carbs', current: 122, goal: 286 },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('Sacharidy')).toBeInTheDocument()
     await expect(canvas.getByText('122 / 286g')).toBeInTheDocument()
@@ -57,7 +57,7 @@ export const Carb: Story = {
 }
 
 export const Fill: Story = {
-  args: { macro: 'carb', current: 122, goal: 286, fill: true },
+  args: { macro: 'carbs', current: 122, goal: 286, fill: true },
   decorators: [() => ({ template: '<div style="width: 240px"><story /></div>' })],
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('progressbar', { name: 'Sacharidy' }).getBoundingClientRect().width).toBe(240)

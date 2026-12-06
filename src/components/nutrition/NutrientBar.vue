@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { isOverGoalThreshold, progressPercent, type Macro } from './types'
+import { isOverGoalThreshold, progressPercent } from './types'
+import { MACRO_COLORS, type Macro } from '../../lib/nutrition'
 
 const props = withDefaults(
   defineProps<{
@@ -20,7 +21,8 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 <template>
   <div
     class="nutrient-bar"
-    :class="[`nutrient-bar--${macro}`, { 'nutrient-bar--over-goal': overGoal }]"
+    :class="{ 'nutrient-bar--over-goal': overGoal }"
+    :style="{ '--nutrient-color': MACRO_COLORS[macro] }"
     role="progressbar"
     :aria-label="label"
     aria-valuemin="0"
@@ -45,24 +47,13 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 .nutrient-bar__fill {
   height: 100%;
   border-radius: var(--space-xs);
+  background: var(--nutrient-color);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .nutrient-bar__fill {
     transition: width 280ms cubic-bezier(.2, .75, .25, 1), background-color 160ms ease-out;
   }
-}
-
-.nutrient-bar--protein .nutrient-bar__fill {
-  background: var(--color-nutrient-proteins);
-}
-
-.nutrient-bar--fat .nutrient-bar__fill {
-  background: var(--color-nutrient-fats);
-}
-
-.nutrient-bar--carb .nutrient-bar__fill {
-  background: var(--color-nutrient-carbs);
 }
 
 .nutrient-bar--over-goal .nutrient-bar__fill {

@@ -7,7 +7,7 @@ withDefaults(
   defineProps<{
     /** Checkbox for multi-select questions, radio for single choice. */
     kind?: 'checkbox' | 'radio'
-    label?: string
+    label: string
     description?: string
     showDescription?: boolean
     /** Native input name – share it between radios of one question to get arrow-key navigation. */
@@ -17,8 +17,7 @@ withDefaults(
   }>(),
   {
     kind: 'checkbox',
-    label: 'Název možnosti',
-    description: 'Doplňující popis možnosti.',
+    description: undefined,
     showDescription: false,
     name: undefined,
     value: undefined,

@@ -7,20 +7,16 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
-import { useSession } from '../../lib/session'
 import { useCodeCamera } from '../../lib/code-camera'
 import { errorMessage } from '../../lib/errors'
-import { isIsoDate } from '../../lib/dates'
-import { MEAL_ORDER, searchFoodsByBarcode, type BarcodeFood } from '../../lib/api/diary'
+import { logRoute, useLoggingContext } from '../../lib/logging-route'
+import { searchFoodsByBarcode, type BarcodeFood } from '../../lib/api/diary'
 
 const route = useRoute()
 const router = useRouter()
-const { today } = useSession()
 
-const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
-const meal = computed(() => MEAL_ORDER.find((option) => option === route.query.cast) ?? 'snack')
-const diaryQuery = computed(() => `den=${day.value}&cast=${meal.value}`)
-const searchPath = computed(() => `/zapis/jidlo?${diaryQuery.value}`)
+const { day, meal } = useLoggingContext()
+const searchPath = computed(() => logRoute('/zapis/jidlo', day.value, meal.value))
 
 const CODE_PATTERN = /^\d{6,14}$/
 const video = ref<HTMLVideoElement | null>(null)
@@ -41,10 +37,7 @@ const { state: camera, error: cameraError, start, stop } = useCodeCamera(video, 
 })
 
 function detailLink(food: BarcodeFood, alternatives: boolean) {
-  return {
-    path: `/zapis/potravina/${food.id}`,
-    query: { den: day.value, cast: meal.value, kod: alternatives ? scannedCode.value : undefined },
-  }
+  return logRoute(`/zapis/potravina/${food.id}`, day.value, meal.value, { kod: alternatives ? scannedCode.value : undefined })
 }
 
 async function lookup(value: string, autoOpen = true) {
@@ -142,7 +135,7 @@ onBeforeUnmount(() => lookupRequest?.abort())
     <div class="row">
       <AppButton :variant="camera === 'off' && !matches.length ? 'primary' : 'secondary'" :to="searchPath">Hledat podle názvu</AppButton>
       <AppButton v-if="camera === 'off' && !lookupBusy" variant="secondary" @click="startCamera">Skenovat znovu</AppButton>
-      <AppButton v-if="scannedCode && !lookupBusy && !lookupError && !matches.length" variant="text" :to="`/zapis/vlastni-potravina?${diaryQuery}&kod=${scannedCode}`">
+      <AppButton v-if="scannedCode && !lookupBusy && !lookupError && !matches.length" variant="text" :to="logRoute('/zapis/vlastni-potravina', day, meal, { kod: scannedCode })">
         Vytvořit vlastní potravinu
       </AppButton>
     </div>

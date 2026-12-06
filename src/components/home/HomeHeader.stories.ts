@@ -9,7 +9,21 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=224-447' },
   },
-  args: { onPickDay: fn(), onOpenAccount: fn() },
+  args: {
+    title: 'Dnes',
+    week: [
+      { label: 'Po', loggedIn: true },
+      { label: 'Út', loggedIn: true },
+      { label: 'St', loggedIn: true },
+      { label: 'Čt', loggedIn: true },
+      { label: 'Pá', loggedIn: true },
+      { label: 'So', loggedIn: true },
+      { label: 'Ne', loggedIn: true, today: true },
+    ],
+    streakDays: 7,
+    onPickDay: fn(),
+    onOpenAccount: fn(),
+  },
   decorators: [
     () => ({ template: '<div style="width: 361px; padding: 8px 0; background: var(--color-neutral-100)"><story /></div>' }),
   ],

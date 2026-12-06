@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { SHOP_SIZES, type ShopSize } from './shop'
+import { SHOP_SIZES } from './shop'
 
 withDefaults(
   defineProps<{
     /** Accessible name of the group – the picker has no visible label of its own. */
     label?: string
-    sizes?: readonly ShopSize[]
+    sizes?: readonly string[]
   }>(),
   { label: 'Velikost', sizes: () => SHOP_SIZES },
 )
 
-const model = defineModel<ShopSize | null>({ default: 'S' })
+const model = defineModel<string | null>({ default: 'S' })
 </script>
 
 <template>
@@ -49,11 +49,6 @@ const model = defineModel<ShopSize | null>({ default: 'S' })
   color: var(--color-black-800);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.shop-size-picker__size:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .shop-size-picker__size--selected {

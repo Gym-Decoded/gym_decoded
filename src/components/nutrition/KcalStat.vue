@@ -1,12 +1,12 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    value?: number | string
+    value: number | string
     label?: string
     /** `md` is the large centred value inside the kcal ring. */
     size?: 'sm' | 'md'
   }>(),
-  { value: 1128, label: 'Zbývá', size: 'sm' },
+  { label: 'Zbývá', size: 'sm' },
 )
 </script>
 

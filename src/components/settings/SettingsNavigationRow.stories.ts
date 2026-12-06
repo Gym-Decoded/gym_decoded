@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=234-2756' },
   },
   globals: { backgrounds: { value: 'surface' } },
-  args: { onClick: fn() },
+  args: { title: 'Osobní údaje', subtitle: 'Jméno, věk a země', onClick: fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof SettingsNavigationRow>
 

@@ -4,12 +4,13 @@ import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import UserAvatar from '../../components/app/UserAvatar.vue'
-import { loadProfile, useSession } from '../../lib/session'
+import { applyProfileWrite, redeemReferral, updateProfile, useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
+import { ageError, heightError } from '../../lib/validation'
 import { prepareAvatar } from '../../lib/avatar'
 import { ACTIVITIES, GOALS, MAX_GOALS, PLANNING, SEXES, type Activity, type Goal, type Planning, type Sex } from '../../lib/profileOptions'
-import { redeemReferralCode, saveProfileAvatar, updateProfileCard, updateProfileDetails } from '../../lib/api/settings'
+import { saveProfileAvatar } from '../../lib/api/settings'
 
 const { userId, profile, details } = useSession()
 
@@ -46,17 +47,13 @@ const timeZones = computed(() => {
   return list.includes(form.timezone) || !form.timezone ? list : [form.timezone, ...list]
 })
 
-const errors = computed(() => {
-  const age = parseDecimal(form.age)
-  const height = parseDecimal(form.height)
-  return {
-    username: /^[a-z0-9_.]{3,7}$/.test(form.username) ? null : 'Uživatelské jméno: 3–7 znaků, malá písmena bez diakritiky, číslice, tečka nebo podtržítko.',
-    display_name: form.display_name.length > 60 ? 'Jméno může mít nejvýš 60 znaků.' : null,
-    goals: form.goals.length === 0 ? 'Vyber alespoň jeden cíl.' : null,
-    age: form.age && (age == null || !Number.isInteger(age) || age < 13 || age > 120) ? 'Věk zadej v celých letech (13–120).' : null,
-    height: form.height && (height == null || height < 80 || height > 260) ? 'Výška musí být 80–260 cm.' : null,
-  }
-})
+const errors = computed(() => ({
+  username: /^[a-z0-9_.]{3,7}$/.test(form.username) ? null : 'Uživatelské jméno: 3–7 znaků, malá písmena bez diakritiky, číslice, tečka nebo podtržítko.',
+  display_name: form.display_name.length > 60 ? 'Jméno může mít nejvýš 60 znaků.' : null,
+  goals: form.goals.length === 0 ? 'Vyber alespoň jeden cíl.' : null,
+  age: ageError(form.age),
+  height: heightError(form.height),
+}))
 const showErrors = ref(false)
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -90,9 +87,7 @@ async function changeAvatar(file: File | null) {
       return
     }
     if (userId.value !== uid) return
-    const updated = await saveProfileAvatar(uid, image)
-    if (userId.value !== uid) return
-    profile.value = updated
+    await applyProfileWrite(async () => ({ profile: await saveProfileAvatar(uid, image) }))
     avatarStatus.value = image ? 'Profilová fotka uložena.' : 'Profilová fotka odebrána.'
   } catch (e) {
     avatarError.value = errorMessage(e, file ? 'Profilovou fotku se nepodařilo uložit.' : 'Profilovou fotku se nepodařilo odebrat.')
@@ -112,21 +107,21 @@ async function save() {
   showErrors.value = true
   saved.value = false
   error.value = null
-  const uid = userId.value
-  if (!uid || Object.values(errors.value).some(Boolean)) return
+  if (!userId.value || Object.values(errors.value).some(Boolean)) return
   busy.value = true
   try {
-    await updateProfileCard(uid, { username: form.username, display_name: form.display_name.trim() })
-    await updateProfileDetails(uid, {
-      goals: form.goals,
-      activity_level: form.activity,
-      meal_planning: form.planning,
-      sex: form.sex,
-      age_years: form.age ? Number(parseDecimal(form.age)) : null,
-      height_cm: form.height ? parseDecimal(form.height) : null,
-      timezone: form.timezone,
+    await updateProfile({
+      profile: { username: form.username, display_name: form.display_name.trim() },
+      details: {
+        goals: form.goals,
+        activity_level: form.activity,
+        meal_planning: form.planning,
+        sex: form.sex,
+        age_years: form.age ? Number(parseDecimal(form.age)) : null,
+        height_cm: form.height ? parseDecimal(form.height) : null,
+        timezone: form.timezone,
+      },
     })
-    await loadProfile(true)
     saved.value = true
   } catch (e) {
     const code = (e as { code?: string }).code
@@ -151,10 +146,9 @@ async function redeem() {
   }
   referralBusy.value = true
   try {
-    const ok = await redeemReferralCode(code)
-    referralOk.value = Boolean(ok)
+    const ok = await redeemReferral(code)
+    referralOk.value = ok
     referralMessage.value = ok ? 'Kód jsme uložili.' : 'Kód neplatí nebo už byl vyčerpán.'
-    if (ok) await loadProfile(true)
   } catch (e) {
     referralOk.value = false
     referralMessage.value = errorMessage(e, 'Kód se nepodařilo uložit.')

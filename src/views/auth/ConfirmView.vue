@@ -7,8 +7,9 @@ import AuthCodeInput from '../../components/auth/AuthCodeInput.vue'
 import AuthHeader from '../../components/auth/AuthHeader.vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import AuthStatusIcon from '../../components/auth/AuthStatusIcon.vue'
-import { supabase } from '../../utils/supabase'
+import { resendSignupCode, verifySignupCode } from '../../lib/api/auth'
 import { errorMessage } from '../../lib/errors'
+import { pathWithRedirect } from '../../lib/redirect'
 import { useSession } from '../../lib/session'
 
 const route = useRoute()
@@ -48,11 +49,13 @@ async function verify() {
     return
   }
   busy.value = true
-  const { error: e } = await supabase.auth.verifyOtp({ email: email.value.trim(), token: code.value, type: 'email' })
-  busy.value = false
-  if (e) {
-    codeInvalid.value = e.status !== 429
+  try {
+    await verifySignupCode(email.value.trim(), code.value)
+  } catch (e) {
+    codeInvalid.value = (e as { status?: number }).status !== 429
     error.value = errorMessage(e, 'Kód není platný nebo vypršel. Pošli si nový.')
+  } finally {
+    busy.value = false
   }
 }
 
@@ -64,16 +67,14 @@ async function resend() {
     return
   }
   busy.value = true
-  const { error: e } = await supabase.auth.resend({
-    type: 'signup',
-    email: email.value.trim(),
-    options: { emailRedirectTo: `${window.location.origin}/potvrzeni` },
-  })
-  busy.value = false
-  if (e) error.value = errorMessage(e)
-  else {
+  try {
+    await resendSignupCode(email.value.trim(), pathWithRedirect('/potvrzeni', route.query.redirect))
     code.value = ''
     info.value = 'Nový ověřovací kód byl odeslán.'
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -86,7 +87,7 @@ async function resend() {
       <AuthStatusIcon icon="check" />
       <h2 id="confirm-title" class="auth-title text-heading-sm-m">E-mail je ověřený!</h2>
       <p class="auth-text text-body-sm">Teď si nastavíme Gym Decoded podle tvých cílů. Zabere to jen chvilku.</p>
-      <AuthButton label="Pokračovat k nastavení" to="/uvod" />
+      <AuthButton label="Pokračovat k nastavení" :to="pathWithRedirect('/uvod', route.query.redirect)" />
     </section>
 
     <form v-else class="auth-content" novalidate @submit.prevent="verify">

@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=361-4' },
   },
   globals: { backgrounds: { value: 'surface' } },
-  args: { onSelect: fn() },
+  args: { label: 'Přijaté', count: 2, onSelect: fn() },
   decorators: [
     () => ({
       template: '<ul role="listbox" aria-label="Typ žádostí" style="width: 361px; margin: 0; padding: 0"><story /></ul>',

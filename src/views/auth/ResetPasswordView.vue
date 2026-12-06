@@ -6,18 +6,18 @@ import AuthButton from '../../components/auth/AuthButton.vue'
 import AuthHeader from '../../components/auth/AuthHeader.vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import AuthStatusIcon from '../../components/auth/AuthStatusIcon.vue'
-import { supabase } from '../../utils/supabase'
-import { errorMessage } from '../../lib/errors'
+import { updatePassword } from '../../lib/api/auth'
+import { useAction } from '../../lib/mutation'
 import { initSession, useSession } from '../../lib/session'
+import { PASSWORD_MIN_LENGTH } from '../../lib/validation'
 
 const router = useRouter()
 const { session } = useSession()
 
 const password = ref('')
 const repeat = ref('')
-const busy = ref(false)
+const { busy, error, run: savePassword } = useAction(updatePassword, 'Heslo se nepodařilo změnit.')
 const ready = ref(false)
-const error = ref<string | null>(null)
 const linkError = ref(false)
 const done = ref(false)
 
@@ -32,21 +32,15 @@ onMounted(async () => {
 
 async function submit() {
   error.value = null
-  if (password.value.length < 8) {
-    error.value = 'Heslo musí mít alespoň 8 znaků.'
+  if (password.value.length < PASSWORD_MIN_LENGTH) {
+    error.value = `Heslo musí mít alespoň ${PASSWORD_MIN_LENGTH} znaků.`
     return
   }
   if (mismatch.value) {
     error.value = 'Hesla se neshodují.'
     return
   }
-  busy.value = true
-  const { error: e } = await supabase.auth.updateUser({ password: password.value })
-  busy.value = false
-  if (e) {
-    error.value = errorMessage(e, 'Heslo se nepodařilo změnit.')
-    return
-  }
+  if (!(await savePassword(password.value))) return
   password.value = ''
   repeat.value = ''
   done.value = true
@@ -79,7 +73,7 @@ async function submit() {
     <form v-else class="auth-content" novalidate @submit.prevent="submit">
       <AuthStatusIcon icon="key" />
       <h2 class="auth-title text-heading-sm-m">Nastav si nové heslo</h2>
-      <p class="auth-text text-body-sm">Heslo musí mít alespoň 8 znaků.</p>
+      <p class="auth-text text-body-sm">Heslo musí mít alespoň {{ PASSWORD_MIN_LENGTH }} znaků.</p>
       <AppField v-model="password" appearance="filled" label="Nové heslo" type="password" autocomplete="new-password" placeholder="Vytvoř si heslo" />
       <AppField
         v-model="repeat"

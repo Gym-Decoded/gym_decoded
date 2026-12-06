@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn } from 'storybook/test'
-import { ref } from 'vue'
-import DesktopSidebar, { type DesktopSection } from './DesktopSidebar.vue'
+import { expect } from 'storybook/test'
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import DesktopSidebar from './DesktopSidebar.vue'
+import { SECTIONS, SIDEBAR_SECTIONS } from '../../router/sections'
 
 const meta = {
   title: 'Desktop/DesktopSidebar',
@@ -13,10 +15,10 @@ const meta = {
   argTypes: {
     modelValue: {
       control: 'select',
-      options: ['diary', 'workout', 'statistics', 'community', 'shop', 'settings'],
+      options: SIDEBAR_SECTIONS,
     },
   },
-  args: { modelValue: 'diary', 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'diary' },
   decorators: [() => ({ template: '<div style="height: 1024px"><story /></div>' })],
 } satisfies Meta<typeof DesktopSidebar>
 
@@ -45,13 +47,13 @@ export const Denik: Story = {
     await expect(canvas.getByText('Tvůj prostor pro pokrok')).toBeInTheDocument()
     await expect(canvas.getByText('Každý den o krok dál.')).toBeInTheDocument()
     await expect(canvas.getByRole('navigation', { name: 'Hlavní navigace' })).toBeInTheDocument()
-    await expect(canvas.getAllByRole('button')).toHaveLength(6)
+    await expect(canvas.getAllByRole('link')).toHaveLength(6)
     await expectActive(canvasElement, 'Deník', 'house')
-    const shop = canvas.getByRole('button', { name: 'Obchod' })
+    const shop = canvas.getByRole('link', { name: 'Obchod' })
     await expect(shop.querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
     const order = [...canvasElement.querySelectorAll('[data-section]')].map((el) => el.getAttribute('data-section'))
     await expect(order).toEqual(['diary', 'workout', 'statistics', 'community', 'shop', 'settings'])
-    const workout = canvas.getByRole('button', { name: 'Trénink' })
+    const workout = canvas.getByRole('link', { name: 'Trénink' })
     await expect(getComputedStyle(workout).color).toBe(MUTED)
     await expect(getComputedStyle(workout).backgroundColor).toBe('rgba(0, 0, 0, 0)')
     const aside = canvasElement.querySelector<HTMLElement>('.desktop-sidebar')!
@@ -91,7 +93,7 @@ export const Nastaveni: Story = {
   args: { modelValue: 'settings' },
   play: async ({ canvas, canvasElement }) => {
     await expectActive(canvasElement, 'Nastavení', 'user')
-    await expect(canvas.getByRole('button', { name: 'Deník' })).not.toHaveAttribute('aria-current')
+    await expect(canvas.getByRole('link', { name: 'Deník' })).not.toHaveAttribute('aria-current')
   },
 }
 
@@ -99,30 +101,33 @@ export const Interactive: Story = {
   render: (args) => ({
     components: { DesktopSidebar },
     setup: () => {
-      const active = ref<DesktopSection>('diary')
+      const route = useRoute()
+      const active = computed(() => SIDEBAR_SECTIONS.find((id) => SECTIONS[id].path === route.path) ?? 'diary')
       return { args, active }
     },
     template: `
       <div style="display: flex; height: 100%;">
-        <DesktopSidebar v-bind="args" v-model="active" />
+        <DesktopSidebar v-bind="args" :model-value="active" />
         <p data-testid="active" style="padding: 16px">{{ active }}</p>
       </div>`,
   }),
-  play: async ({ canvas, canvasElement, userEvent, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Community' }))
-    await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('community')
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const hrefs = SIDEBAR_SECTIONS.map((id) => canvas.getByRole('link', { name: SECTIONS[id].label }).getAttribute('href'))
+    await expect(hrefs).toEqual(['/denik', '/trenink', '/statistiky', '/komunita', '/obchod', '/nastaveni'])
+
+    await userEvent.click(canvas.getByRole('link', { name: 'Community' }))
     await expect(canvas.getByTestId('active')).toHaveTextContent('community')
     await expectActive(canvasElement, 'Community', 'community')
 
     await userEvent.tab()
-    await expect(canvas.getByRole('button', { name: 'Obchod' })).toHaveFocus()
-    await userEvent.keyboard(' ')
+    await expect(canvas.getByRole('link', { name: 'Obchod' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
     await expect(canvas.getByTestId('active')).toHaveTextContent('shop')
     await expectActive(canvasElement, 'Obchod', 'cart')
 
     await userEvent.tab()
-    await expect(canvas.getByRole('button', { name: 'Nastavení' })).toHaveFocus()
-    await userEvent.keyboard(' ')
+    await expect(canvas.getByRole('link', { name: 'Nastavení' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
     await expect(canvas.getByTestId('active')).toHaveTextContent('settings')
   },
 }

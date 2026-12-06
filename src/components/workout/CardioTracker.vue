@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppButton from '../app/AppButton.vue'
 import AppField from '../app/AppField.vue'
+import CardioModeToggle from './CardioModeToggle.vue'
 import { useNow } from '../../lib/dates'
 import { clock } from '../../lib/format'
 import {
-  CARDIO_LIMITS,
+  CARDIO_FIELDS,
   CARDIO_MODE_LABELS,
   STOPPED_CLOCK,
   clockElapsedMs,
   formatOptional,
-  parseOptional,
+  parseCardioField,
   pauseClock,
+  useCardioFields,
   type CardioClock,
   type CardioMode,
   type CardioResult,
@@ -43,7 +45,7 @@ onBeforeUnmount(ticker.stop)
 // Before the first start the measurement and its length can still be chosen; then they are kept with the clock.
 const chosenMode = ref<CardioMode>(props.mode)
 const durationText = ref(props.targetSeconds ? String(Math.round(props.targetSeconds / 60)) : '')
-const parsedDuration = computed(() => parseOptional(durationText.value, CARDIO_LIMITS.durationMinutes, true))
+const parsedDuration = computed(() => parseCardioField('duration', durationText.value))
 const elapsedMs = computed(() => clockElapsedMs(state.value, ticker.now.value))
 const started = computed(() => elapsedMs.value > 0 || state.value.runningSince != null)
 const mode = computed<CardioMode>(() => state.value.mode ?? chosenMode.value)
@@ -58,7 +60,7 @@ const timeUp = computed(() => isTimer.value && !!target.value && elapsed.value >
 const shown = computed(() => (isTimer.value && target.value ? Math.max(0, target.value - elapsed.value) : Math.floor(elapsed.value)))
 const progress = computed(() => (target.value ? Math.min(1, elapsed.value / target.value) : null))
 const durationError = computed(() =>
-  parsedDuration.value === undefined ? 'Zadej 1–360 min.' : isTimer.value && !target.value && !started.value ? 'Zadej dobu, kterou má časovač odpočítat.' : null,
+  parsedDuration.value === undefined ? CARDIO_FIELDS.duration.error : isTimer.value && !target.value && !started.value ? 'Zadej dobu, kterou má časovač odpočítat.' : null,
 )
 
 // The countdown stops by itself at zero and keeps exactly the target time.
@@ -91,30 +93,13 @@ function reset() {
   state.value = { ...STOPPED_CLOCK }
 }
 
-const fields = reactive({
+const { keys, fields, parsed, errors, invalid } = useCardioFields({
   speed: formatOptional(props.targetSpeedKmh),
   incline: formatOptional(props.targetInclinePct),
   level: formatOptional(props.targetLevel),
   heartRate: '',
   distance: '',
 })
-
-const parsed = computed(() => ({
-  speed: parseOptional(fields.speed, CARDIO_LIMITS.speed),
-  incline: parseOptional(fields.incline, CARDIO_LIMITS.incline),
-  level: parseOptional(fields.level, CARDIO_LIMITS.level, true),
-  heartRate: parseOptional(fields.heartRate, CARDIO_LIMITS.heartRate, true),
-  distance: parseOptional(fields.distance, CARDIO_LIMITS.distance),
-}))
-
-const errors = computed(() => ({
-  speed: parsed.value.speed === undefined ? 'Zadej 0,1–80 km/h.' : null,
-  incline: parsed.value.incline === undefined ? 'Zadej 0–40 %.' : null,
-  level: parsed.value.level === undefined ? 'Zadej celé číslo 1–50.' : null,
-  heartRate: parsed.value.heartRate === undefined ? 'Zadej 30–240 tepů/min.' : null,
-  distance: parsed.value.distance === undefined ? 'Zadej 0–500 km.' : null,
-}))
-const invalid = computed(() => Object.values(errors.value).some(Boolean))
 const canSave = computed(() => elapsed.value >= 1 && !invalid.value && !props.busy)
 
 function save() {
@@ -137,32 +122,17 @@ const status = computed(() => {
   if (running.value) return isTimer.value ? 'Odpočítávám' : 'Měřím'
   return elapsedMs.value > 0 ? 'Pozastaveno' : 'Připraveno'
 })
-
-const MODES: CardioMode[] = ['stopwatch', 'timer']
 </script>
 
 <template>
   <div class="cardio-tracker">
     <template v-if="!started">
-      <div class="cardio-tracker__modes" role="radiogroup" :aria-label="`Měření – ${name}`">
-        <button
-          v-for="m in MODES"
-          :key="m"
-          type="button"
-          role="radio"
-          class="cardio-tracker__mode-option text-body-sm-semibold"
-          :class="{ 'cardio-tracker__mode-option--active': chosenMode === m }"
-          :aria-checked="chosenMode === m"
-          @click="chosenMode = m"
-        >
-          {{ CARDIO_MODE_LABELS[m] }}
-        </button>
-      </div>
+      <CardioModeToggle v-model="chosenMode" :label="`Měření – ${name}`" />
       <AppField
         v-model="durationText"
         :label="isTimer ? 'Doba časovače' : 'Cíl (nepovinné)'"
-        inputmode="numeric"
-        suffix="min"
+        :inputmode="CARDIO_FIELDS.duration.inputmode"
+        :suffix="CARDIO_FIELDS.duration.suffix"
         :error="durationError"
       />
     </template>
@@ -183,11 +153,15 @@ const MODES: CardioMode[] = ['stopwatch', 'timer']
 
     <fieldset class="cardio-tracker__fields">
       <legend class="text-body-sm-semibold">Parametry (nepovinné)</legend>
-      <AppField v-model="fields.speed" label="Rychlost" inputmode="decimal" suffix="km/h" :error="errors.speed" />
-      <AppField v-model="fields.incline" label="Sklon" inputmode="decimal" suffix="%" :error="errors.incline" />
-      <AppField v-model="fields.level" label="Úroveň / odpor" inputmode="numeric" :error="errors.level" />
-      <AppField v-model="fields.heartRate" label="Průměrný tep" inputmode="numeric" suffix="tepů/min" :error="errors.heartRate" />
-      <AppField v-model="fields.distance" label="Vzdálenost" inputmode="decimal" suffix="km" :error="errors.distance" />
+      <AppField
+        v-for="key in keys"
+        :key="key"
+        v-model="fields[key]"
+        :label="CARDIO_FIELDS[key].label"
+        :inputmode="CARDIO_FIELDS[key].inputmode"
+        :suffix="CARDIO_FIELDS[key].suffix"
+        :error="errors[key]"
+      />
     </fieldset>
     <p class="cardio-tracker__hint text-body-xs">
       Kalorie spočítáme z naměřeného času – podle tepu, u chůze a běhu podle rychlosti a sklonu, jinak podle typu aktivity.
@@ -210,34 +184,6 @@ const MODES: CardioMode[] = ['stopwatch', 'timer']
 .cardio-tracker__mode {
   color: #a24a00;
   text-align: center;
-}
-
-.cardio-tracker__modes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-sm);
-  padding: var(--space-sm);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-100);
-}
-
-.cardio-tracker__mode-option {
-  min-height: 40px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-neutral-900);
-  cursor: pointer;
-}
-
-.cardio-tracker__mode-option--active {
-  background: var(--color-primary-main);
-  color: var(--color-white);
-}
-
-.cardio-tracker__mode-option:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .cardio-tracker__time {

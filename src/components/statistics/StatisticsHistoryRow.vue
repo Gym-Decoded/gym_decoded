@@ -1,22 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatDate, formatKg } from './statistics'
+import { formatDate } from '../../lib/dates'
+import { kg } from '../../lib/format'
 
-const props = withDefaults(
-  defineProps<{
-    /** ISO date of the daily record (YYYY-MM-DD). History lists are sorted by date, newest first. */
-    date?: string
-    /** Body weight or exercise load in kg. */
-    weightKg?: number
-  }>(),
-  {
-    date: '2026-11-07',
-    weightKg: 20,
-  },
-)
+const props = defineProps<{
+  /** ISO date of the daily record (YYYY-MM-DD). History lists are sorted by date, newest first. */
+  date: string
+  /** Body weight or exercise load in kg. */
+  weightKg: number
+}>()
 
 const dateLabel = computed(() => formatDate(props.date))
-const valueLabel = computed(() => formatKg(props.weightKg))
+const valueLabel = computed(() => kg(props.weightKg))
 </script>
 
 <template>

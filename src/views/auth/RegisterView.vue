@@ -8,6 +8,7 @@ import AuthLegalLinks from '../../components/auth/AuthLegalLinks.vue'
 import AuthPrivacyNote from '../../components/auth/AuthPrivacyNote.vue'
 import { errorMessage } from '../../lib/errors'
 import { OAUTH_PROVIDERS, signInWithProvider, type OAuthProvider } from '../../lib/oauth'
+import { pathWithRedirect } from '../../lib/redirect'
 
 const route = useRoute()
 const error = ref<string | null>(null)
@@ -15,7 +16,7 @@ const error = ref<string | null>(null)
 async function provider(id: OAuthProvider) {
   error.value = null
   try {
-    await signInWithProvider(id, '/uvod')
+    await signInWithProvider(id, pathWithRedirect('/uvod', route.query.redirect))
   } catch (e) {
     error.value = errorMessage(e, 'Registrace se nepovedla. Zkus to prosím znovu.')
   }

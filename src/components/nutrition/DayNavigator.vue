@@ -4,12 +4,11 @@ import AppIcon from '../base/AppIcon.vue'
 withDefaults(
   defineProps<{
     /** Human readable date of the shown day. */
-    label?: string
+    label: string
     prevLabel?: string
     nextLabel?: string
   }>(),
   {
-    label: 'Dnes, 26.10.',
     prevLabel: 'Předchozí den',
     nextLabel: 'Následující den',
   },
@@ -57,11 +56,6 @@ defineEmits<{ prev: []; next: [] }>()
   background: transparent;
   color: inherit;
   cursor: pointer;
-}
-
-.day-navigator__button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .day-navigator__arrow--prev {

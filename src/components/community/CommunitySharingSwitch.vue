@@ -49,11 +49,6 @@ withDefaults(
   opacity: 0.5;
 }
 
-.community-sharing-switch:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .community-sharing-switch__knob {
   position: absolute;
   top: 3px;

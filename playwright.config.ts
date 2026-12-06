@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
+import { API_URL, PUBLISHABLE_KEY } from './tests/stack'
 
 // E2E runs the production build against the isolated local Supabase stack (`npx supabase start`).
-const SUPABASE_URL = process.env.E2E_SUPABASE_URL ?? 'http://127.0.0.1:54321'
-const PUBLISHABLE_KEY = process.env.E2E_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
 const PORT = 4173
 
 export default defineConfig({
@@ -32,7 +31,7 @@ export default defineConfig({
     timeout: 180_000,
     // Process variables override .env.local, so the bundle never points at production.
     env: {
-      VITE_SUPABASE_URL: SUPABASE_URL,
+      VITE_SUPABASE_URL: API_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
       VITE_SUPPORT_EMAIL: 'podpora@example.test',
       VITE_SITE_URL: 'https://gym-decoded.example',

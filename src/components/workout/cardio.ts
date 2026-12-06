@@ -1,15 +1,9 @@
+import { computed, reactive } from 'vue'
 import { num } from '../../lib/format'
 
-export type CardioMode = 'stopwatch' | 'timer'
+import type { CardioMode, CardioTargets } from '../../lib/api/workouts'
 
-/** Optional cardio settings of a routine item (null = not set). */
-export interface CardioTargetsValue {
-  cardio_mode: CardioMode
-  target_duration_seconds: number | null
-  target_speed_kmh: number | null
-  target_incline_pct: number | null
-  target_level: number | null
-}
+export type { CardioMode, CardioTargets }
 
 export const CARDIO_MODE_LABELS: Record<CardioMode, string> = { stopwatch: 'Stopky', timer: 'Časovač' }
 
@@ -19,18 +13,47 @@ export const ENERGY_METHOD_LABELS: Record<string, string> = {
   met: 'podle typu aktivity',
 }
 
-/** Field limits shared with the database checks. */
-export const CARDIO_LIMITS = {
-  durationMinutes: { min: 1, max: 360 },
-  speed: { min: 0.1, max: 80 },
-  incline: { min: 0, max: 40 },
-  level: { min: 1, max: 50 },
-  heartRate: { min: 30, max: 240 },
-  distance: { min: 0, max: 500 },
-} as const
+export type CardioFieldKey = 'duration' | 'speed' | 'incline' | 'level' | 'heartRate' | 'distance'
+
+export interface CardioFieldDef {
+  label: string
+  inputmode: 'numeric' | 'decimal'
+  suffix?: string
+  /** Limits shared with the database checks (duration in minutes). */
+  min: number
+  max: number
+  integer?: boolean
+  error: string
+}
+
+export const CARDIO_FIELDS: Record<CardioFieldKey, CardioFieldDef> = {
+  duration: { label: 'Doba', inputmode: 'numeric', suffix: 'min', min: 1, max: 360, integer: true, error: 'Zadej 1–360 min.' },
+  speed: { label: 'Rychlost', inputmode: 'decimal', suffix: 'km/h', min: 0.1, max: 80, error: 'Zadej 0,1–80 km/h.' },
+  incline: { label: 'Sklon', inputmode: 'decimal', suffix: '%', min: 0, max: 40, error: 'Zadej 0–40 %.' },
+  level: { label: 'Úroveň / odpor', inputmode: 'numeric', min: 1, max: 50, integer: true, error: 'Zadej celé číslo 1–50.' },
+  heartRate: { label: 'Průměrný tep', inputmode: 'numeric', suffix: 'tepů/min', min: 30, max: 240, integer: true, error: 'Zadej 30–240 tepů/min.' },
+  distance: { label: 'Vzdálenost', inputmode: 'decimal', suffix: 'km', min: 0, max: 500, error: 'Zadej 0–500 km.' },
+}
+
+export function parseCardioField(key: CardioFieldKey, text: string): number | null | undefined {
+  const field = CARDIO_FIELDS[key]
+  return parseOptional(text, field, field.integer)
+}
+
+/** Text inputs for the given cardio fields with their parsed values (undefined = invalid) and errors. */
+export function useCardioFields<K extends CardioFieldKey>(initial: Record<K, string>) {
+  const keys = Object.keys(initial) as K[]
+  const fields = reactive({ ...initial }) as Record<K, string>
+  const parsed = computed(() => Object.fromEntries(keys.map((k) => [k, parseCardioField(k, fields[k])])) as Record<K, number | null | undefined>)
+  const errors = computed(
+    () => Object.fromEntries(keys.map((k) => [k, parsed.value[k] === undefined ? CARDIO_FIELDS[k].error : null])) as Record<K, string | null>,
+  )
+  const invalid = computed(() => keys.some((k) => errors.value[k]))
+  return { keys, fields, parsed, errors, invalid }
+}
 
 /** "Časovač 20 min · 6 km/h · sklon 5 % · úroveň 8" */
-export function cardioSummary(t: CardioTargetsValue): string {
+export function cardioSummary(t: CardioTargets): string {
   const parts = [CARDIO_MODE_LABELS[t.cardio_mode] + (t.target_duration_seconds ? ` ${Math.round(t.target_duration_seconds / 60)} min` : '')]
   if (t.target_speed_kmh != null) parts.push(`${num(t.target_speed_kmh)} km/h`)
   if (t.target_incline_pct != null) parts.push(`sklon ${num(t.target_incline_pct)} %`)

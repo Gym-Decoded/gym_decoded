@@ -1,13 +1,13 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    title?: string
-    description?: string
+    title: string
+    description: string
     /** Target of "Zobrazit vše"; without it the action renders as a button that emits `showAll`. */
     href?: string
     actionLabel?: string
   }>(),
-  { title: 'Trička', description: 'Volné střihy, pevná bavlna', href: undefined, actionLabel: 'Zobrazit vše' },
+  { href: undefined, actionLabel: 'Zobrazit vše' },
 )
 
 defineEmits<{ showAll: [event: MouseEvent] }>()
@@ -69,10 +69,5 @@ defineEmits<{ showAll: [event: MouseEvent] }>()
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.shop-collection-header__action:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

@@ -10,14 +10,14 @@ import { adminClient, env, HttpError, json, serve, userClient } from '../_shared
 const BUCKET = 'meal-captures'
 const NUTRIENT_KEYS = ['energy-kcal', 'proteins', 'carbohydrates', 'sugars', 'starch', 'fat', 'saturated-fat', 'fiber', 'salt'] as const
 
-interface DraftItem {
+type DraftItem = {
   name: string
   quantity: number
   base_unit: 'g' | 'ml'
   confidence: number
   nutrients: Record<string, number>
-  search_query?: string
-  suggested_food?: { food_id: number; name: string; brand: string | null; energy_kcal_per_100: number } | null
+  search_query: string
+  suggested_food?: { food_id: number; name: string; brand: string | null; energy_kcal_per_100: number | null } | null
 }
 
 const SYSTEM_PROMPT = `Jsi nutriční asistent fitness deníku Gym Decoded. Z popisu nebo fotografie jídla urči jednotlivé ingredience.
@@ -104,13 +104,21 @@ serve(async (req) => {
   const { draft_id: draftId } = await req.json().catch(() => ({}))
   if (typeof draftId !== 'string') throw new HttpError(400, 'draft_id is required')
 
-  const { data: draft, error } = await client.from('food_capture_drafts').select('*').eq('id', draftId).maybeSingle()
-  if (error) throw error
-  if (!draft) throw new HttpError(404, 'Draft not found')
-  if (!['pending', 'failed', 'ready'].includes(draft.status)) throw new HttpError(409, `Draft is ${draft.status}`)
-
+  // Claiming the draft is one conditional update, so two concurrent requests never analyse it twice.
   const admin = adminClient()
-  await admin.from('food_capture_drafts').update({ status: 'processing', error: null }).eq('id', draftId)
+  const { data: draft, error } = await admin
+    .from('food_capture_drafts')
+    .update({ status: 'processing', error: null })
+    .eq('id', draftId)
+    .eq('user_id', userId)
+    .in('status', ['pending', 'failed', 'ready'])
+    .select()
+    .maybeSingle()
+  if (error) throw error
+  if (!draft) {
+    const { data: current } = await client.from('food_capture_drafts').select('status').eq('id', draftId).maybeSingle()
+    throw current ? new HttpError(409, `Draft is ${current.status}`) : new HttpError(404, 'Draft not found')
+  }
 
   try {
     let transcript: string | null = draft.transcript

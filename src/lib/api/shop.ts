@@ -46,6 +46,7 @@ export interface CartItem {
   name: string
   color_label: string
   color_code: string
+  image_path: string | null
   size: string
   unit_price_czk: number
   available: boolean
@@ -87,31 +88,24 @@ export interface OrderPayload {
 }
 
 export async function getCatalog(): Promise<CatalogProduct[]> {
-  const rows = unwrap(await supabase.from('shop_catalog').select('*').order('sort')) ?? []
-  return rows.map((r) => ({ ...r, collections: r.collections ?? [], colors: (r.colors ?? []) as unknown as CatalogColor[] })) as CatalogProduct[]
+  const rows = unwrap(await supabase.from('shop_catalog').select('*').order('sort'))
+  return rows.map((r) => ({ ...r, collections: r.collections ?? [], colors: r.colors ?? [] }))
 }
 
 export async function getCollections(): Promise<Collection[]> {
-  return unwrap(await supabase.from('shop_collections').select('slug, name, description').order('sort')) ?? []
+  return unwrap(await supabase.from('shop_collections').select('slug, name, description').order('sort'))
 }
 
 export async function getShopStatus(): Promise<{ sales_enabled: boolean }> {
-  return unwrap(await supabase.rpc('get_shop_status')) as unknown as { sales_enabled: boolean }
+  return unwrap(await supabase.rpc('get_shop_status'))
 }
 
 export async function getCart(): Promise<Cart> {
-  return unwrap(await supabase.rpc('get_cart', {})) as unknown as Cart
+  return unwrap(await supabase.rpc('get_cart', {}))
 }
 
-/** Adding the same variant again raises its quantity instead of creating a duplicate row. */
 export async function addToCart(variantId: number): Promise<void> {
-  const existing = unwrap(await supabase.from('shop_cart_items').select('id, quantity').eq('variant_id', variantId).maybeSingle())
-  if (existing) {
-    unwrap(await supabase.from('shop_cart_items').update({ quantity: existing.quantity + 1 }).eq('id', existing.id))
-    return
-  }
-  const result = await supabase.from('shop_cart_items').insert({ variant_id: variantId, quantity: 1 })
-  if (result.error && result.error.code !== '23505') throw result.error
+  unwrap(await supabase.rpc('add_to_cart', { p_variant_id: variantId }))
 }
 
 export async function setCartQuantity(itemId: number, quantity: number): Promise<void> {
@@ -139,19 +133,17 @@ export async function placeOrder(requestId: string, contact: Contact, expectedTo
       p_client_request_id: requestId,
       p_expected_total_czk: expectedTotal,
     }),
-  ) as unknown as OrderPayload
+  )
 }
 
 export async function listOrders() {
-  return (
-    unwrap(
-      await supabase.from('shop_orders').select('id, order_number, status, placed_at, total_czk').order('placed_at', { ascending: false }),
-    ) ?? []
+  return unwrap(
+    await supabase.from('shop_orders').select('id, order_number, status, placed_at, total_czk').order('placed_at', { ascending: false }),
   )
 }
 
 export async function getOrder(id: number): Promise<OrderPayload | null> {
-  return (unwrap(await supabase.rpc('get_order', { p_order_id: id })) as unknown as OrderPayload | null) ?? null
+  return unwrap(await supabase.rpc('get_order', { p_order_id: id }))
 }
 
 export interface SellerInfo {
@@ -170,26 +162,43 @@ export async function getSellerInfo(): Promise<SellerInfo | null> {
 }
 
 export async function listWithdrawals(orderId: number) {
-  return unwrap(await supabase.from('shop_withdrawals').select('id, status, created_at, refund_czk').eq('order_id', orderId).order('created_at')) ?? []
+  return unwrap(await supabase.from('shop_withdrawals').select('id, status, created_at, refund_czk').eq('order_id', orderId).order('created_at'))
 }
 
 export async function listComplaints(orderId: number) {
-  return (
-    unwrap(
-      await supabase.from('shop_complaints').select('id, complaint_number, order_item_id, status, created_at').eq('order_id', orderId).order('created_at'),
-    ) ?? []
+  return unwrap(
+    await supabase.from('shop_complaints').select('id, complaint_number, order_item_id, status, created_at').eq('order_id', orderId).order('created_at'),
   )
 }
 
-export async function submitWithdrawal(orderId: number, items: { order_item_id: number; quantity: number }[], bankAccount: string, reason: string) {
+export async function submitWithdrawal(
+  requestId: string,
+  orderId: number,
+  items: { order_item_id: number; quantity: number }[],
+  bankAccount: string,
+  reason: string,
+) {
   return unwrap(
-    await supabase.rpc('submit_withdrawal', { p_order_id: orderId, p_items: items, p_bank_account: bankAccount || undefined, p_reason: reason || undefined }),
-  ) as unknown as { id: number; status: string }
+    await supabase.rpc('submit_withdrawal', {
+      p_order_id: orderId,
+      p_items: items,
+      p_bank_account: bankAccount || undefined,
+      p_reason: reason || undefined,
+      p_client_request_id: requestId,
+    }),
+  )
 }
 
 export type ComplaintResolution = 'repair' | 'replacement' | 'discount' | 'withdrawal' | 'other'
 
-export async function submitComplaint(orderItemId: number, description: string, resolution: ComplaintResolution, customRequest: string, email: string) {
+export async function submitComplaint(
+  requestId: string,
+  orderItemId: number,
+  description: string,
+  resolution: ComplaintResolution,
+  customRequest: string,
+  email: string,
+) {
   return unwrap(
     await supabase.rpc('submit_complaint', {
       p_order_item_id: orderItemId,
@@ -197,6 +206,7 @@ export async function submitComplaint(orderItemId: number, description: string, 
       p_requested_resolution: resolution,
       p_custom_request: customRequest || undefined,
       p_contact_email: email || undefined,
+      p_client_request_id: requestId,
     }),
-  ) as unknown as { id: number; complaint_number: string }
+  )
 }

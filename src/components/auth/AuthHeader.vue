@@ -57,11 +57,6 @@ function back() {
   cursor: pointer;
 }
 
-.auth-header__back:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .auth-header__title {
   flex: 1;
   min-width: 0;

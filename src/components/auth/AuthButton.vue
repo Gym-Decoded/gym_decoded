@@ -77,11 +77,6 @@ defineEmits<{ click: [event: MouseEvent] }>()
   opacity: 0.5;
 }
 
-.auth-button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .auth-button--primary {
   background: var(--color-primary-main);
   color: var(--color-white);

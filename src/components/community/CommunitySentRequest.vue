@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import ShopSecondaryButton from '../shop/ShopSecondaryButton.vue'
+import AppSecondaryButton from '../app/AppSecondaryButton.vue'
 import CommunityAccountIdentity from './CommunityAccountIdentity.vue'
 
 withDefaults(
   defineProps<{
-    name?: string
-    handle?: string
-    initials?: string
+    name: string
+    handle: string
     avatarUrl?: string | null
     status?: string
     cancelLabel?: string
@@ -14,9 +13,6 @@ withDefaults(
     busy?: boolean
   }>(),
   {
-    name: 'Nela Březová',
-    handle: '@nelabrezova',
-    initials: 'NB',
     status: 'Čeká na přijetí',
     cancelLabel: 'Zrušit žádost',
     busy: false,
@@ -28,10 +24,10 @@ const emit = defineEmits<{ cancel: [event: MouseEvent] }>()
 
 <template>
   <article class="community-sent-request" :aria-label="`Odeslaná žádost: ${name}`" :aria-busy="busy || undefined">
-    <CommunityAccountIdentity class="community-sent-request__identity" :name="name" :handle="handle" :initials="initials" :avatar-url="avatarUrl" />
+    <CommunityAccountIdentity class="community-sent-request__identity" :name="name" :handle="handle" :avatar-url="avatarUrl" />
     <div class="community-sent-request__footer">
       <p class="community-sent-request__status text-body-sm-semibold">{{ status }}</p>
-      <ShopSecondaryButton
+      <AppSecondaryButton
         class="community-sent-request__cancel"
         :label="cancelLabel"
         :disabled="busy"

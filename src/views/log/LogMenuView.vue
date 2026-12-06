@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import QuickLogPanel from './QuickLogPanel.vue'
 import { useSession } from '../../lib/session'
-import { isIsoDate } from '../../lib/dates'
+import { diaryRoute, useLoggingContext } from '../../lib/logging-route'
 
 const route = useRoute()
 const router = useRouter()
 const { today } = useSession()
 
-const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
-const initialMeal = (['breakfast', 'lunch', 'dinner', 'snack'] as const).find((m) => m === route.query.cast) ?? null
+const { day, meal } = useLoggingContext()
+const initialMeal = meal.value
 
 function setDay(target: string) {
   void router.replace({ query: { ...route.query, den: target } })
 }
 
 function close() {
-  void router.push({ path: '/denik', query: day.value === today() ? {} : { den: day.value } })
+  void router.push(diaryRoute(day.value, today()))
 }
 </script>
 

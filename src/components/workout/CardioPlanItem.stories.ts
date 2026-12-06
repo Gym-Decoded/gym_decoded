@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn } from 'storybook/test'
 import CardioPlanItem from './CardioPlanItem.vue'
-import type { CardioTargetsValue } from './cardio'
+import type { CardioTargets } from './cardio'
 
-const empty = (): CardioTargetsValue => ({
+const empty = (): CardioTargets => ({
   cardio_mode: 'stopwatch',
   target_duration_seconds: null,
   target_speed_kmh: null,
@@ -35,7 +35,7 @@ export const Editable: Story = {
     `,
   }),
   play: async ({ canvas, userEvent, args }) => {
-    const model = () => JSON.parse(canvas.getByTestId('model').textContent!) as CardioTargetsValue
+    const model = () => JSON.parse(canvas.getByTestId('model').textContent!) as CardioTargets
     await expect(canvas.getByRole('radio', { name: 'Stopky' })).toHaveAttribute('aria-checked', 'true')
     await expect(canvas.getByLabelText('Doba')).toHaveValue('')
 

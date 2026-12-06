@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { formatPrice } from './shop'
+import { czk } from '../../lib/format'
 
 const props = withDefaults(
   defineProps<{
     title?: string
     /** Goods subtotal in whole crowns. */
-    items?: number
+    items: number
     /** Shipping in whole crowns; 0 is shown as "Zdarma". */
-    shipping?: number
+    shipping: number
   }>(),
-  { title: 'Souhrn objednávky', items: 649, shipping: 79 },
+  { title: 'Souhrn objednávky' },
 )
 
 const total = computed(() => props.items + props.shipping)
@@ -22,17 +22,17 @@ const total = computed(() => props.items + props.shipping)
     <dl class="shop-price-summary__lines">
       <div class="shop-price-summary__row">
         <dt class="shop-price-summary__label text-body-sm">Zboží</dt>
-        <dd class="shop-price-summary__value text-body-sm-semibold">{{ formatPrice(items) }}</dd>
+        <dd class="shop-price-summary__value text-body-sm-semibold">{{ czk(items) }}</dd>
       </div>
       <div class="shop-price-summary__row">
         <dt class="shop-price-summary__label text-body-sm">Doprava</dt>
         <dd class="shop-price-summary__value text-body-sm-semibold">
-          {{ shipping === 0 ? 'Zdarma' : formatPrice(shipping) }}
+          {{ shipping === 0 ? 'Zdarma' : czk(shipping) }}
         </dd>
       </div>
       <div class="shop-price-summary__row shop-price-summary__row--total">
         <dt class="text-body-lg-semibold">Celkem</dt>
-        <dd class="shop-price-summary__value text-body-lg-semibold">{{ formatPrice(total) }}</dd>
+        <dd class="shop-price-summary__value text-body-lg-semibold">{{ czk(total) }}</dd>
       </div>
     </dl>
   </section>

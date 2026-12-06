@@ -5,7 +5,7 @@ import ShopProductCard from '../../components/shop/ShopProductCard.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import { useLoader } from '../../lib/mutation'
-import { asColor, defaultColor, isKnownProduct } from '../../lib/shop'
+import { defaultColor } from '../../lib/shop'
 import { getCatalog, getCollections } from '../../lib/api/shop'
 
 const route = useRoute()
@@ -16,7 +16,7 @@ const data = useLoader(async () => {
   const [products, collections] = await Promise.all([getCatalog(), getCollections()])
   return {
     collection: collections.find((c) => c.slug === slug.value) ?? null,
-    products: products.filter((p) => isKnownProduct(p.slug) && p.collections.includes(slug.value)),
+    products: products.filter((p) => p.collections.includes(slug.value)),
   }
 })
 void data.reload()
@@ -33,8 +33,8 @@ void data.reload()
         <ul v-else class="list-reset shop-grid">
           <li v-for="p in data.data.value.products" :key="p.slug">
             <ShopProductCard
-              :product="p.slug as never"
-              :color="asColor(defaultColor(p)?.code)"
+              :name="p.name"
+              :image="defaultColor(p)?.image_path ?? null"
               :description="p.description ?? ''"
               :price="p.price_czk"
               @open="router.push(`/obchod/produkt/${p.slug}`)"

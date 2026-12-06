@@ -2,14 +2,47 @@ import { clientForAccessToken, supabase } from '../../utils/supabase'
 import type { Database, Tables, TablesUpdate } from '../../types/database'
 import { unwrap } from '../errors'
 
+export type Profile = Tables<'profiles'>
+export type ProfileDetails = Tables<'profile_details'>
 export type Reminder = Tables<'reminders'>
 export type NutritionTarget = Tables<'nutrition_targets'>
 export type ShippingAddress = Tables<'shipping_addresses'>
 export type ConsentKind = Database['public']['Enums']['consent_kind']
-export type ProfileDetailsUpdate = TablesUpdate<'profile_details'>
 
-export async function updateProfileCard(userId: string, patch: { username?: string; display_name?: string }) {
-  return unwrap(await supabase.from('profiles').update(patch).eq('id', userId).select().single())
+export interface ProfilePatch {
+  profile?: Pick<TablesUpdate<'profiles'>, 'username' | 'display_name'>
+  details?: Pick<
+    TablesUpdate<'profile_details'>,
+    | 'goals'
+    | 'meal_planning'
+    | 'activity_level'
+    | 'sex'
+    | 'age_years'
+    | 'country_code'
+    | 'height_cm'
+    | 'timezone'
+    | 'default_recovery_hours'
+    | 'water_glass_ml'
+    | 'allow_friend_requests'
+  >
+}
+
+export interface ProfileRows {
+  profile: Profile | null
+  details: ProfileDetails | null
+}
+
+export async function getProfileRows(userId: string): Promise<ProfileRows> {
+  const [profile, details] = await Promise.all([
+    supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
+    supabase.from('profile_details').select('*').eq('user_id', userId).maybeSingle(),
+  ])
+  return { profile: unwrap(profile), details: unwrap(details) }
+}
+
+/** Card and details are written in one transaction; the response holds both updated rows. */
+export async function saveProfile(patch: ProfilePatch): Promise<ProfileRows> {
+  return unwrap(await supabase.rpc('save_profile', { p_profile: patch.profile ?? {}, p_details: patch.details ?? {} }))
 }
 
 export async function saveProfileAvatar(userId: string, image: Blob | null) {
@@ -45,12 +78,8 @@ export async function saveProfileAvatar(userId: string, image: Blob | null) {
   return result.data
 }
 
-export async function updateProfileDetails(userId: string, patch: ProfileDetailsUpdate) {
-  return unwrap(await supabase.from('profile_details').update(patch).eq('user_id', userId).select().single())
-}
-
 export async function getCurrentTarget(day: string): Promise<NutritionTarget | null> {
-  const row = unwrap(await supabase.rpc('get_nutrition_target', { p_day: day })) as unknown as NutritionTarget | null
+  const row = unwrap(await supabase.rpc('get_nutrition_target', { p_day: day }))
   return row?.id ? row : null
 }
 
@@ -73,37 +102,53 @@ export async function saveTarget(userId: string, effectiveFrom: string, input: T
   )
 }
 
-export async function suggestTargets() {
+export interface SuggestedTargets {
+  energy_kcal: number
+  protein_g: number
+  carbs_g: number
+  fat_g: number
+  water_ml?: number
+  goal?: 'lose_weight' | 'gain_weight' | 'maintain_weight'
+  basis?: { age: number; height_cm: number; weight_kg: number }
+  bmr_kcal?: number
+  tdee_kcal?: number
+}
+
+export async function suggestTargets(): Promise<SuggestedTargets | null> {
   const result = await supabase.rpc('suggest_nutrition_targets')
   // 22023 = sex, age, height or a weight entry is missing; the screens then ask for manual targets.
   if (result.error?.code === '22023') return null
-  return unwrap(result) as unknown as {
-    energy_kcal: number
-    protein_g: number
-    carbs_g: number
-    fat_g: number
-    water_ml?: number
-    goal?: 'lose_weight' | 'gain_weight' | 'maintain_weight'
-    basis?: { age: number; height_cm: number; weight_kg: number }
-    bmr_kcal?: number
-    tdee_kcal?: number
-  } | null
+  return unwrap(result)
 }
 
-export async function applySuggestedTargets(effectiveFrom: string) {
-  return unwrap(await supabase.rpc('apply_suggested_nutrition_targets', { p_effective_from: effectiveFrom }))
+/** Applies the plan shown at the end of onboarding (null keeps the current target) and completes onboarding. */
+export async function completeOnboarding(
+  effectiveFrom: string,
+  plan: { source: 'suggested' | 'manual'; target: TargetInput } | null,
+): Promise<ProfileDetails> {
+  return unwrap(
+    await supabase.rpc('complete_onboarding', {
+      p_effective_from: effectiveFrom,
+      p_target_source: plan?.source,
+      p_target: plan?.source === 'manual' ? { ...plan.target } : undefined,
+    }),
+  )
 }
 
 export async function getConsents() {
-  return unwrap(await supabase.from('my_consents').select('*')) ?? []
+  return unwrap(await supabase.from('my_consents').select('*'))
 }
 
 export async function recordConsent(kind: ConsentKind, granted: boolean, source: string, documentVersion?: string | null) {
   unwrap(await supabase.from('consent_events').insert({ kind, granted, source, document_version: documentVersion ?? null }))
 }
 
+export async function acceptCurrentLegalDocuments(source: string) {
+  unwrap(await supabase.rpc('accept_current_legal_documents', { p_source: source }))
+}
+
 export async function getReminders(): Promise<Reminder[]> {
-  return unwrap(await supabase.from('reminders').select('*').order('id')) ?? []
+  return unwrap(await supabase.from('reminders').select('*').order('id'))
 }
 
 export async function updateReminder(
@@ -131,7 +176,7 @@ export async function redeemReferralCode(code: string) {
 }
 
 export async function getLegalDocuments() {
-  return unwrap(await supabase.from('current_legal_documents').select('*')) ?? []
+  return unwrap(await supabase.from('current_legal_documents').select('*'))
 }
 
 export async function exportMyData(): Promise<unknown> {

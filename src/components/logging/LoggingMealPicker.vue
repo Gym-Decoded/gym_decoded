@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { MEAL_LABELS, MEALS, type LoggingMeal } from './logging'
+import { computed, useId, useTemplateRef } from 'vue'
+import { MEAL_LABELS, MEALS, type MealType } from '../../lib/nutrition'
 
 const props = withDefaults(
   defineProps<{
@@ -17,17 +17,20 @@ const props = withDefaults(
   },
 )
 
-const model = defineModel<LoggingMeal | null>({ default: null })
+const model = defineModel<MealType | null>({ default: null })
+const choices = useTemplateRef('choices')
 
 const labelId = useId()
 const hintId = useId()
 const hint = computed(() => (model.value ? props.selectedHint : props.emptyHint))
+
+defineExpose({ focus: () => choices.value?.querySelector('button')?.focus() })
 </script>
 
 <template>
   <div class="logging-meal-picker">
     <p :id="labelId" class="logging-meal-picker__label text-body-sm-semibold">{{ label }}</p>
-    <div class="logging-meal-picker__choices" role="group" :aria-labelledby="labelId" :aria-describedby="hintId">
+    <div ref="choices" class="logging-meal-picker__choices" role="group" :aria-labelledby="labelId" :aria-describedby="hintId">
       <button
         v-for="meal in MEALS"
         :key="meal"
@@ -73,11 +76,6 @@ const hint = computed(() => (model.value ? props.selectedHint : props.emptyHint)
   color: var(--color-neutral-900);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.logging-meal-picker__choice:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .logging-meal-picker__choice--selected {

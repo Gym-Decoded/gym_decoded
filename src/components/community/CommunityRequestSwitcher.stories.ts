@@ -17,6 +17,8 @@ const meta = {
   args: {
     modelValue: 'received',
     open: false,
+    receivedCount: 2,
+    sentCount: 1,
     'onUpdate:modelValue': fn(),
     'onUpdate:open': fn(),
   },

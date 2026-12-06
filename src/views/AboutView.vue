@@ -43,7 +43,9 @@ watch(
   <a class="about__skip" href="#main">Přejít na obsah</a>
   <main id="main" class="about" tabindex="-1">
     <header class="row-between">
-      <a :href="session ? '/denik' : '/'" aria-label="Gym Decoded – domů"><BrandHorizontal /></a>
+      <RouterLink v-if="session" to="/denik" aria-label="Gym Decoded – domů"><BrandHorizontal /></RouterLink>
+      <!-- The home page is a static file outside the SPA. -->
+      <a v-else href="/" aria-label="Gym Decoded – domů"><BrandHorizontal /></a>
       <AppButton variant="secondary" :to="session ? '/nastaveni' : '/prihlaseni'">{{ session ? 'Zpět do aplikace' : 'Přihlásit se' }}</AppButton>
     </header>
     <nav class="about__breadcrumbs text-body-sm" aria-label="Drobečková navigace">

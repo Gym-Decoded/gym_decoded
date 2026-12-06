@@ -2,18 +2,14 @@
 import { computed, useId } from 'vue'
 import { formatDate } from '../../lib/dates'
 import { kcal, num } from '../../lib/format'
+import { MEAL_COLORS, MEALS } from '../../lib/nutrition'
 import NutritionLegendRow from './NutritionLegendRow.vue'
 import type { NutritionStatsDay } from './statistics'
 
 const props = defineProps<{ day: NutritionStatsDay }>()
 const titleId = useId()
 
-const meals = computed(() => [
-  { type: 'breakfast', energy: Number(props.day.breakfast_kcal), color: 'var(--color-primary-900)' },
-  { type: 'lunch', energy: Number(props.day.lunch_kcal), color: 'var(--color-primary-main)' },
-  { type: 'dinner', energy: Number(props.day.dinner_kcal), color: 'var(--color-primary-400)' },
-  { type: 'snack', energy: Number(props.day.snack_kcal), color: 'var(--color-primary-100)' },
-] as const)
+const meals = computed(() => MEALS.map((type) => ({ type, energy: Number(props.day[`${type}_kcal`]), color: MEAL_COLORS[type] })))
 
 const total = computed(() => meals.value.reduce((sum, meal) => sum + meal.energy, 0))
 const slices = computed(() => {

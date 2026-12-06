@@ -10,6 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=388-1772' },
   },
   globals: { backgrounds: { value: 'surface' } },
+  args: { name: 'Nela Březová', handle: '@nelabrezova' },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityAccountIdentity>
 
@@ -37,7 +38,7 @@ export const Default: Story = {
 }
 
 export const LongName: Story = {
-  args: { name: 'Bartoloměj Vojtěch Hrabě-Skalický', handle: '@bartolomej.vojtech.hrabe', initials: 'BH' },
+  args: { name: 'Bartoloměj Vojtěch Hrabě-Skalický', handle: '@bartolomej.vojtech.hrabe' },
   play: async ({ canvasElement }) => {
     const root = canvasElement.querySelector<HTMLElement>('.community-account-identity')!
     await expect(root.scrollWidth).toBe(root.clientWidth)

@@ -1,35 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SHOP_COLORS, SHOP_PRODUCTS, shopProductVariant, type ShopColorId, type ShopProductId } from './shop'
+import { shopImageUrl } from './shop'
 
 const props = withDefaults(
   defineProps<{
-    product?: ShopProductId
-    /** Colour variant; falls back to the product's default colour when it is not offered. */
-    color?: ShopColorId
+    /** Catalogue image path (`image_path` of the chosen colour). */
+    image: string | null
+    /** Empty when the product name is already shown next to the image. */
+    alt?: string
     /** Edge length in px (Figma: 172; cart thumbnail: 76). */
     size?: number
-    /** Hides the image from assistive tech (empty alt) when the product name is already shown next to it. */
-    decorative?: boolean
   }>(),
-  { product: 'tricko-core', color: undefined, size: 172, decorative: false },
+  { alt: '', size: 172 },
 )
 
-const variant = computed(() => shopProductVariant(props.product, props.color))
-const alt = computed(() =>
-  props.decorative ? '' : `${SHOP_PRODUCTS[props.product].name} – ${SHOP_COLORS[variant.value.color].label.toLowerCase()}`,
-)
+const url = computed(() => shopImageUrl(props.image))
 </script>
 
 <template>
-  <img
-    class="shop-product-illustration"
-    :src="variant.illustration"
-    :alt="alt"
-    :width="size"
-    :height="size"
-    :data-product="product"
-    :data-color="variant.color"
+  <img v-if="url" class="shop-product-illustration" :src="url" :alt="alt" :width="size" :height="size" :data-image="image" />
+  <span
+    v-else
+    class="shop-product-illustration shop-product-illustration--missing"
+    :style="{ width: `${size}px`, height: `${size}px` }"
+    :role="alt ? 'img' : undefined"
+    :aria-label="alt || undefined"
+    :aria-hidden="alt ? undefined : 'true'"
   />
 </template>
 
@@ -39,5 +35,9 @@ const alt = computed(() =>
   flex-shrink: 0;
   aspect-ratio: 1;
   object-fit: contain;
+}
+
+.shop-product-illustration--missing {
+  background: var(--color-neutral-100);
 }
 </style>

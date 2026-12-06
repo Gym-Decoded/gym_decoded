@@ -1,12 +1,11 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    label?: string
+    label: string
     /** Marks the currently filtered body part (`aria-selected`). */
     selected?: boolean
   }>(),
   {
-    label: 'Všechny partie',
     selected: false,
   },
 )

@@ -12,7 +12,8 @@ import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import MealSection from '../../components/nutrition/MealSection.vue'
 import WaterCounter from '../../components/nutrition/WaterCounter.vue'
 import ActivitySection, { type ActivityItem } from '../../components/nutrition/ActivitySection.vue'
-import type { Macro, MacroDetailGroup, MealItem } from '../../components/nutrition/types'
+import { usePendingDeletions } from '../../components/nutrition/pending-deletions'
+import type { MacroDetailGroup, MealItem } from '../../components/nutrition/types'
 import LoggingSheet from '../../components/logging/LoggingSheet.vue'
 import QuickLogPanel from '../log/QuickLogPanel.vue'
 import PageState from '../../components/app/PageState.vue'
@@ -23,12 +24,9 @@ import { useLoader, useMutation } from '../../lib/mutation'
 import { dismissNotification, showNotification } from '../../lib/notifications'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
 import { duration, num, nutrientAmount } from '../../lib/format'
-import { errorMessage } from '../../lib/errors'
-import { readUserItem, writeUserItem } from '../../lib/storage'
+import { KEY_NUTRIENTS, MACROS, MEALS, type MealType } from '../../lib/nutrition'
+import { logRoute } from '../../lib/logging-route'
 import {
-  MEAL_ORDER,
-  deleteEntry,
-  deleteGroup,
   getDiaryCalendar,
   getDiaryDay,
   getFoodImages,
@@ -37,14 +35,13 @@ import {
   type DiaryGroupItem,
   type DiaryItem,
   type LogWaterInput,
-  type MealType,
 } from '../../lib/api/diary'
 import { getActivityDays } from '../../lib/api/social'
 import { getDaySessions } from '../../lib/api/workouts'
 
 const route = useRoute()
 const router = useRouter()
-const { today, timeZone, activity, profile, userId } = useSession()
+const { today, timeZone, activity, profile } = useSession()
 let diaryActive = true
 
 const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
@@ -56,46 +53,9 @@ function goTo(target: string) {
   void router.replace({ query: { ...route.query, den: target === today() ? undefined : target } })
 }
 
-type DiaryDeletion = Pick<DiaryItem, 'id' | 'type'>
-const deletionStorageUser = userId.value ?? undefined
-const deletionStorageKey = 'diary-deletes'
-
-function readPendingDeletes() {
-  const items = readUserItem<DiaryDeletion[]>(deletionStorageUser, deletionStorageKey, 'session')
-  return Array.isArray(items) ? items : []
-}
-
-function rememberDelete(item: DiaryDeletion, queued: boolean) {
-  if (userId.value !== deletionStorageUser) return
-  const items = readPendingDeletes().filter((pending) => itemKey(pending) !== itemKey(item))
-  if (queued) items.push({ id: item.id, type: item.type })
-  writeUserItem(deletionStorageUser, deletionStorageKey, items.length ? items : null, 'session')
-}
-
-async function persistDelete(item: DiaryDeletion) {
-  if (item.type === 'entry') await deleteEntry(item.id)
-  else await deleteGroup(item.id)
-  rememberDelete(item, false)
-}
-
-// A refresh ends the undo window. Finish any pending requests before reading the diary again.
-const recoveredDeletes = Promise.all(readPendingDeletes().map(async (item) => {
-  try {
-    await persistDelete(item)
-  } catch (e) {
-    if (diaryActive) {
-      rememberDelete(item, false)
-      showNotification({ tone: 'danger', title: 'Záznam se nepodařilo smazat', detail: errorMessage(e) })
-    }
-  }
-}))
-const diary = useLoader(async () => {
-  await recoveredDeletes
-  return getDiaryDay(day.value)
-})
+const diary = useLoader(() => getDiaryDay(day.value))
 const sessions = useLoader(() => getDaySessions(day.value))
 const calendar = useLoader(async () => {
-  await recoveredDeletes
   const from = startOfMonth(calendarMonth.value)
   const rows = await getDiaryCalendar(from, endOfMonth(from))
   return rows.filter((r) => r.has_entries).map((r) => r.day)
@@ -156,67 +116,17 @@ function toggleCalendar(event: MouseEvent) {
   calendarOpen.value = true
 }
 
-// Deferred deletion with undo (#12): the row disappears at once, the server call follows after 5 s.
-const UNDO_MS = 5000
-const pendingDeletes = ref(new Map<string, {
-  item: DiaryItem
-  timer: ReturnType<typeof setTimeout> | null
-  noticeId: number
-}>())
-const sectionKey = ref(0)
+// Deleted rows disappear at once; the server deletion follows after the undo window (#12).
+const deletions = usePendingDeletions(() => {
+  void diary.reload()
+  if (calendarOpen.value) void calendar.reload()
+})
 
-function itemKey(item: DiaryDeletion) {
+function itemKey(item: DiaryItem) {
   return `${item.type}:${item.id}`
 }
 
-function scheduleDelete(item: DiaryItem) {
-  const key = itemKey(item)
-  if (pendingDeletes.value.has(key)) return
-  rememberDelete(item, true)
-  const noticeId = showNotification({
-    tone: 'danger',
-    title: `„${item.name}“ smazáno`,
-    action: { label: 'Vrátit zpět', run: () => undoDelete(key) },
-    durationMs: UNDO_MS,
-  })
-  const timer = setTimeout(() => void commitDelete(key), UNDO_MS)
-  pendingDeletes.value.set(key, { item, timer, noticeId })
-}
-
-async function commitDelete(key: string) {
-  const pending = pendingDeletes.value.get(key)
-  if (!pending || pending.timer === null) return
-  clearTimeout(pending.timer)
-  pending.timer = null
-  dismissNotification(pending.noticeId)
-  const { item } = pending
-  try {
-    await persistDelete(item)
-  } catch (e) {
-    if (diaryActive) {
-      rememberDelete(item, false)
-      showNotification({ tone: 'danger', title: `„${item.name}“ se nepodařilo smazat`, detail: errorMessage(e) })
-      sectionKey.value++
-    }
-  } finally {
-    if (diaryActive) {
-      await diary.reload()
-      if (diaryActive && calendarOpen.value) void calendar.reload()
-    }
-    pendingDeletes.value.delete(key)
-  }
-}
-
-function undoDelete(key: string) {
-  const pending = pendingDeletes.value.get(key)
-  if (!pending || pending.timer === null) return
-  clearTimeout(pending.timer)
-  rememberDelete(pending.item, false)
-  pendingDeletes.value.delete(key)
-  sectionKey.value++
-}
-
-const allItems = computed<DiaryItem[]>(() => MEAL_ORDER.flatMap((m) => diary.data.value?.meals[m]?.items ?? []))
+const allItems = computed<DiaryItem[]>(() => MEALS.flatMap((m) => diary.data.value?.meals[m]?.items ?? []))
 const foodImages = useLoader(() =>
   getFoodImages(allItems.value.flatMap((item) => item.type === 'entry' ? [item.food_id] : item.entries.map((entry) => entry.food_id))),
 )
@@ -237,23 +147,18 @@ function mealItems(meal: MealType): MealItem[] {
   const data = diary.data.value
   if (!data) return []
   return (data.meals[meal]?.items ?? [])
-    .filter((item) => !pendingDeletes.value.has(itemKey(item)))
+    .filter((item) => !deletions.isPending(item))
     .map((item) => ({
       id: itemKey(item),
       name: item.name,
       imageUrl: item.type === 'entry' ? foodImage(item.food_id) : null,
       portion: describe(item),
       kcal: Math.round(item.energy_kcal),
-      detailTo: item.type === 'entry' && item.food_id != null ? {
-        path: `/zapis/potravina/${item.food_id}`,
-        query: {
-          den: data.day,
-          cast: meal,
-          mnozstvi: String(item.quantity),
-          porce: String(item.servings),
-          porceId: item.portion_id == null ? undefined : String(item.portion_id),
-        },
-      } : undefined,
+      detailTo: item.type === 'entry' && item.food_id != null ? logRoute(`/zapis/potravina/${item.food_id}`, data.day, meal, {
+        mnozstvi: String(item.quantity),
+        porce: String(item.servings),
+        porceId: item.portion_id == null ? undefined : String(item.portion_id),
+      }) : undefined,
     }))
 }
 
@@ -278,7 +183,7 @@ function onEdit(meal: MealItem) {
 
 function onDelete(meal: MealItem) {
   const item = findItem(meal.id)
-  if (item) scheduleDelete(item)
+  if (item) deletions.schedule(item)
 }
 
 const quickLogOpen = ref(false)
@@ -291,7 +196,6 @@ function addFood(meal: MealType) {
   quickLogOpen.value = true
 }
 
-const MACRO_COLUMNS: readonly Macro[] = ['protein', 'carb', 'fat']
 const totals = computed(() => diary.data.value?.totals)
 const target = computed(() => diary.data.value?.target ?? null)
 
@@ -300,7 +204,7 @@ const macroRows = computed(() => {
   const g = target.value
   return [
     { macro: 'protein' as const, label: 'Bílkoviny', current: t?.protein_g ?? 0, goal: g?.protein_g ?? 0 },
-    { macro: 'carb' as const, label: 'Sacharidy', current: t?.carbs_g ?? 0, goal: g?.carbs_g ?? 0 },
+    { macro: 'carbs' as const, label: 'Sacharidy', current: t?.carbs_g ?? 0, goal: g?.carbs_g ?? 0 },
     { macro: 'fat' as const, label: 'Tuky', current: t?.fat_g ?? 0, goal: g?.fat_g ?? 0 },
   ]
 })
@@ -312,7 +216,7 @@ const detailGroups = computed<MacroDetailGroup[]>(() => {
   // Use the same defaults as suggest_nutrition_targets when a saved target omits these values.
   return [
     {
-      macro: 'carb', title: 'Sacharidy', items: [
+      macro: 'carbs', title: 'Sacharidy', items: [
         { label: 'Cukry', current: t.sugars_g, goal: g ? g.sugars_g ?? Math.round(g.energy_kcal * 0.1 / 4) : null },
         { label: 'Vláknina', current: t.fiber_g, goal: g ? g.fiber_g ?? Math.round(g.energy_kcal / 1000 * 14) : null },
       ],
@@ -333,9 +237,7 @@ watch(detailsExpanded, (expanded) => {
   }
 })
 
-const displayedNutrients = new Set([
-  'energy-kcal', 'energy-kj', 'proteins', 'carbohydrates', 'fat', 'sugars', 'fiber', 'saturated-fat', 'salt', 'water',
-])
+const displayedNutrients = new Set<string>([...KEY_NUTRIENTS.map((nutrient) => nutrient.code), 'energy-kj', 'water'])
 const additionalNutrients = computed(() => {
   const values = totals.value?.nutrients
   if (!values) return []
@@ -388,7 +290,6 @@ function addWater(quantity: number) {
     const hour = Number(new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', hourCycle: 'h23', timeZone: timeZone.value }).format(new Date()))
     const meal = hour < 11 ? 'breakfast' : hour < 17 ? 'lunch' : 'dinner'
     waterEntry.value = { day: day.value, meal, quantity }
-    waterLog.reset()
   }
   void saveWater()
 }
@@ -396,8 +297,6 @@ function addWater(quantity: number) {
 onBeforeUnmount(() => {
   diaryActive = false
   dismissWaterError()
-  // Leaving the page confirms pending deletions immediately.
-  for (const key of pendingDeletes.value.keys()) void commitDelete(key)
 })
 
 const activityItems = computed<ActivityItem[]>(() => [
@@ -467,7 +366,7 @@ function openActivity(item: ActivityItem) {
           <div class="diary__macros">
             <MacroProgress v-for="m in macroRows" :key="m.macro" :macro="m.macro" :label="m.label" :current="m.current" :goal="m.goal" unit="g" fill />
           </div>
-          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" :columns="MACRO_COLUMNS" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g">
+          <MacroDetails v-model:expanded="detailsExpanded" :groups="detailGroups" :columns="MACROS" show-label="Zobrazit podrobnosti" hide-label="Skrýt podrobnosti" unit="g">
             <template #additional>
               <p v-if="nutrientDefinitions.loading.value" class="muted text-body-xs" role="status">Načítám další živiny…</p>
               <div v-else-if="nutrientDefinitions.error.value" class="stack-sm">
@@ -488,9 +387,9 @@ function openActivity(item: ActivityItem) {
           </p>
         </section>
 
-        <div :key="sectionKey" class="grid-2">
+        <div class="grid-2">
           <MealSection
-            v-for="meal in MEAL_ORDER"
+            v-for="meal in MEALS"
             :key="meal"
             :meal="meal"
             :items="mealItems(meal)"

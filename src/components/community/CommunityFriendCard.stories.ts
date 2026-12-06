@@ -10,6 +10,16 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=230-479' },
   },
   globals: { backgrounds: { value: 'surface' } },
+  args: {
+    name: 'Jakub Novák',
+    handle: '@jakubnovak',
+    streakDays: 7,
+    weightKg: 82.5,
+    energyKcal: 2140,
+    proteinG: 152,
+    carbsG: 248,
+    fatG: 60,
+  },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityFriendCard>
 
@@ -23,7 +33,7 @@ export const Default: Story = {
     await expect(card.getBoundingClientRect().height).toBe(176)
     await expect(canvas.getByRole('heading', { name: 'Jakub Novák' })).toBeInTheDocument()
     await expect(canvas.getByText('@jakubnovak')).toBeInTheDocument()
-    await expect(canvas.getByText('JK')).toBeInTheDocument()
+    await expect(canvas.getByText('JN')).toBeInTheDocument()
     await expect(canvas.getByText('7 dní')).toBeInTheDocument()
 
     await expect(canvas.getByText('Váha').nextElementSibling).toHaveTextContent('82,5 kg')
@@ -43,7 +53,6 @@ export const PartiallyShared: Story = {
   args: {
     name: 'Tereza Svobodová',
     handle: '@terezas',
-    initials: 'TS',
     streakDays: 3,
     weightKg: null,
     energyKcal: 1850,

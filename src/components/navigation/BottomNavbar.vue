@@ -1,54 +1,29 @@
-<script lang="ts">
-import type { IconName } from '../base/icons'
-
-export type BottomNavTab = 'diary' | 'workout' | 'shop' | 'statistics' | 'community'
-
-interface NavItem {
-  id: BottomNavTab
-  label: string
-  icon: IconName
-  inactiveIcon: IconName
-}
-
-export const bottomNavItems: readonly NavItem[] = [
-  { id: 'diary', label: 'Deník', icon: 'house', inactiveIcon: 'house-inactive' },
-  { id: 'workout', label: 'Trénink', icon: 'dumbbell', inactiveIcon: 'dumbbell-inactive' },
-  { id: 'shop', label: 'Obchod', icon: 'cart', inactiveIcon: 'cart-inactive' },
-  { id: 'statistics', label: 'Statistiky', icon: 'chart', inactiveIcon: 'chart-inactive' },
-  { id: 'community', label: 'Community', icon: 'community', inactiveIcon: 'community-inactive' },
-]
-</script>
-
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import AppIcon from '../base/AppIcon.vue'
+import { BOTTOM_NAV_SECTIONS, SECTIONS, type BottomNavSection } from '../../router/sections'
 
-const active = defineModel<BottomNavTab>({ default: 'diary' })
+withDefaults(defineProps<{ modelValue?: BottomNavSection }>(), { modelValue: 'diary' })
 
-/** Fired on every activation, including the already active tab (e.g. to return to its start page). */
-const emit = defineEmits<{ select: [tab: BottomNavTab] }>()
-
-function activate(tab: BottomNavTab) {
-  active.value = tab
-  emit('select', tab)
-}
+const items = BOTTOM_NAV_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
 </script>
 
 <template>
   <nav class="bottom-navbar" aria-label="Hlavní navigace">
     <div class="bottom-navbar__items">
-      <button
-        v-for="item in bottomNavItems"
-        :key="item.id"
-        type="button"
-        class="bottom-navbar__item"
-        :class="{ 'bottom-navbar__item--active': active === item.id }"
-        :aria-label="item.label"
-        :aria-current="active === item.id ? 'page' : undefined"
-        :data-tab="item.id"
-        @click="activate(item.id)"
-      >
-        <AppIcon :name="active === item.id ? item.icon : item.inactiveIcon" />
-      </button>
+      <RouterLink v-for="item in items" :key="item.id" v-slot="{ href, navigate }" :to="item.path" custom>
+        <a
+          :href="href"
+          class="bottom-navbar__item"
+          :class="{ 'bottom-navbar__item--active': modelValue === item.id }"
+          :aria-label="item.label"
+          :aria-current="modelValue === item.id ? 'page' : undefined"
+          :data-tab="item.id"
+          @click="navigate"
+        >
+          <AppIcon :name="modelValue === item.id ? item.icon : (item.inactiveIcon ?? item.icon)" />
+        </a>
+      </RouterLink>
     </div>
   </nav>
 </template>
@@ -81,15 +56,11 @@ function activate(tab: BottomNavTab) {
   border-radius: var(--radius-lg);
   background: transparent;
   color: var(--color-neutral-muted);
+  text-decoration: none;
   cursor: pointer;
 }
 
 .bottom-navbar__item--active {
   color: var(--color-primary-main);
-}
-
-.bottom-navbar__item:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

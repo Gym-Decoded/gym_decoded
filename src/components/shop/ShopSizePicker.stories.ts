@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import { ref } from 'vue'
 import ShopSizePicker from './ShopSizePicker.vue'
-import { SHOP_SIZES, type ShopSize } from './shop'
+import { SHOP_SIZES } from './shop'
 
 const BLACK_800 = 'rgb(26, 26, 26)'
 const NEUTRAL_200 = 'rgb(237, 240, 247)'
@@ -29,7 +29,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 const selectedPlay =
-  (size: ShopSize): Story['play'] =>
+  (size: string): Story['play'] =>
   async ({ canvas, userEvent, args }) => {
     const group = canvas.getByRole('group', { name: 'Velikost' })
     await expect(group.getBoundingClientRect().width).toBe(361)
@@ -83,7 +83,7 @@ export const XL: Story = {
 export const SelectWithVModel: Story = {
   render: (args) => ({
     components: { ShopSizePicker },
-    setup: () => ({ args, size: ref<ShopSize | null>(null) }),
+    setup: () => ({ args, size: ref<string | null>(null) }),
     template: `
       <ShopSizePicker v-bind="args" v-model="size" />
       <output data-testid="size">{{ size ?? 'none' }}</output>`,

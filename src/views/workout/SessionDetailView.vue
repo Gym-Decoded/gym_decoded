@@ -7,8 +7,7 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { useSession } from '../../lib/session'
-import { useLoader } from '../../lib/mutation'
-import { errorMessage } from '../../lib/errors'
+import { useAction, useLoader } from '../../lib/mutation'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { clock, duration, num } from '../../lib/format'
 import { ENERGY_METHOD_LABELS } from '../../components/workout/cardio'
@@ -22,23 +21,15 @@ const detail = useLoader(() => getSession(Number(route.params.id)))
 void detail.reload()
 
 const editing = ref<SessionSet | null>(null)
-const busy = ref(false)
+const setBusy = ref(false)
 const confirmDelete = ref(false)
-const deleteError = ref<string | null>(null)
 
-async function removeSession() {
+const removeSession = useAction(async () => {
   const id = detail.data.value?.id
   if (!id) return
-  busy.value = true
-  try {
-    await deleteSession(id)
-    await router.push('/trenink/historie')
-  } catch (e) {
-    deleteError.value = errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
+  await deleteSession(id)
+  await router.push('/trenink/historie')
+})
 </script>
 
 <template>
@@ -81,23 +72,23 @@ async function removeSession() {
                 <td>{{ num(set.load_kg) }} kg</td>
                 <td>{{ set.reps }}</td>
                 <td>{{ set.e1rm_kg != null ? `${num(set.e1rm_kg)} kg` : '—' }}</td>
-                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" :disabled="busy" @click="editing = set">Opravit</button></td>
+                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" :disabled="setBusy || removeSession.busy.value" @click="editing = set">Opravit</button></td>
               </tr>
             </tbody>
           </table>
         </section>
         <p class="muted text-body-xs">Začátek {{ formatDateTime(detail.data.value.started_at, timeZone) }}. Opravy sérií se promítnou do statistik cviků.</p>
-        <AppButton variant="secondary" :disabled="busy" @click="confirmDelete = true">Smazat trénink</AppButton>
+        <AppButton variant="secondary" :disabled="setBusy || removeSession.busy.value" @click="confirmDelete = true">Smazat trénink</AppButton>
       </template>
     </PageState>
 
-    <WorkoutSetEditDialog v-model="editing" v-model:busy="busy" allow-delete @changed="detail.reload" />
+    <WorkoutSetEditDialog v-model="editing" v-model:busy="setBusy" allow-delete @changed="detail.reload" />
 
     <AppDialog v-model:open="confirmDelete" title="Smazat trénink?" description="Trénink a jeho série se odstraní z historie a statistik. Sestava zůstane.">
-      <p v-if="deleteError" class="danger-text text-body-sm" role="alert">{{ deleteError }}</p>
+      <p v-if="removeSession.error.value" class="danger-text text-body-sm" role="alert">{{ removeSession.error.value }}</p>
       <template #actions>
         <AppButton variant="secondary" @click="confirmDelete = false">Zrušit</AppButton>
-        <AppButton variant="danger" :busy="busy" @click="removeSession">Smazat</AppButton>
+        <AppButton variant="danger" :busy="removeSession.busy.value" @click="removeSession.run()">Smazat</AppButton>
       </template>
     </AppDialog>
   </div>

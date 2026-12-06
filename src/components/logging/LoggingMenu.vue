@@ -1,18 +1,18 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 import LoggingDayPicker from './LoggingDayPicker.vue'
 import LoggingMealPicker from './LoggingMealPicker.vue'
-import type { LoggingMeal } from './logging'
+import type { MealType } from '../../lib/nutrition'
 
 withDefaults(
   defineProps<{
     title?: string
-    dayLabel?: string
+    dayLabel: string
   }>(),
   {
     title: 'Co chceš zapsat?',
-    dayLabel: 'Dnes, 7. 11.',
   },
 )
 
@@ -22,18 +22,19 @@ const emit = defineEmits<{
   nextDay: []
   today: []
   /** Manual food logging; only emitted once a meal is selected. */
-  logFood: [meal: LoggingMeal]
+  logFood: [meal: MealType]
   /** "Zapsat jídlo" was pressed without a selected meal. */
   mealRequired: []
-  scanBarcode: [meal: LoggingMeal | null]
-  voiceLog: [meal: LoggingMeal | null]
-  scanFood: [meal: LoggingMeal | null]
+  scanBarcode: [meal: MealType | null]
+  voiceLog: [meal: MealType | null]
+  scanFood: [meal: MealType | null]
   logWeight: []
   createFood: []
   startWorkout: []
 }>()
 
-const meal = defineModel<LoggingMeal | null>('meal', { default: null })
+const meal = defineModel<MealType | null>('meal', { default: null })
+const mealPicker = useTemplateRef('mealPicker')
 
 type MethodAction = 'scanBarcode' | 'voiceLog' | 'scanFood'
 type OptionAction = 'logWeight' | 'createFood' | 'startWorkout'
@@ -63,7 +64,10 @@ const moreOptions: Option[] = [
 function onMethod(action: 'logFood' | MethodAction) {
   if (action === 'logFood') {
     if (meal.value) emit('logFood', meal.value)
-    else emit('mealRequired')
+    else {
+      emit('mealRequired')
+      mealPicker.value?.focus()
+    }
     return
   }
   // Separate emit calls keep the typed event signatures intact.
@@ -94,7 +98,7 @@ function onOption(action: OptionAction) {
       </button>
     </header>
 
-    <LoggingMealPicker v-model="meal" />
+    <LoggingMealPicker ref="mealPicker" v-model="meal" />
 
     <div class="logging-menu__methods">
       <button
@@ -283,12 +287,5 @@ function onOption(action: OptionAction) {
   margin: 3px -3px;
   color: var(--color-neutral-muted);
   transform: rotate(-90deg);
-}
-
-.logging-menu__close:focus-visible,
-.logging-menu__method:focus-visible,
-.logging-menu__option:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

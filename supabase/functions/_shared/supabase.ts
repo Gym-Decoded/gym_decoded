@@ -1,4 +1,8 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.119.0'
+// Type-only, so it is erased at runtime and the deployed functions/ folder needs no copy of src/.
+import type { Database } from '../../../src/types/database.ts'
+
+type Client = SupabaseClient<Database>
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': Deno.env.get('ALLOWED_ORIGIN') ?? '*',
@@ -26,18 +30,18 @@ export function env(name: string): string {
 }
 
 /** Service-role client: bypasses RLS, use only after the caller has been authorized. */
-export function adminClient(): SupabaseClient {
-  return createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+export function adminClient(): Client {
+  return createClient<Database>(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }
 
 /** Client acting as the caller, so RLS applies, plus the verified user id. */
-export async function userClient(req: Request): Promise<{ client: SupabaseClient; userId: string; jwt: string }> {
+export async function userClient(req: Request): Promise<{ client: Client; userId: string; jwt: string }> {
   const jwt = req.headers.get('Authorization')?.replace(/^Bearer\s+/i, '')
   if (!jwt) throw new HttpError(401, 'Missing Authorization header')
 
-  const client = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
+  const client = createClient<Database>(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
     global: { headers: { Authorization: `Bearer ${jwt}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   })

@@ -6,23 +6,23 @@ import CardioPlanItem from '../../components/workout/CardioPlanItem.vue'
 import WorkoutOverviewMetadata from '../../components/workout/WorkoutOverviewMetadata.vue'
 import WorkoutRecoveryLength from '../../components/workout/WorkoutRecoveryLength.vue'
 import type { WorkoutExerciseItem } from '../../components/workout/workout'
-import type { CardioTargetsValue } from '../../components/workout/cardio'
+import type { CardioTargets } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import { useSession } from '../../lib/session'
-import { useLoader } from '../../lib/mutation'
+import { useAction, useLoader, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { duration, num } from '../../lib/format'
-import { newRequestId } from '../../lib/storage'
 import { recoveryInfo, recoveryLengthLabel } from '../../lib/recovery'
 import {
   deleteWorkout,
+  emptyCardioTargets,
   getActiveSession,
-  getMuscleGroups,
   getWorkout,
   getWorkoutsOverview,
+  pickCardioTargets,
   saveWorkout,
   setWorkoutRecovery,
   startSession,
@@ -34,8 +34,8 @@ const { details } = useSession()
 const id = computed(() => Number(route.params.id))
 
 const data = useLoader(async () => {
-  const [workout, overview, active, groups] = await Promise.all([getWorkout(id.value), getWorkoutsOverview(), getActiveSession(), getMuscleGroups()])
-  return { workout, overview: overview.find((o) => o.workout_id === id.value) ?? null, active, groups }
+  const [workout, overview, active] = await Promise.all([getWorkout(id.value), getWorkoutsOverview(), getActiveSession()])
+  return { workout, overview: overview.find((o) => o.workout_id === id.value) ?? null, active }
 })
 void data.reload()
 
@@ -44,7 +44,6 @@ const exercises = computed<WorkoutExerciseItem[]>(() =>
   plan.value.map((e) => ({
     id: String(e.exercise_id),
     name: e.name,
-    description: data.data.value?.groups.find((g) => g.code === e.muscle_group)?.name_cs ?? '',
     sets: e.sets,
     restSeconds: e.rest_seconds,
     kind: e.kind,
@@ -52,15 +51,9 @@ const exercises = computed<WorkoutExerciseItem[]>(() =>
 )
 const hasCardio = computed(() => plan.value.some((e) => e.kind === 'cardio'))
 
-function cardioTargets(id: string): CardioTargetsValue {
+function cardioTargets(id: string): CardioTargets {
   const e = plan.value.find((x) => String(x.exercise_id) === id)
-  return {
-    cardio_mode: e?.cardio_mode ?? 'stopwatch',
-    target_duration_seconds: e?.target_duration_seconds ?? null,
-    target_speed_kmh: e?.target_speed_kmh ?? null,
-    target_incline_pct: e?.target_incline_pct ?? null,
-    target_level: e?.target_level ?? null,
-  }
+  return e?.kind === 'cardio' ? pickCardioTargets(e) : emptyCardioTargets()
 }
 
 const summary = computed(() => {
@@ -78,19 +71,18 @@ watch(
   { immediate: true },
 )
 const usesDefault = computed(() => data.data.value?.workout?.workout.recovery_hours == null)
-const actionError = ref<string | null>(null)
-const busy = ref(false)
+const recoveryError = ref<string | null>(null)
 const recoverySaved = ref(false)
 
 async function saveRecovery(days: number | null) {
-  actionError.value = null
+  recoveryError.value = null
   recoverySaved.value = false
   try {
     await setWorkoutRecovery(id.value, days == null ? null : days * 24)
     await data.reload()
     recoverySaved.value = true
   } catch (e) {
-    actionError.value = errorMessage(e)
+    recoveryError.value = errorMessage(e)
   }
 }
 
@@ -104,46 +96,25 @@ watch(recoveryDays, (days) => {
   recoveryTimer = setTimeout(() => void saveRecovery(days), 600)
 })
 
-async function start() {
-  actionError.value = null
-  busy.value = true
-  try {
-    if (!data.data.value?.active) await startSession(id.value)
-    await router.push('/trenink/probiha')
-  } catch (e) {
-    actionError.value = errorMessage(e, 'Trénink se nepodařilo spustit.')
-  } finally {
-    busy.value = false
-  }
-}
+const start = useAction(async () => {
+  if (!data.data.value?.active) await startSession(id.value)
+  await router.push('/trenink/probiha')
+}, 'Trénink se nepodařilo spustit.')
 
-const copyRequestId = newRequestId()
-async function copy() {
+// The copy keeps one request id until it succeeds, so a retry never creates a second copy.
+const copy = useMutation(async (requestId: string) => {
   const w = data.data.value?.workout
   if (!w) return
-  try {
-    const newId = await saveWorkout(copyRequestId, null, `${w.workout.name} (kopie)`.slice(0, 80), w.exercises)
-    await router.push(`/trenink/${newId}/upravit`)
-  } catch (e) {
-    actionError.value = errorMessage(e)
-  }
-}
+  const newId = await saveWorkout(requestId, null, `${w.workout.name} (kopie)`.slice(0, 80), w.exercises)
+  await router.push(`/trenink/${newId}/upravit`)
+})
 
 const confirmDelete = ref(false)
-const deleteBusy = ref(false)
-async function doDelete() {
-  deleteBusy.value = true
-  try {
-    await deleteWorkout(id.value)
-    confirmDelete.value = false
-    await router.push('/trenink')
-  } catch (e) {
-    confirmDelete.value = false
-    actionError.value = errorMessage(e)
-  } finally {
-    deleteBusy.value = false
-  }
-}
+const remove = useAction(async () => {
+  await deleteWorkout(id.value)
+  confirmDelete.value = false
+  await router.push('/trenink')
+})
 </script>
 
 <template>
@@ -165,7 +136,7 @@ async function doDelete() {
             </template>
           </WorkoutExerciseList>
           <div class="overview-actions">
-            <AppButton block :busy="busy" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start">
+            <AppButton block :busy="start.busy.value" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start.run()">
               {{ data.data.value.active?.workout_id === id ? 'Pokračovat v tréninku' : 'Spustit trénink' }}
             </AppButton>
             <AppButton block variant="secondary" :to="`/trenink/${id}/upravit`">Upravit sestavu</AppButton>
@@ -187,9 +158,11 @@ async function doDelete() {
           </p>
         </section>
 
-        <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
+        <p v-if="start.error.value || recoveryError || copy.error.value" class="danger-text text-body-sm" role="alert">
+          {{ start.error.value || recoveryError || copy.error.value }}
+        </p>
         <div class="overview-actions">
-          <AppButton block variant="secondary" @click="copy">Kopírovat trénink</AppButton>
+          <AppButton block variant="secondary" :busy="copy.state.value === 'pending'" @click="copy.run()">Kopírovat trénink</AppButton>
           <AppButton block variant="danger" @click="confirmDelete = true">Smazat</AppButton>
         </div>
       </template>
@@ -199,9 +172,10 @@ async function doDelete() {
       title="Smazat trénink?"
       :description="`Trénink „${data.data.value?.workout?.workout.name ?? ''}“ se nenávratně smaže. Dokončené tréninky v historii zůstanou.`"
     >
+      <p v-if="remove.error.value" class="danger-text text-body-sm" role="alert">{{ remove.error.value }}</p>
       <template #actions>
-        <AppButton variant="secondary" :disabled="deleteBusy" @click="confirmDelete = false">Zrušit</AppButton>
-        <AppButton variant="danger" :busy="deleteBusy" @click="doDelete">Smazat</AppButton>
+        <AppButton variant="secondary" :disabled="remove.busy.value" @click="confirmDelete = false">Zrušit</AppButton>
+        <AppButton variant="danger" :busy="remove.busy.value" @click="remove.run()">Smazat</AppButton>
       </template>
     </AppDialog>
   </div>

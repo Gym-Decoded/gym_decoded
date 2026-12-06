@@ -2,11 +2,12 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import LoggingMenu from '../../components/logging/LoggingMenu.vue'
-import type { LoggingMeal } from '../../components/logging/logging'
+import type { MealType } from '../../lib/nutrition'
+import { logRoute } from '../../lib/logging-route'
 import { useSession } from '../../lib/session'
 import { addDays, relativeDayLabel } from '../../lib/dates'
 
-const props = withDefaults(defineProps<{ day: string; initialMeal?: LoggingMeal | null; variant?: 'page' | 'sheet' }>(), {
+const props = withDefaults(defineProps<{ day: string; initialMeal?: MealType | null; variant?: 'page' | 'sheet' }>(), {
   initialMeal: null,
   variant: 'page',
 })
@@ -16,14 +17,14 @@ const emit = defineEmits<{ 'update:day': [day: string]; close: [] }>()
 const router = useRouter()
 const { today } = useSession()
 
-const meal = ref<LoggingMeal | null>(props.initialMeal)
+const meal = ref<MealType | null>(props.initialMeal)
 watch(
   () => props.initialMeal,
   (value) => (meal.value = value),
 )
 
 function go(path: string, extra: Record<string, string | undefined> = {}) {
-  void router.push({ path, query: { den: props.day, ...extra } })
+  void router.push(logRoute(path, props.day, meal.value, extra))
 }
 </script>
 
@@ -37,12 +38,12 @@ function go(path: string, extra: Record<string, string | undefined> = {}) {
       @prev-day="emit('update:day', addDays(day, -1))"
       @next-day="emit('update:day', addDays(day, 1))"
       @today="emit('update:day', today())"
-      @log-food="go('/zapis/jidlo', { cast: $event })"
-      @scan-barcode="go('/zapis/kod', { cast: $event ?? undefined })"
-      @voice-log="go('/zapis/ai', { rezim: 'hlas', cast: $event ?? undefined })"
-      @scan-food="go('/zapis/ai', { rezim: 'foto', cast: $event ?? undefined })"
+      @log-food="go('/zapis/jidlo')"
+      @scan-barcode="go('/zapis/kod')"
+      @voice-log="go('/zapis/ai', { rezim: 'hlas' })"
+      @scan-food="go('/zapis/ai', { rezim: 'foto' })"
       @log-weight="go('/zapis/vaha')"
-      @create-food="go('/zapis/vlastni-potravina', { cast: meal ?? undefined })"
+      @create-food="go('/zapis/vlastni-potravina')"
       @start-workout="router.push('/trenink')"
     />
   </div>

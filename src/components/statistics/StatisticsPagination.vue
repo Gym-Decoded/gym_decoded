@@ -5,12 +5,11 @@ import AppIcon from '../base/AppIcon.vue'
 const props = withDefaults(
   defineProps<{
     /** Total number of history pages (5 days per page). */
-    pageCount?: number
+    pageCount: number
     /** Maximum number of page buttons shown at once. */
     maxVisible?: number
   }>(),
   {
-    pageCount: 2,
     maxVisible: 4,
   },
 )
@@ -125,11 +124,6 @@ function next() {
 .statistics-pagination__button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
-}
-
-.statistics-pagination__button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .statistics-pagination__icon--prev {

@@ -10,7 +10,7 @@ export type CardioType = 'walk_run' | 'other'
 export type CardioMode = 'stopwatch' | 'timer'
 export type CardioEntry = Tables<'workout_cardio_entries'>
 
-/** Optional cardio targets shared by the routine and the running session. */
+/** Optional cardio targets shared by the routine and the running session (null = not set). */
 export interface CardioTargets {
   cardio_mode: CardioMode
   target_duration_seconds: number | null
@@ -36,13 +36,29 @@ export interface WorkoutOverview {
   recovery_remaining_seconds: number
 }
 
-export interface PlanExercise extends Partial<CardioTargets> {
+interface PlanExerciseBase {
   exercise_id: number
   name: string
   muscle_group: string
-  kind?: ExerciseKind
   sets: number
   rest_seconds: number
+}
+
+/** A routine item; cardio items carry their targets instead of using sets and rests. */
+export type PlanExercise = (PlanExerciseBase & { kind: 'strength' }) | (PlanExerciseBase & CardioTargets & { kind: 'cardio' })
+
+export function emptyCardioTargets(): CardioTargets {
+  return { cardio_mode: 'stopwatch', target_duration_seconds: null, target_speed_kmh: null, target_incline_pct: null, target_level: null }
+}
+
+export function pickCardioTargets(source: CardioTargets): CardioTargets {
+  return {
+    cardio_mode: source.cardio_mode,
+    target_duration_seconds: source.target_duration_seconds,
+    target_speed_kmh: source.target_speed_kmh,
+    target_incline_pct: source.target_incline_pct,
+    target_level: source.target_level,
+  }
 }
 
 export interface SessionSet {
@@ -94,9 +110,7 @@ export async function getMuscleGroups(): Promise<MuscleGroup[]> {
 }
 
 export async function searchExercises(query: string, muscleGroup: string | null): Promise<Exercise[]> {
-  return (
-    unwrap(await supabase.rpc('search_exercises', { p_query: query || undefined, p_muscle_group: muscleGroup ?? undefined, p_limit: 200 })) ?? []
-  )
+  return unwrap(await supabase.rpc('search_exercises', { p_query: query || undefined, p_muscle_group: muscleGroup ?? undefined, p_limit: 200 }))
 }
 
 export async function listMyExercises(userId: string): Promise<Exercise[]> {
@@ -126,7 +140,7 @@ export async function deleteExercise(id: number): Promise<void> {
 }
 
 export async function getWorkoutsOverview(): Promise<WorkoutOverview[]> {
-  return (unwrap(await supabase.rpc('get_workouts_overview')) ?? []) as WorkoutOverview[]
+  return unwrap(await supabase.rpc('get_workouts_overview')) as WorkoutOverview[]
 }
 
 export async function getWorkout(id: number) {
@@ -142,25 +156,16 @@ export async function getWorkout(id: number) {
       .order('position')
       .order('id'),
   )
-  const exercises: PlanExercise[] = (rows ?? []).map((r) => {
-    const kind = (r.exercises?.kind ?? 'strength') as ExerciseKind
-    return {
+  const exercises = rows.map((r): PlanExercise => {
+    const base = {
       exercise_id: r.exercise_id,
       name: r.exercises?.name ?? 'Cvik',
       muscle_group: r.exercises?.muscle_group ?? '',
-      kind,
       sets: r.sets,
       rest_seconds: r.rest_seconds,
-      ...(kind === 'cardio'
-        ? {
-            cardio_mode: (r.cardio_mode ?? 'stopwatch') as CardioMode,
-            target_duration_seconds: r.target_duration_seconds,
-            target_speed_kmh: r.target_speed_kmh,
-            target_incline_pct: r.target_incline_pct,
-            target_level: r.target_level,
-          }
-        : {}),
     }
+    if (r.exercises?.kind !== 'cardio') return { ...base, kind: 'strength' }
+    return { ...base, kind: 'cardio', ...pickCardioTargets({ ...r, cardio_mode: (r.cardio_mode ?? 'stopwatch') as CardioMode }) }
   })
   return { workout, exercises }
 }
@@ -173,23 +178,12 @@ export async function saveWorkout(requestId: string, id: number | null, name: st
       p_name: name,
       p_exercises: exercises.map((e) =>
         e.kind === 'cardio'
-          ? {
-              exercise_id: e.exercise_id,
-              cardio_mode: e.cardio_mode ?? 'stopwatch',
-              target_duration_seconds: e.target_duration_seconds ?? null,
-              target_speed_kmh: e.target_speed_kmh ?? null,
-              target_incline_pct: e.target_incline_pct ?? null,
-              target_level: e.target_level ?? null,
-            }
+          ? { exercise_id: e.exercise_id, ...pickCardioTargets(e) }
           : { exercise_id: e.exercise_id, sets: e.sets, rest_seconds: e.rest_seconds },
       ),
       p_client_request_id: requestId,
     }),
-  ) as number
-}
-
-export async function archiveWorkout(id: number): Promise<void> {
-  unwrap(await supabase.from('workouts').update({ archived_at: new Date().toISOString() }).eq('id', id))
+  )
 }
 
 export async function setWorkoutRecovery(id: number, hours: number | null): Promise<void> {
@@ -210,15 +204,15 @@ export async function deleteWorkout(id: number): Promise<void> {
 }
 
 export async function startSession(workoutId: number): Promise<SessionPayload> {
-  return unwrap(await supabase.rpc('start_workout_session', { p_workout_id: workoutId })) as unknown as SessionPayload
+  return unwrap(await supabase.rpc('start_workout_session', { p_workout_id: workoutId }))
 }
 
 export async function getActiveSession(): Promise<SessionPayload | null> {
-  return (unwrap(await supabase.rpc('get_active_workout_session')) as unknown as SessionPayload | null) ?? null
+  return unwrap(await supabase.rpc('get_active_workout_session'))
 }
 
 export async function getSession(id: number): Promise<SessionPayload | null> {
-  return (unwrap(await supabase.rpc('get_workout_session', { p_session_id: id })) as unknown as SessionPayload | null) ?? null
+  return unwrap(await supabase.rpc('get_workout_session', { p_session_id: id }))
 }
 
 export async function logSet(sessionExerciseId: number, setNumber: number, loadKg: number, reps: number) {
@@ -257,19 +251,19 @@ export async function logCardio(sessionExerciseId: number, input: CardioInput): 
       p_avg_heart_rate: input.avg_heart_rate ?? undefined,
       p_distance_km: input.distance_km ?? undefined,
     }),
-  ) as CardioEntry
+  )
 }
 
 export async function pauseSession(id: number): Promise<SessionPayload> {
-  return unwrap(await supabase.rpc('pause_workout_session', { p_session_id: id })) as unknown as SessionPayload
+  return unwrap(await supabase.rpc('pause_workout_session', { p_session_id: id }))
 }
 
 export async function resumeSession(id: number): Promise<SessionPayload> {
-  return unwrap(await supabase.rpc('resume_workout_session', { p_session_id: id })) as unknown as SessionPayload
+  return unwrap(await supabase.rpc('resume_workout_session', { p_session_id: id }))
 }
 
 export async function finishSession(id: number, aborted: boolean): Promise<SessionPayload> {
-  return unwrap(await supabase.rpc('finish_workout_session', { p_session_id: id, p_aborted: aborted })) as unknown as SessionPayload
+  return unwrap(await supabase.rpc('finish_workout_session', { p_session_id: id, p_aborted: aborted }))
 }
 
 export const HISTORY_PAGE = 10
@@ -278,20 +272,18 @@ export type DaySession = Pick<Tables<'workout_sessions'>, 'id' | 'name' | 'statu
 
 /** Finished (completed or ended early) workout sessions performed on a diary day. */
 export async function getDaySessions(day: string): Promise<DaySession[]> {
-  return (
-    unwrap(
-      await supabase
-        .from('workout_sessions')
-        .select('id, name, status, duration_seconds, energy_kcal')
-        .eq('performed_on', day)
-        .in('status', ['completed', 'aborted'])
-        .order('started_at'),
-    ) ?? []
+  return unwrap(
+    await supabase
+      .from('workout_sessions')
+      .select('id, name, status, duration_seconds, energy_kcal')
+      .eq('performed_on', day)
+      .in('status', ['completed', 'aborted'])
+      .order('started_at'),
   )
 }
 
 export async function getHistory(page: number) {
-  const rows = unwrap(await supabase.rpc('get_workout_history', { p_limit: HISTORY_PAGE, p_offset: (page - 1) * HISTORY_PAGE })) ?? []
+  const rows = unwrap(await supabase.rpc('get_workout_history', { p_limit: HISTORY_PAGE, p_offset: (page - 1) * HISTORY_PAGE }))
   return { rows, total: Number(rows[0]?.total_count ?? 0) }
 }
 
@@ -315,7 +307,7 @@ export async function deleteSession(id: number): Promise<void> {
 }
 
 export async function getLastPerformance(muscleGroup: string | null) {
-  return unwrap(await supabase.rpc('get_exercise_last_performance', { p_muscle_group: muscleGroup ?? undefined })) ?? []
+  return unwrap(await supabase.rpc('get_exercise_last_performance', { p_muscle_group: muscleGroup ?? undefined }))
 }
 
 export interface PreviousPerformance {
@@ -343,7 +335,7 @@ export async function getPreviousPerformance(
   let query = supabase.from('workout_sets').select('session_exercise_id, set_number, load_kg, reps, performed_on').eq('exercise_id', exerciseId)
   if (excludeSessionExerciseIds.length) query = query.not('session_exercise_id', 'in', exclude)
   // One occurrence has at most 50 sets, so the newest 50 rows always contain the whole last occurrence.
-  const rows = unwrap(await query.order('performed_on', { ascending: false }).order('completed_at', { ascending: false }).limit(50)) ?? []
+  const rows = unwrap(await query.order('performed_on', { ascending: false }).order('completed_at', { ascending: false }).limit(50))
   const last = rows[0]
   if (!last) return null
   const sets = rows
@@ -354,10 +346,8 @@ export async function getPreviousPerformance(
 }
 
 export async function getE1rmHistory(exerciseId: number, from: string | null, to: string | null) {
-  return (
-    unwrap(
-      await supabase.rpc('get_exercise_e1rm_history', { p_exercise_id: exerciseId, p_from: from ?? undefined, p_to: to ?? undefined }),
-    ) ?? []
+  return unwrap(
+    await supabase.rpc('get_exercise_e1rm_history', { p_exercise_id: exerciseId, p_from: from ?? undefined, p_to: to ?? undefined }),
   )
 }
 

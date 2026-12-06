@@ -1412,6 +1412,7 @@ export type Database = {
       };
       shop_complaints: {
         Row: {
+          client_request_id: string | null;
           complaint_number: string;
           contact_email: string;
           created_at: string;
@@ -1429,6 +1430,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          client_request_id?: string | null;
           complaint_number: string;
           contact_email: string;
           created_at?: string;
@@ -1445,6 +1447,7 @@ export type Database = {
           user_id?: string | null;
         };
         Update: {
+          client_request_id?: string | null;
           complaint_number?: string;
           contact_email?: string;
           created_at?: string;
@@ -2009,6 +2012,7 @@ export type Database = {
       shop_withdrawals: {
         Row: {
           bank_account: string | null;
+          client_request_id: string | null;
           contact_email: string;
           created_at: string;
           id: number;
@@ -2022,6 +2026,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           bank_account?: string | null;
+          client_request_id?: string | null;
           contact_email: string;
           created_at?: string;
           id?: never;
@@ -2034,6 +2039,7 @@ export type Database = {
         };
         Update: {
           bank_account?: string | null;
+          client_request_id?: string | null;
           contact_email?: string;
           created_at?: string;
           id?: never;
@@ -2624,6 +2630,8 @@ export type Database = {
       };
     };
     Functions: {
+      accept_current_legal_documents: { Args: { p_source?: string }; Returns: undefined };
+      add_to_cart: { Args: { p_variant_id: number }; Returns: undefined };
       apply_suggested_nutrition_targets: {
         Args: { p_effective_from?: string };
         Returns: {
@@ -2691,6 +2699,44 @@ export type Database = {
         }[];
       };
       complete_email_outbox: { Args: { p_error?: string; p_id: number }; Returns: undefined };
+      complete_onboarding: {
+        Args: {
+          p_effective_from: string;
+          p_target?: Json;
+          p_target_source?: Database["public"]["Enums"]["target_source"];
+        };
+        Returns: {
+          activity_level: Database["public"]["Enums"]["activity_level"] | null;
+          age_recorded_on: string | null;
+          age_years: number | null;
+          allow_friend_requests: boolean;
+          country_code: string;
+          created_at: string;
+          default_recovery_hours: number;
+          goals: Database["public"]["Enums"]["user_goal"][];
+          height_cm: number | null;
+          meal_planning: Database["public"]["Enums"]["meal_planning_frequency"] | null;
+          onboarding_completed_at: string | null;
+          personalization_consent: boolean;
+          personalization_consented_at: string | null;
+          privacy_version: string | null;
+          referral_code: string | null;
+          referred_by: string | null;
+          sex: Database["public"]["Enums"]["sex"] | null;
+          terms_accepted_at: string | null;
+          terms_version: string | null;
+          timezone: string;
+          updated_at: string;
+          user_id: string;
+          water_glass_ml: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "profile_details";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       complete_session_exercise: {
         Args: { p_session_exercise_id: number; p_skipped?: boolean };
         Returns: {
@@ -3099,7 +3145,6 @@ export type Database = {
       record_activity: { Args: Record<PropertyKey, never>; Returns: Json };
       redeem_referral_code: { Args: { p_code: string }; Returns: boolean };
       remove_friend: { Args: { p_user_id: string }; Returns: boolean };
-      remove_last_water_entry: { Args: { p_day?: string }; Returns: number };
       respond_friend_request: {
         Args: { p_accept: boolean; p_request_id: number };
         Returns: {
@@ -3118,6 +3163,7 @@ export type Database = {
         };
       };
       resume_workout_session: { Args: { p_session_id: number }; Returns: Json };
+      save_profile: { Args: { p_details?: Json; p_profile?: Json }; Returns: Json };
       save_workout: {
         Args: {
           p_client_request_id?: string;
@@ -3247,6 +3293,7 @@ export type Database = {
       start_workout_session: { Args: { p_workout_id: number }; Returns: Json };
       submit_complaint: {
         Args: {
+          p_client_request_id?: string;
           p_contact_email?: string;
           p_custom_request?: string;
           p_description: string;
@@ -3257,7 +3304,13 @@ export type Database = {
         Returns: Json;
       };
       submit_withdrawal: {
-        Args: { p_bank_account?: string; p_items: Json; p_order_id: number; p_reason?: string };
+        Args: {
+          p_bank_account?: string;
+          p_client_request_id?: string;
+          p_items: Json;
+          p_order_id: number;
+          p_reason?: string;
+        };
         Returns: Json;
       };
       suggest_nutrition_targets: { Args: Record<PropertyKey, never>; Returns: Json };

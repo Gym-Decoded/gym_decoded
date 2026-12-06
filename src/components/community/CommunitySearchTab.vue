@@ -56,9 +56,4 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   background: var(--color-primary-main);
   color: var(--color-white);
 }
-
-.community-search-tab:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
 </style>

@@ -2,14 +2,14 @@
 import { ref, watch } from 'vue'
 import CommunitySharingSwitch from '../../components/community/CommunitySharingSwitch.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
+import { friendCardProps } from '../../components/community/community'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import SaveStatus from '../../components/app/SaveStatus.vue'
-import { useSession } from '../../lib/session'
+import { updateProfile, useSession } from '../../lib/session'
 import { useLoader, type MutationState } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { showNotification } from '../../lib/notifications'
-import { updateProfileDetails } from '../../lib/api/settings'
 import { getSharingSettings, previewMySharing, updateSharingSettings } from '../../lib/api/social'
 
 type Key = 'share_weight' | 'share_energy' | 'share_macros' | 'share_streak'
@@ -40,14 +40,11 @@ const requestsBusy = ref(false)
 const requestsError = ref<string | null>(null)
 
 async function setFriendRequests(allow: boolean) {
-  const id = userId.value
-  if (!id || requestsBusy.value) return
+  if (requestsBusy.value) return
   requestsBusy.value = true
   requestsError.value = null
   try {
-    const saved = await updateProfileDetails(id, { allow_friend_requests: allow })
-    if (userId.value !== id || details.value?.user_id !== id) return
-    details.value.allow_friend_requests = saved.allow_friend_requests
+    await updateProfile({ details: { allow_friend_requests: allow } })
     showNotification({ tone: 'success', title: allow ? 'Žádosti o přátelství povoleny' : 'Nové žádosti o přátelství vypnuty' })
   } catch (e) {
     requestsError.value = errorMessage(e, 'Nastavení žádostí se nepodařilo uložit.')
@@ -83,16 +80,7 @@ async function set(key: Key, value: boolean) {
       <PageState :loading="preview.loading.value && !preview.data.value" :error="preview.error.value" @retry="preview.reload">
         <CommunityFriendCard
           v-if="preview.data.value"
-          :name="preview.data.value.display_name || preview.data.value.username"
-          :handle="`@${preview.data.value.username}`"
-          :initials="(preview.data.value.display_name || preview.data.value.username).slice(0, 2).toUpperCase()"
-          :avatar-url="preview.data.value.avatar_url"
-          :streak-days="preview.data.value.streak ? preview.data.value.streak.current : null"
-          :weight-kg="preview.data.value.weight?.weight_kg ?? null"
-          :energy-kcal="preview.data.value.energy ? Number(preview.data.value.energy.energy_kcal) : null"
-          :protein-g="preview.data.value.macros ? Number(preview.data.value.macros.protein_g) : null"
-          :carbs-g="preview.data.value.macros ? Number(preview.data.value.macros.carbs_g) : null"
-          :fat-g="preview.data.value.macros ? Number(preview.data.value.macros.fat_g) : null"
+          v-bind="friendCardProps(preview.data.value)"
         />
         <p v-if="preview.data.value && !Object.values(preview.data.value.shares).some(Boolean)" class="muted text-body-sm">Přátelé uvidí tvůj profil. Sdílení dalších údajů je vypnuté.</p>
       </PageState>

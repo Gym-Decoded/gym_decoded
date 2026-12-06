@@ -78,12 +78,14 @@ meal, macros, target per day), `get_exercise_last_performance(muscle_group)` (*P
 **Friends.** `search_profiles(query)`, `get_profile_by_invite_code(code)` (QR / invite link), `send_friend_request(user_id)`
 or `send_friend_request_by_invite_code(code)`, `respond_friend_request(id, accept)`, `cancel_friend_request(id)`,
 `remove_friend(user_id)`, `get_friend_requests()`, `get_friends()`. Sharing: update `sharing_settings`,
-`preview_my_sharing()`.
+`preview_my_sharing()`. `friend_requests` is in the `supabase_realtime` publication: the app subscribes to rows
+addressed to the signed-in user (RLS applies) and polls every 60 s only as a fallback.
 
 **Reminders.** Edit the user's `reminders` rows; register the browser in `push_subscriptions`. Delivery runs in the
 `send-reminders` function (skips meal reminders when the meal is already logged and workout reminders on training days).
 
-**Shop.** `shop_catalog` (public), `get_shop_status()` (public), cart in `shop_cart_items`, `get_cart()`,
+**Shop.** `shop_catalog` (public), `get_shop_status()` (public), cart in `shop_cart_items`, `get_cart(shipping, payment)`
+(priced by `private.cart_quote` like the order; unknown methods are rejected),
 `place_order(contact, 'address', 'cod', note, save_address, client_request_id, expected_total_czk)` (prices and
 shipping come from the database; rejected with hint `sales_disabled` until `shop_settings.sales_enabled`, `price_changed`
 when the total moved), `shop_orders` history, `get_order(id)`, `submit_withdrawal(order_id, items)` (14 days), `submit_complaint(order_item_id, description, resolution)` (24 months, photos in

@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import LoggingMealPicker from '../../components/logging/LoggingMealPicker.vue'
-import type { LoggingMeal } from '../../components/logging/logging'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -12,9 +11,11 @@ import FoodImage from '../../components/nutrition/FoodImage.vue'
 import { useSession } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
 import { showNotification } from '../../lib/notifications'
-import { addDays, formatDate, isIsoDate } from '../../lib/dates'
+import { addDays, formatDate } from '../../lib/dates'
+import { KEY_NUTRIENTS, type MealType } from '../../lib/nutrition'
+import { diaryRoute, logRoute, useLoggingContext } from '../../lib/logging-route'
 import { num, nutrientAmount, parseDecimal } from '../../lib/format'
-import { getFood, getNutrients, logFood, type MealType } from '../../lib/api/diary'
+import { getFood, getNutrients, logFood } from '../../lib/api/diary'
 import { getCurrentTarget } from '../../lib/api/settings'
 
 const route = useRoute()
@@ -23,8 +24,9 @@ const { today, userId } = useSession()
 
 const foodId = computed(() => Number(route.params.id))
 const scannedCode = computed(() => typeof route.query.kod === 'string' && /^\d{6,14}$/.test(route.query.kod) ? route.query.kod : null)
-const day = ref(isIsoDate(route.query.den) ? route.query.den : today())
-const meal = ref<LoggingMeal | null>((['breakfast', 'lunch', 'dinner', 'snack'] as const).find((m) => m === route.query.cast) ?? null)
+const context = useLoggingContext()
+const day = ref(context.day.value)
+const meal = ref<MealType | null>(context.meal.value)
 const extraDays = ref(0)
 
 const food = useLoader(() => getFood(foodId.value))
@@ -82,28 +84,19 @@ interface NutrientRow {
   percent: number | null
 }
 
-const TARGET_KEYS: Record<string, keyof NonNullable<typeof target.data.value>> = {
-  'energy-kcal': 'energy_kcal',
-  proteins: 'protein_g',
-  carbohydrates: 'carbs_g',
-  fat: 'fat_g',
-  sugars: 'sugars_g',
-  fiber: 'fiber_g',
-  'saturated-fat': 'saturated_fat_g',
-  salt: 'salt_g',
-}
+const targetKey = (code: string) => KEY_NUTRIENTS.find((nutrient) => nutrient.code === code)?.target
 
 const nutrientRows = computed<NutrientRow[]>(() => {
   const per100 = (food.data.value?.nutrients ?? {}) as Record<string, number>
   const defs = nutrients.data.value ?? []
   const a = amount.value
   return defs
-    .filter((d) => d.code in per100 || Object.hasOwn(TARGET_KEYS, d.code))
+    .filter((d) => d.code in per100 || targetKey(d.code))
     .map((d) => {
       const base = typeof per100[d.code] === 'number' ? per100[d.code]! : null
       const value = base != null && a != null ? (base * a) / 100 : null
-      const targetKey = TARGET_KEYS[d.code]
-      const goal = targetKey && target.data.value ? Number(target.data.value[targetKey] ?? 0) : 0
+      const key = targetKey(d.code)
+      const goal = key && target.data.value ? Number(target.data.value[key] ?? 0) : 0
       return {
         code: d.code,
         name: d.name_cs,
@@ -116,28 +109,27 @@ const nutrientRows = computed<NutrientRow[]>(() => {
     })
 })
 
-const save = useMutation((requestId: string) =>
-  logFood(requestId, {
-    foodId: foodId.value,
-    meal: meal.value as MealType,
-    quantity: quantity.value!,
-    servings: servingsValue.value!,
-    portionId: selectedPortion.value?.id ?? null,
-    days: days.value,
-  }),
-)
+const save = useMutation(logFood)
 
 const mealError = ref(false)
 
 async function submit() {
-  mealError.value = !meal.value
-  if (mealError.value || quantityError.value || servingsError.value) return
+  const selectedMeal = meal.value
+  mealError.value = !selectedMeal
+  if (!selectedMeal || quantityError.value || servingsError.value) return
   const id = userId.value
   const name = food.data.value?.name
-  const result = await save.run()
+  const result = await save.run({
+    foodId: foodId.value,
+    meal: selectedMeal,
+    quantity: quantity.value!,
+    servings: servingsValue.value!,
+    portionId: selectedPortion.value?.id ?? null,
+    days: days.value,
+  })
   if (!result || userId.value !== id) return
   showNotification({ tone: 'success', title: 'Jídlo zapsáno', detail: name })
-  await router.push({ path: '/denik', query: day.value === today() ? {} : { den: day.value } })
+  await router.push(diaryRoute(day.value, today()))
 }
 
 const offUrl = computed(() => {
@@ -161,7 +153,7 @@ const commonsPhoto = computed(() => {
   <div class="stack">
     <PageState :loading="food.loading.value" :error="food.error.value" :empty="!food.loading.value && !food.error.value && !food.data.value" empty-title="Potravina nebyla nalezena" @retry="food.reload">
       <template v-if="food.data.value">
-        <PageHeader :title="food.data.value.name" :back="`/zapis/jidlo?den=${day}&cast=${meal ?? 'snack'}`" back-label="Hledání">
+        <PageHeader :title="food.data.value.name" :back="logRoute('/zapis/jidlo', day, meal)" back-label="Hledání">
           <template #leading>
             <FoodImage :src="food.data.value.image_url" :alt="`Fotografie: ${food.data.value.name}`" :size="88" />
           </template>
@@ -174,7 +166,7 @@ const commonsPhoto = computed(() => {
         <AppButton
           v-if="scannedCode"
           variant="secondary"
-          :to="`/zapis/kod?den=${day}&cast=${meal ?? 'snack'}&kod=${scannedCode}`"
+          :to="logRoute('/zapis/kod', day, meal, { kod: scannedCode })"
         >
           Další shody čárového kódu
         </AppButton>

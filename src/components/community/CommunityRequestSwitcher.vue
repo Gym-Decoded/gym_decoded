@@ -8,10 +8,10 @@ import { REQUEST_TYPE_LABELS, REQUEST_TYPES, type CommunityRequestType } from '.
 const props = withDefaults(
   defineProps<{
     label?: string
-    receivedCount?: number
-    sentCount?: number
+    receivedCount: number
+    sentCount: number
   }>(),
-  { label: 'Typ žádostí', receivedCount: 2, sentCount: 1 },
+  { label: 'Typ žádostí' },
 )
 
 const selected = defineModel<CommunityRequestType>({ default: 'received' })

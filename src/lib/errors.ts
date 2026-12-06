@@ -1,3 +1,5 @@
+import { PASSWORD_MIN_LENGTH } from './validation'
+
 interface ErrorLike {
   message?: string
   code?: string
@@ -13,7 +15,7 @@ const AUTH_MESSAGES: Array<[string, string]> = [
   ['Token has expired or is invalid', 'Odkaz nebo kód vypršel nebo už byl použit. Požádej o nový.'],
   ['Email link is invalid or has expired', 'Odkaz vypršel nebo už byl použit. Požádej o nový.'],
   ['New password should be different', 'Nové heslo musí být jiné než současné.'],
-  ['Password should be at least', 'Heslo musí mít alespoň 8 znaků.'],
+  ['Password should be at least', `Heslo musí mít alespoň ${PASSWORD_MIN_LENGTH} znaků.`],
   ['Email rate limit exceeded', 'Odeslali jsme příliš mnoho e-mailů. Zkus to prosím později.'],
   ['For security purposes', 'Z bezpečnostních důvodů to zkus znovu za chvíli.'],
   ['Auth session missing', 'Přihlášení vypršelo. Přihlas se prosím znovu.'],

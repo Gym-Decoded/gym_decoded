@@ -1,14 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor } from 'storybook/test'
 import ShopProductIllustration from './ShopProductIllustration.vue'
-import {
-  SHOP_COLORS,
-  SHOP_PRODUCT_IDS,
-  SHOP_PRODUCTS,
-  shopProductVariant,
-  type ShopColorId,
-  type ShopProductId,
-} from './shop'
+import { SAMPLE_PRODUCTS, sampleColor, sampleProduct } from './shop.fixtures'
 
 const figmaUrl = (nodeId: string) =>
   `https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=${nodeId.replace(':', '-')}`
@@ -21,27 +14,25 @@ const meta = {
     design: { type: 'figma', url: figmaUrl('302:11') },
   },
   argTypes: {
-    product: { control: 'select', options: SHOP_PRODUCT_IDS },
-    color: { control: 'select', options: Object.keys(SHOP_COLORS) },
+    image: { control: 'select', options: SAMPLE_PRODUCTS.flatMap((p) => p.colors.map((c) => c.image_path)) },
   },
-  args: { product: 'tricko-core', size: 172 },
+  args: { image: 'shop/tricko-core.svg', alt: 'Tričko Core – černá', size: 172 },
 } satisfies Meta<typeof ShopProductIllustration>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
 /** One story per Figma illustration component (`Obchod / Ilustrace / <produkt>[ / <barva>]`). */
-const illustration = (product: ShopProductId, color: ShopColorId): Story => {
-  const { nodeId } = shopProductVariant(product, color)
-  const name = SHOP_PRODUCTS[product].name
-  const colorLabel = SHOP_COLORS[color].label
+const illustration = (slug: string, code: string): Story => {
+  const product = sampleProduct(slug)
+  const color = sampleColor(slug, code)
+  const alt = `${product.name} – ${color.label.toLowerCase()}`
   return {
-    args: { product, color },
-    parameters: { design: { type: 'figma', url: figmaUrl(nodeId) } },
+    args: { image: color.image_path, alt },
+    parameters: { design: { type: 'figma', url: figmaUrl(color.nodeId) } },
     play: async ({ canvas }) => {
-      const img = canvas.getByRole<HTMLImageElement>('img', { name: `${name} – ${colorLabel.toLowerCase()}` })
-      await expect(img).toHaveAttribute('data-product', product)
-      await expect(img).toHaveAttribute('data-color', color)
+      const img = canvas.getByRole<HTMLImageElement>('img', { name: alt })
+      await expect(img).toHaveAttribute('data-image', color.image_path)
       await waitFor(() => expect(img.naturalWidth).toBe(172))
       await expect(img.naturalHeight).toBe(172)
       const rect = img.getBoundingClientRect()
@@ -69,18 +60,20 @@ export const SortkySprintVinova: Story = { name: 'Šortky Sprint / Vínová', ..
 export const TeplakyCoreSvetleSeda: Story = { name: 'Tepláky Core / Světle šedá', ...illustration('teplaky-core', 'svetle-seda') }
 export const KalhotyCargoPiskova: Story = { name: 'Kalhoty Cargo / Písková', ...illustration('kalhoty-cargo', 'piskova') }
 
-export const UnofferedColorFallsBack: Story = {
-  args: { product: 'kalhoty-cargo', color: 'vinova' },
-  parameters: { design: { type: 'figma', url: figmaUrl('309:184') } },
+/** A product added only in the database keeps its slot with a neutral placeholder. */
+export const MissingImage: Story = {
+  args: { image: 'shop/nova-mikina.svg', alt: 'Nová mikina – černá' },
   play: async ({ canvas }) => {
-    const img = canvas.getByRole('img', { name: 'Kalhoty Cargo – olivová' })
-    await expect(img).toHaveAttribute('data-color', 'olivova')
+    const placeholder = canvas.getByRole('img', { name: 'Nová mikina – černá' })
+    await expect(placeholder.tagName).toBe('SPAN')
+    const rect = placeholder.getBoundingClientRect()
+    await expect([rect.width, rect.height]).toEqual([172, 172])
   },
 }
 
 export const CartThumbnail: Story = {
   name: 'Size 76 (cart thumbnail)',
-  args: { product: 'tricko-core', size: 76, decorative: true },
+  args: { size: 76, alt: '' },
   parameters: { design: { type: 'figma', url: figmaUrl('302:46') } },
   play: async ({ canvasElement }) => {
     const img = canvasElement.querySelector('img')!
@@ -94,17 +87,10 @@ export const CartThumbnail: Story = {
 export const Gallery: Story = {
   render: () => ({
     components: { ShopProductIllustration },
-    setup: () => ({ products: SHOP_PRODUCT_IDS, SHOP_PRODUCTS }),
+    setup: () => ({ images: SAMPLE_PRODUCTS.flatMap((p) => p.colors.map((c) => c.image_path)) }),
     template: `
       <div style="display: grid; grid-template-columns: repeat(4, 172px); gap: 16px;">
-        <template v-for="product in products" :key="product">
-          <ShopProductIllustration
-            v-for="variant in SHOP_PRODUCTS[product].variants"
-            :key="variant.color"
-            :product="product"
-            :color="variant.color"
-          />
-        </template>
+        <ShopProductIllustration v-for="image in images" :key="image" :image="image" :alt="image" />
       </div>`,
   }),
   parameters: { design: { type: 'figma', url: figmaUrl('300:4262') } },

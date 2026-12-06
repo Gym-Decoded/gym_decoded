@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -12,39 +11,34 @@ import { useSession } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { formatDate, isIsoDate, formatTime } from '../../lib/dates'
+import { useLoggingContext } from '../../lib/logging-route'
 import { num, parseDecimal } from '../../lib/format'
+import { weightError } from '../../lib/validation'
 import { WEIGHT_PAGE, addWeight, deleteWeight, listWeights, updateWeight, type WeightEntry } from '../../lib/api/diary'
 
-const route = useRoute()
 const { today, timeZone } = useSession()
 
-const date = ref(isIsoDate(route.query.den) ? route.query.den : today())
+const date = ref(useLoggingContext().day.value)
 const weight = ref('')
 const submitted = ref(false)
 
-const MIN = 20
-const MAX = 400
-
-function weightError(text: string): string | null {
-  const v = parseDecimal(text)
-  if (v == null) return 'Zadej hmotnost v kg, např. 72,4.'
-  if (v < MIN || v > MAX) return `Hmotnost musí být mezi ${MIN} a ${MAX} kg.`
-  return null
+function requiredWeightError(text: string): string | null {
+  return parseDecimal(text) === null ? 'Zadej hmotnost v kg, např. 72,4.' : weightError(text)
 }
 
-const error = computed(() => (submitted.value ? weightError(weight.value) : null))
+const error = computed(() => (submitted.value ? requiredWeightError(weight.value) : null))
 const dateError = computed(() => (submitted.value && (!isIsoDate(date.value) || date.value > today()) ? 'Datum nesmí být v budoucnosti.' : null))
 
 const page = ref(1)
 const history = useLoader(() => listWeights(page.value))
 void history.reload()
 
-const save = useMutation((requestId: string) => addWeight(requestId, date.value, parseDecimal(weight.value)!))
+const save = useMutation((requestId: string, day: string, weightKg: number) => addWeight(requestId, day, weightKg))
 
 async function submit() {
   submitted.value = true
   if (error.value || dateError.value) return
-  const saved = await save.run()
+  const saved = await save.run(date.value, parseDecimal(weight.value)!)
   if (saved) {
     weight.value = ''
     submitted.value = false
@@ -74,7 +68,7 @@ function openEdit(entry: WeightEntry) {
 
 async function saveEdit() {
   if (!editing.value) return
-  const message = weightError(editWeight.value)
+  const message = requiredWeightError(editWeight.value)
   if (message) {
     editError.value = message
     return

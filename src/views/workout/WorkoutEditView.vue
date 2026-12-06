@@ -2,11 +2,12 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkoutExerciseList from '../../components/workout/WorkoutExerciseList.vue'
+import WorkoutExercisePicker, { type PickerExercise } from '../../components/workout/WorkoutExercisePicker.vue'
 import WorkoutBodyPartFilter from '../../components/workout/WorkoutBodyPartFilter.vue'
 import CardioPlanItem from '../../components/workout/CardioPlanItem.vue'
 import ExerciseKindFields, { type CardioTypeValue, type ExerciseKindValue } from '../../components/workout/ExerciseKindFields.vue'
 import type { WorkoutExerciseItem } from '../../components/workout/workout'
-import type { CardioTargetsValue } from '../../components/workout/cardio'
+import type { CardioTargets } from '../../components/workout/cardio'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -24,6 +25,8 @@ import {
   saveWorkout,
   searchExercises,
   type Exercise,
+  emptyCardioTargets,
+  pickCardioTargets,
   type PlanExercise,
 } from '../../lib/api/workouts'
 
@@ -80,7 +83,6 @@ const listModel = computed<WorkoutExerciseItem[]>({
     plan.value.map((p) => ({
       id: String(p.exercise_id),
       name: p.name,
-      description: groupName(p.muscle_group),
       sets: p.sets,
       restSeconds: p.rest_seconds,
       kind: p.kind,
@@ -88,7 +90,7 @@ const listModel = computed<WorkoutExerciseItem[]>({
   // Cardio items are edited in their own card (cardio slot) and removed through it.
   set: (items) => {
     const byId = new Map(plan.value.map((p) => [String(p.exercise_id), p]))
-    plan.value = items.flatMap((item) => {
+    plan.value = items.flatMap((item): PlanExercise[] => {
       const p = byId.get(item.id)
       if (!p) return []
       return p.kind === 'cardio' ? [p] : [{ ...p, sets: item.sets, rest_seconds: item.restSeconds }]
@@ -98,19 +100,13 @@ const listModel = computed<WorkoutExerciseItem[]>({
 
 const invalidCardio = reactive(new Set<number>())
 
-function cardioTargets(exerciseId: number): CardioTargetsValue {
+function cardioTargets(exerciseId: number): CardioTargets {
   const p = plan.value.find((x) => x.exercise_id === exerciseId)
-  return {
-    cardio_mode: p?.cardio_mode ?? 'stopwatch',
-    target_duration_seconds: p?.target_duration_seconds ?? null,
-    target_speed_kmh: p?.target_speed_kmh ?? null,
-    target_incline_pct: p?.target_incline_pct ?? null,
-    target_level: p?.target_level ?? null,
-  }
+  return p?.kind === 'cardio' ? pickCardioTargets(p) : emptyCardioTargets()
 }
 
-function updateCardio(exerciseId: number, targets: CardioTargetsValue) {
-  plan.value = plan.value.map((p) => (p.exercise_id === exerciseId ? { ...p, ...targets } : p))
+function updateCardio(exerciseId: number, targets: CardioTargets) {
+  plan.value = plan.value.map((p) => (p.exercise_id === exerciseId && p.kind === 'cardio' ? { ...p, ...targets } : p))
 }
 
 function setCardioInvalid(exerciseId: number, invalid: boolean) {
@@ -159,28 +155,20 @@ function openPicker() {
   void loadCandidates()
 }
 
-const selectionModel = computed<WorkoutExerciseItem[]>({
-  get: () =>
-    candidates.value.map((c) => ({
-      id: String(c.id),
-      name: c.name,
-      description: c.kind === 'cardio' ? `Kardio${c.owner_id ? ' · vlastní cvik' : ''}` : `${groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
-      sets: 3,
-      restSeconds: 90,
-      selected: plannedIds.value.has(c.id),
-    })),
-  set: (items) => {
-    const changed = items.find((item) => Boolean(item.selected) !== plannedIds.value.has(Number(item.id)))
-    if (!changed) return
-    const id = Number(changed.id)
-    if (!changed.selected) {
-      removeExercise(id)
-      return
-    }
-    const exercise = candidates.value.find((candidate) => candidate.id === id)
-    if (exercise) addExercise(exercise)
-  },
-})
+const pickerItems = computed<PickerExercise[]>(() =>
+  candidates.value.map((c) => ({
+    id: String(c.id),
+    name: c.name,
+    description: `${c.kind === 'cardio' ? 'Kardio' : groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
+  })),
+)
+const pickedIds = computed(() => new Set([...plannedIds.value].map(String)))
+
+function togglePicked(id: string, picked: boolean) {
+  const exercise = candidates.value.find((candidate) => candidate.id === Number(id))
+  if (!picked) removeExercise(Number(id))
+  else if (exercise) addExercise(exercise)
+}
 
 function addExercise(e: Exercise) {
   if (plannedIds.value.has(e.id)) return
@@ -193,11 +181,7 @@ function addExercise(e: Exercise) {
           kind: 'cardio',
           sets: 1,
           rest_seconds: 0,
-          cardio_mode: 'stopwatch',
-          target_duration_seconds: null,
-          target_speed_kmh: null,
-          target_incline_pct: null,
-          target_level: null,
+          ...emptyCardioTargets(),
         }
       : { exercise_id: e.id, name: e.name, muscle_group: e.muscle_group, kind: 'strength', sets: 3, rest_seconds: 90 }
   plan.value = [...plan.value, added]
@@ -242,13 +226,14 @@ const planError = computed(() =>
 )
 
 // Auto-save: picked exercises and every other change go to the server as soon as the routine is valid.
-const save = useMutation((requestId: string, id: number | null, workoutName: string, exercises: PlanExercise[]) =>
-  saveWorkout(requestId, id, workoutName, exercises),
-)
+// The payload is read when the request runs, so a new routine keeps one request id until it is created and
+// save_workout applies the latest plan to it.
+const save = useMutation((requestId: string) => saveWorkout(requestId, savedId.value, name.value.trim(), plan.value))
 
 const snapshot = () => JSON.stringify({ name: name.value.trim(), plan: plan.value })
 let savedSnapshot = ''
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+let lastRequest: Promise<unknown> = Promise.resolve()
 
 function scheduleAutoSave() {
   clearTimeout(saveTimer)
@@ -263,7 +248,9 @@ async function autoSave(): Promise<number | null> {
     return null
   }
   const current = snapshot()
-  const id = await save.run(savedId.value, name.value.trim(), plan.value)
+  const request = save.run()
+  lastRequest = request
+  const id = await request
   if (!id) return null
   savedSnapshot = current
   const uid = userId.value ?? undefined
@@ -283,7 +270,7 @@ async function submit() {
   submitted.value = true
   if (!nameValid.value || !planValid.value) return
   clearTimeout(saveTimer)
-  while (save.state.value === 'pending') await new Promise((resolve) => setTimeout(resolve, 150))
+  await lastRequest
   const id = await autoSave()
   if (!id) return
   await router.push(`/trenink/${id}`)
@@ -330,8 +317,8 @@ async function submit() {
       <div class="stack-sm">
         <WorkoutBodyPartFilter v-model="partFilter" v-model:open="partOpen" label="Partie" :options="partOptions" />
         <AppField v-model="query" label="Hledat cvik" type="search" />
-        <PageState :loading="pickerLoading && !candidates.length" :error="pickerError" :empty="!pickerLoading && !selectionModel.length" empty-title="Žádný cvik neodpovídá" @retry="loadCandidates">
-          <WorkoutExerciseList v-model:exercises="selectionModel" mode="selection" label="Dostupné cviky" />
+        <PageState :loading="pickerLoading && !candidates.length" :error="pickerError" :empty="!pickerLoading && !pickerItems.length" empty-title="Žádný cvik neodpovídá" @retry="loadCandidates">
+          <WorkoutExercisePicker :exercises="pickerItems" :selected-ids="pickedIds" label="Dostupné cviky" @toggle="togglePicked" />
         </PageState>
         <details>
           <summary class="text-body-sm-semibold">Vytvořit vlastní cvik</summary>

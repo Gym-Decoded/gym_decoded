@@ -1,32 +1,30 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import ShopProductIllustration from './ShopProductIllustration.vue'
-import { SHOP_PRODUCTS, formatPrice, type ShopColorId, type ShopProductId } from './shop'
+import { czk } from '../../lib/format'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
-    product?: ShopProductId
-    color?: ShopColorId
+    name: string
+    /** Catalogue image path of the shown colour. */
+    image: string | null
     /** Cut and colour line, e.g. "Oversize · černá". */
     description?: string
     /** Price in whole crowns. */
-    price?: number
+    price: number
   }>(),
-  { product: 'tricko-core', color: undefined, description: 'Oversize · černá', price: 649 },
+  { description: '' },
 )
 
 defineEmits<{ open: [] }>()
-
-const name = computed(() => SHOP_PRODUCTS[props.product].name)
 </script>
 
 <template>
   <button type="button" class="shop-product-card" @click="$emit('open')">
-    <ShopProductIllustration class="shop-product-card__illustration" :product="product" :color="color" decorative />
+    <ShopProductIllustration class="shop-product-card__illustration" :image="image" />
     <span class="shop-product-card__info">
       <span class="shop-product-card__name text-body-sm-semibold">{{ name }}</span>
       <span class="shop-product-card__description text-body-xs">{{ description }}</span>
-      <span class="shop-product-card__price text-body-sm-semibold">{{ formatPrice(price) }}</span>
+      <span class="shop-product-card__price text-body-sm-semibold">{{ czk(price) }}</span>
     </span>
   </button>
 </template>
@@ -42,11 +40,6 @@ const name = computed(() => SHOP_PRODUCTS[props.product].name)
   background: transparent;
   text-align: left;
   cursor: pointer;
-}
-
-.shop-product-card:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .shop-product-card__illustration {

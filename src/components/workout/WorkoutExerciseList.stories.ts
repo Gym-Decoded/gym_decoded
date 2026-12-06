@@ -16,7 +16,7 @@ const meta = {
   },
   globals: { backgrounds: { value: 'surface' } },
   argTypes: {
-    mode: { control: 'inline-radio', options: ['routine', 'selection', 'overview'] },
+    mode: { control: 'inline-radio', options: ['routine', 'overview'] },
   },
   args: { 'onUpdate:exercises': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
@@ -53,22 +53,6 @@ export const Sestava: Story = {
       await expect(canvas.getByRole('combobox', { name: `Série – ${name}` })).toHaveValue('3')
       await expect(canvas.getByRole('textbox', { name: `Pauza – ${name}` })).toHaveValue('90')
       await expect(canvas.getByRole('button', { name: `Odebrat cvik ${name}` })).toBeVisible()
-    }
-  },
-}
-
-export const Vyber: Story = {
-  name: 'Režim=Výběr',
-  args: { mode: 'selection' },
-  parameters: { design: { type: 'figma', url: figmaUrl('343-118') } },
-  play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.getByRole('region', { name: 'Seznam cviků' }).getBoundingClientRect().height).toBe(256)
-    await expect(canvasElement.querySelector('.workout-exercise-list__header')).toBeNull()
-    await expect(canvas.queryByRole('combobox')).toBeNull()
-    await expect(canvas.getByText('Hrudník · vlastní váha')).toBeVisible()
-    await expect(canvas.getByText('Vlastní cvik · lýtka')).toBeVisible()
-    for (const name of ['Dřep', 'Kliky', 'Přítahy', 'Výpony lýtek']) {
-      await expect(canvas.getByRole('button', { name: `Vybrat cvik ${name}` })).toHaveAttribute('aria-pressed', 'true')
     }
   },
 }
@@ -152,25 +136,5 @@ export const CardioSlot: Story = {
     await expect(within(rows[1]!).getByTestId('cardio')).toHaveTextContent('1: Běžecký pás')
     await expect(rows[1]).not.toHaveTextContent('Série')
     await expect(rows[2]).toHaveTextContent('Kliky')
-  },
-}
-
-export const ToggleSelection: Story = {
-  args: { mode: 'selection' },
-  render: (args) => ({
-    components: { WorkoutExerciseList },
-    setup: () => ({ args, exercises: ref<WorkoutExerciseItem[]>(clone()) }),
-    template: `
-      <WorkoutExerciseList v-bind="args" v-model:exercises="exercises" />
-      <output data-testid="model">{{ exercises.filter((e) => e.selected).map((e) => e.id).join(',') }}</output>
-    `,
-  }),
-  play: async ({ canvas, userEvent }) => {
-    const pullUp = canvas.getByRole('button', { name: 'Vybrat cvik Přítahy' })
-    await userEvent.click(pullUp)
-    await expect(pullUp).toHaveAttribute('aria-pressed', 'false')
-    await expect(canvas.getByTestId('model')).toHaveTextContent('squat,push-up,calf-raise')
-    await userEvent.click(pullUp)
-    await expect(canvas.getByTestId('model')).toHaveTextContent('squat,push-up,pull-up,calf-raise')
   },
 }

@@ -58,6 +58,7 @@ const infoOpen = computed({ get: () => info.value !== null, set: (v) => { if (!v
             :date="r.day"
             :load-kg="Number(r.load_kg)"
             :reps="r.reps"
+            :e1rm-kg="r.e1rm_kg"
             @info="info = $event"
           />
         </section>

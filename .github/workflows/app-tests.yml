@@ -34,8 +34,9 @@ jobs:
         run: npm ci
 
       # Isolated database built only from supabase/migrations + seed.sql; never the VPS.
+      # Realtime stays on: friend-request notices arrive through it (the E2E flow waits for one).
       - name: Start Supabase
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
 
       - name: Check generated types match the migrations
         run: |

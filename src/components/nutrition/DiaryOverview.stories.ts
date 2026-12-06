@@ -7,7 +7,37 @@ import MacroDetails from './MacroDetails.vue'
 import MacroProgress from './MacroProgress.vue'
 import MealSection from './MealSection.vue'
 import WaterCounter from './WaterCounter.vue'
-import type { MealItem, MealType } from './types'
+import type { MacroDetailGroup, MealItem } from './types'
+import type { MealType } from '../../lib/nutrition'
+
+const macroGroups: MacroDetailGroup[] = [
+  {
+    macro: 'protein',
+    title: 'Bílkoviny',
+    items: [
+      { label: 'Živočišné bílkoviny', current: 32, goal: 100 },
+      { label: 'Rostlinné bílkoviny', current: 19, goal: 59 },
+    ],
+  },
+  {
+    macro: 'carbs',
+    title: 'Sacharidy',
+    items: [
+      { label: 'Cukry', current: 24, goal: 50 },
+      { label: 'Vláknina', current: 12, goal: 30 },
+      { label: 'Škroby', current: 86, goal: 200 },
+    ],
+  },
+  {
+    macro: 'fat',
+    title: 'Tuky',
+    items: [
+      { label: 'Nasycené mastné kyseliny', current: 6, goal: 20 },
+      { label: 'Mononenasycené tuky', current: 10, goal: 35 },
+      { label: 'Polynenasycené tuky', current: 6, goal: 25 },
+    ],
+  },
+]
 
 const meta = {
   title: 'Nutrition/DiaryOverview',
@@ -51,7 +81,7 @@ export const Default: Story = {
         const section = meals.value.find((m) => m.meal === meal)
         if (section) section.items = section.items.filter((i) => i.id !== item.id)
       }
-      return { day, water, expanded, meals, consumed, dayLabel, removeItem }
+      return { day, water, expanded, meals, macroGroups, consumed, dayLabel, removeItem }
     },
     template: `
       <div style="display: flex; flex-direction: column; gap: 16px; width: 393px; padding: 32px 16px; border-radius: 64px; background: var(--color-neutral-bar)">
@@ -62,12 +92,12 @@ export const Default: Story = {
             <div style="display: flex; justify-content: space-evenly">
               <MacroProgress macro="protein" :current="51" :goal="159" />
               <MacroProgress macro="fat" :current="22" :goal="80" />
-              <MacroProgress macro="carb" :current="122" :goal="286" />
+              <MacroProgress macro="carbs" :current="122" :goal="286" />
             </div>
-            <MacroDetails v-model:expanded="expanded" />
+            <MacroDetails v-model:expanded="expanded" :groups="macroGroups" />
           </div>
         </div>
-        <WaterCounter v-model:amount-ml="water" />
+        <WaterCounter v-model:amount-ml="water" :goal-ml="2000" />
         <MealSection
           v-for="section in meals"
           :key="section.meal"

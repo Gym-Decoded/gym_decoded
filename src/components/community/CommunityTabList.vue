@@ -2,7 +2,7 @@
 import { handleTablistKeydown } from '../statistics/tablistKeyboard'
 import CommunitySearchTab from './CommunitySearchTab.vue'
 
-/** Shared segmented tablist behind CommunityAddMethodTabs, CommunityOverviewTabs and CommunityRequestTabs. */
+/** Shared segmented tablist behind CommunityAddMethodTabs and CommunityOverviewTabs. */
 const props = withDefaults(
   defineProps<{
     tabs: readonly { value: T; label: string }[]

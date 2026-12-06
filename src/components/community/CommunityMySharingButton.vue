@@ -26,9 +26,4 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   white-space: nowrap;
   cursor: pointer;
 }
-
-.community-my-sharing-button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
 </style>

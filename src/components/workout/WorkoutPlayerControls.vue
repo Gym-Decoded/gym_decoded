@@ -85,9 +85,4 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
   opacity: 0.45;
   cursor: not-allowed;
 }
-
-.player__button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
 </style>

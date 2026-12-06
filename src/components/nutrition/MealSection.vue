@@ -3,12 +3,13 @@ import { computed, ref, useId } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import type { IconName } from '../base/icons'
 import FoodItemRow from './FoodItemRow.vue'
-import type { FoodItemState, MealItem, MealType } from './types'
+import type { FoodItemState, MealItem } from './types'
+import { MEAL_LABELS, type MealType } from '../../lib/nutrition'
 
 const props = withDefaults(
   defineProps<{
-    meal?: MealType
-    items?: MealItem[]
+    meal: MealType
+    items: MealItem[]
     /** Overrides the default Czech meal name. */
     title?: string
     /** Overrides the empty-state question shown when no food is logged. */
@@ -18,11 +19,6 @@ const props = withDefaults(
     editLabel?: string
   }>(),
   {
-    meal: 'breakfast',
-    items: () => [
-      { id: 'ovesna-kase', name: 'Ovesná kaše', portion: '1 porce · 250 g', kcal: 320 },
-      { id: 'banan', name: 'Banán', portion: '1 kus · 120 g', kcal: 107 },
-    ],
     title: undefined,
     emptyHint: undefined,
     addLabel: 'Přidat jídlo',
@@ -32,21 +28,20 @@ const props = withDefaults(
 
 const emit = defineEmits<{ add: [meal: MealType]; delete: [item: MealItem]; edit: [item: MealItem] }>()
 
-const MEALS: Record<MealType, { title: string; icon: IconName; hint: string }> = {
-  breakfast: { title: 'Snídaně', icon: 'breakfast-inactive', hint: 'Co si dáš ke snídani?' },
-  lunch: { title: 'Oběd', icon: 'burger-inactive', hint: 'Co si dáš k obědu?' },
-  dinner: { title: 'Večeře', icon: 'turkey-inactive', hint: 'Co si dáš k večeři?' },
-  snack: { title: 'Svačiny', icon: 'snack-inactive', hint: 'Co si dáš ke svačině?' },
+const MEAL_SECTIONS: Record<MealType, { icon: IconName; hint: string }> = {
+  breakfast: { icon: 'breakfast-inactive', hint: 'Co si dáš ke snídani?' },
+  lunch: { icon: 'burger-inactive', hint: 'Co si dáš k obědu?' },
+  dinner: { icon: 'turkey-inactive', hint: 'Co si dáš k večeři?' },
+  snack: { icon: 'snack-inactive', hint: 'Co si dáš ke svačině?' },
 }
 
 const titleId = useId()
 const rowStates = ref<Record<string, FoodItemState>>({})
 
-const config = computed(() => MEALS[props.meal])
-const heading = computed(() => props.title ?? config.value.title)
+const config = computed(() => MEAL_SECTIONS[props.meal])
+const heading = computed(() => props.title ?? MEAL_LABELS[props.meal])
 const rowState = (item: MealItem) => rowStates.value[String(item.id)] ?? 'default'
-const visibleItems = computed(() => props.items.filter((item) => rowState(item) !== 'deleted'))
-const totalKcal = computed(() => Math.round(visibleItems.value.reduce((sum, item) => sum + item.kcal, 0)))
+const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => sum + item.kcal, 0)))
 
 function setRowState(item: MealItem, state: FoodItemState) {
   // Only one row at a time reveals its delete button.
@@ -80,7 +75,7 @@ function setRowState(item: MealItem, state: FoodItemState) {
       @delete="emit('delete', item)"
       @edit="emit('edit', item)"
     />
-    <p v-if="visibleItems.length === 0" class="meal-section__empty text-body-sm">{{ emptyHint ?? config.hint }}</p>
+    <p v-if="items.length === 0" class="meal-section__empty text-body-sm">{{ emptyHint ?? config.hint }}</p>
     <button
       type="button"
       class="meal-section__add text-body-sm-semibold"
@@ -140,10 +135,5 @@ function setRowState(item: MealItem, state: FoodItemState) {
   background: var(--color-neutral-200);
   color: var(--color-primary-800);
   cursor: pointer;
-}
-
-.meal-section__add:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

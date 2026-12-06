@@ -17,7 +17,6 @@ export const SYMBOL_URLS: Record<BrandColor, string> = {
 }
 
 export const SYMBOL_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128] as const
-export type SymbolSize = (typeof SYMBOL_SIZES)[number]
 
 export interface WordmarkMetrics {
   /** Symbol edge length in px. */

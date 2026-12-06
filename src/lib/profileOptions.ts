@@ -37,3 +37,15 @@ export const SEXES: { value: Sex; label: string }[] = [
   { value: 'female', label: 'Žena' },
   { value: 'male', label: 'Muž' },
 ]
+
+const regionNames = new Intl.DisplayNames('cs', { type: 'region', fallback: 'none' })
+const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+
+/** Every ISO 3166 region the browser can name in Czech, sorted by name. */
+export const COUNTRIES: { value: string; label: string }[] = letters
+  .flatMap((first) => letters.flatMap((second) => {
+    const value = first + second
+    const label = regionNames.of(value)
+    return label ? [{ value, label }] : []
+  }))
+  .sort((a, b) => a.label.localeCompare(b.label, 'cs'))

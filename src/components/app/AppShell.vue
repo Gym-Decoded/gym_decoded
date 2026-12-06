@@ -1,51 +1,31 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onErrorCaptured, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter, type RouteMeta } from 'vue-router'
-import BottomNavbar, { bottomNavItems, type BottomNavTab } from '../navigation/BottomNavbar.vue'
-import DesktopSidebar, { type DesktopSection } from '../desktop/DesktopSidebar.vue'
+import { useRoute, useRouter } from 'vue-router'
+import BottomNavbar from '../navigation/BottomNavbar.vue'
+import DesktopSidebar from '../desktop/DesktopSidebar.vue'
 import AppButton from './AppButton.vue'
 import AppNotifications from './AppNotifications.vue'
+import { startPendingDeletions } from '../nutrition/pending-deletions'
 import { errorMessage } from '../../lib/errors'
 import { provideFriendRequests } from '../../lib/friend-requests'
 import { clearNotifications } from '../../lib/notifications'
 import { useSession } from '../../lib/session'
+import { BOTTOM_NAV_SECTIONS, SECTIONS, bottomNavSection, sidebarSection, type Section } from '../../router/sections'
 
 const route = useRoute()
 const router = useRouter()
 const { userId } = useSession()
 provideFriendRequests()
+startPendingDeletions()
 watch(userId, clearNotifications)
 
-export type AppSection = NonNullable<RouteMeta['section']>
-
-const SECTION_PATHS: Record<DesktopSection, string> = {
-  diary: '/denik',
-  workout: '/trenink',
-  statistics: '/statistiky',
-  community: '/komunita',
-  shop: '/obchod',
-  settings: '/nastaveni',
-}
-
-const section = computed<AppSection>(() => route.meta.section ?? 'diary')
-
-// Logging screens have no navigation item of their own; they open from the diary.
-const desktopSection = computed<DesktopSection>(() => (section.value === 'log' ? 'diary' : section.value))
-
-const mobileTab = computed<BottomNavTab>(() => {
-  const s = section.value
-  return s === 'log' || s === 'settings' ? 'diary' : s
-})
-
-// Navigates even when the item is already active, so e.g. the house always leads back to /denik.
-function openSection(value: DesktopSection) {
-  void router.push(SECTION_PATHS[value])
-}
+const section = computed<Section>(() => route.meta.section ?? 'diary')
 
 const pageTransition = ref('')
 watch(section, (next, previous) => {
-  const from = bottomNavItems.findIndex(({ id }) => id === previous)
-  const to = bottomNavItems.findIndex(({ id }) => id === next)
+  const order: readonly Section[] = BOTTOM_NAV_SECTIONS
+  const from = order.indexOf(previous)
+  const to = order.indexOf(next)
   const animate = from >= 0 && to >= 0 && window.matchMedia('(width < 1024px) and (prefers-reduced-motion: no-preference)').matches
   pageTransition.value = animate ? (to > from ? 'app-page-forward' : 'app-page-backward') : ''
 })
@@ -73,7 +53,7 @@ watch(
   () => (crash.value = null),
 )
 
-const online = ref(typeof navigator === 'undefined' ? true : navigator.onLine)
+const online = ref(navigator.onLine)
 const updateOnline = () => (online.value = navigator.onLine)
 onMounted(() => {
   window.addEventListener('online', updateOnline)
@@ -89,7 +69,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="app-shell" :class="{ 'app-shell--statistics': section === 'statistics' }">
     <a href="#main" class="app-shell__skip">Přeskočit na obsah</a>
-    <DesktopSidebar :model-value="desktopSection" :home-to="SECTION_PATHS.diary" class="app-shell__sidebar" @select="openSection" />
+    <DesktopSidebar :model-value="sidebarSection(section)" :home-to="SECTIONS.diary.path" class="app-shell__sidebar" />
     <div class="app-shell__content">
       <p v-if="!online" class="app-shell__offline text-body-sm" role="status">
         Jsi offline. Rozepsané údaje zůstanou zachované, uložit je půjde po obnovení připojení.
@@ -109,7 +89,7 @@ onBeforeUnmount(() => {
         </RouterView>
       </main>
     </div>
-    <BottomNavbar :model-value="mobileTab" class="app-shell__bottom" @select="openSection" />
+    <BottomNavbar :model-value="bottomNavSection(section)" class="app-shell__bottom" />
     <AppNotifications />
   </div>
 </template>

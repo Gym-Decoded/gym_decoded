@@ -20,6 +20,7 @@ Kong gateway (supabase.gymdecoded.com)
    ├── /auth/v1      GoTrue  – registrace, přihlášení, obnova hesla, změna e-mailu
    ├── /rest/v1      PostgREST – tabulky s RLS a RPC funkce (jediné datové API aplikace)
    ├── /storage/v1   Storage – avatars, meal-captures, complaint-photos (složka = id uživatele)
+   ├── /realtime/v1  Realtime – nové žádosti o přátelství (postgres_changes s RLS)
    └── /functions/v1 Edge Functions – zatím nenasazené (viz operations.md)
    ▼
 PostgreSQL 17 (jedna databáze): public (API), private (SECURITY DEFINER pomocníci), food_import (surový OFF, neexponovaný)
@@ -30,7 +31,8 @@ PostgreSQL 17 (jedna databáze): public (API), private (SECURITY DEFINER pomocn�
 - Všechna pravidla přístupu jsou v databázi (RLS, column grants, RPC). Přímé API požadavky mimo aplikaci tedy platí
   stejná omezení; ověřuje je `tests/integration` (vlastník / přítel / cizí účet / nepřihlášený).
 - Zápisy, které počítá server (nutriční snapshot, e1RM, stav tréninku, energie kardia, cena objednávky), jdou přes RPC; klient může
-  měnit jen povolené sloupce. Opakované požadavky nesou `client_request_id`, takže retry nezdvojí data.
+  měnit jen povolené sloupce. Opakované požadavky nesou `client_request_id`, takže retry nezdvojí data. RPC si nejdřív
+  vezme `private.lock_client_request`, takže souběžný retry počká na první požadavek a vrátí jeho výsledek.
 
 ### Ověřený stav produkce (read-only audit 2026-11-20)
 

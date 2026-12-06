@@ -1,13 +1,5 @@
-import { SHOP_PRODUCTS, type ShopColorId, type ShopProductId } from '../components/shop/shop'
 import type { CatalogProduct, OrderPayload } from './api/shop'
-
-export function isKnownProduct(slug: string): slug is ShopProductId {
-  return slug in SHOP_PRODUCTS
-}
-
-export function asColor(code: string | null | undefined): ShopColorId | undefined {
-  return (code ?? undefined) as ShopColorId | undefined
-}
+import { isEmail } from './validation'
 
 export function defaultColor(product: CatalogProduct) {
   return product.colors.find((c) => c.is_default) ?? product.colors[0] ?? null
@@ -35,7 +27,7 @@ export interface ContactFields {
 export function contactErrors(c: ContactFields) {
   return {
     full_name: c.full_name.trim().length < 2 ? 'Vyplň jméno a příjmení.' : null,
-    email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c.email.trim()) ? null : 'Zadej platný e-mail.',
+    email: isEmail(c.email.trim()) ? null : 'Zadej platný e-mail.',
     phone: !c.phone.trim() || /^\+?[0-9 ]{9,20}$/.test(c.phone.trim()) ? null : 'Telefon zadej číslicemi, např. +420 777 123 456.',
     street: c.street.trim().length < 2 ? 'Vyplň ulici a číslo popisné.' : null,
     city: c.city.trim().length < 2 ? 'Vyplň obec.' : null,

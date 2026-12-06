@@ -5,7 +5,7 @@ import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
-import { supabase } from '../../utils/supabase'
+import { verifyPassword } from '../../lib/api/auth'
 import { errorMessage } from '../../lib/errors'
 import { signOut, useSession } from '../../lib/session'
 import { deleteMyAccount, exportMyData } from '../../lib/api/settings'
@@ -63,12 +63,12 @@ async function remove() {
   deleteBusy.value = true
   try {
     // A fresh sign-in proves identity; the server accepts deletion only within 10 minutes of it.
-    const check = await supabase.auth.signInWithPassword({ email, password: password.value })
-    if (check.error || !check.data.session || check.data.session.user.id !== accountId) {
+    const session = await verifyPassword(email, password.value)
+    if (!session || session.user.id !== accountId) {
       deleteError.value = 'Heslo není správné.'
       return
     }
-    await deleteMyAccount(check.data.session.access_token)
+    await deleteMyAccount(session.access_token)
     dialogOpen.value = false
     if (userId.value === accountId) await signOut()
     if (!userId.value) await router.replace({ path: '/prihlaseni', query: { reason: 'deleted' } })

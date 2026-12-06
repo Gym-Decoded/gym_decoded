@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=230-508' },
   },
   globals: { backgrounds: { value: 'surface' } },
-  args: { onAccept: fn(), onDecline: fn() },
+  args: { name: 'Tereza Svobodová', subtitle: '@terezas • žádost před 2 hodinami', onAccept: fn(), onDecline: fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityRequestCard>
 

@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '@playwright/test'
-import { admin, expectAccessible, latestMail, login, readyUser, sql } from './helpers'
+import { admin, cleanUpAccount, expect, expectAccessible, latestMail, login, readyUser, sql, test } from './helpers'
 
 test.describe('account and onboarding (#3, #4, #7)', () => {
   test('private pages redirect to sign-in and unknown paths show 404', async ({ page }) => {
@@ -36,6 +35,7 @@ test.describe('account and onboarding (#3, #4, #7)', () => {
 
   test('registers, confirms the e-mail, finishes onboarding and keeps the session after reload', async ({ page }) => {
     const email = `e2e-${randomUUID().slice(0, 8)}@example.test`
+    cleanUpAccount(email)
     const password = `Heslo-${randomUUID().slice(0, 8)}`
 
     await page.goto('/registrace')
@@ -182,7 +182,7 @@ test.describe('navigation shell (#3, #34)', () => {
     await login(page, user)
     const nav = page.getByRole('navigation', { name: 'Hlavní navigace' }).filter({ visible: true })
     await expect(nav).toHaveCount(1)
-    await nav.getByRole('link', { name: 'Trénink' }).or(nav.getByRole('button', { name: 'Trénink' })).first().click()
+    await nav.getByRole('link', { name: 'Trénink' }).click()
     await expect(page).toHaveURL(/\/trenink/)
     await expect(page.getByRole('heading', { name: 'Trénink', level: 1 })).toBeVisible()
     if (!isMobile) await expect(nav.getByText('Nastavení')).toBeVisible()

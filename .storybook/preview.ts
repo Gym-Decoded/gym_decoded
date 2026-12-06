@@ -1,5 +1,11 @@
-import type { Preview } from '@storybook/vue3-vite'
+import { setup, type Preview } from '@storybook/vue3-vite'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import '../src/styles/index.css'
+
+// Components render real RouterLinks; stories navigate inside an in-memory router.
+setup((app) => {
+  app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }] }))
+})
 
 // Fontsource splits Poppins into unicode-range subsets that only load once a glyph is painted,
 // so Czech letters (latin-ext) could be measured in the fallback font. 
@@ -28,9 +34,6 @@ const preview: Preview = {
       },
     },
     a11y: {
-      // 'todo' - show a11y violations in the test UI only
-      // 'error' - fail CI on a11y violations
-      // 'off' - skip a11y checks entirely
       test: 'todo',
     },
   },

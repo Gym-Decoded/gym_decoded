@@ -4,14 +4,13 @@ import { useRoute, useRouter } from 'vue-router'
 import ShopProductIllustration from '../../components/shop/ShopProductIllustration.vue'
 import ShopColorChoice from '../../components/shop/ShopColorChoice.vue'
 import ShopSizePicker from '../../components/shop/ShopSizePicker.vue'
-import type { ShopColorId, ShopSize } from '../../components/shop/shop'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { czk } from '../../lib/format'
-import { asColor, defaultColor, isKnownProduct } from '../../lib/shop'
+import { defaultColor } from '../../lib/shop'
 import { addToCart, getCatalog } from '../../lib/api/shop'
 
 const route = useRoute()
@@ -20,20 +19,21 @@ const slug = computed(() => String(route.params.slug))
 
 const catalog = useLoader(getCatalog)
 void catalog.reload()
-const product = computed(() => catalog.data.value?.find((p) => p.slug === slug.value && isKnownProduct(p.slug)) ?? null)
+const product = computed(() => catalog.data.value?.find((p) => p.slug === slug.value) ?? null)
 
-const color = ref<ShopColorId | null>(asColor(typeof route.query.barva === 'string' ? route.query.barva : null) ?? null)
-const size = ref<ShopSize | null>(typeof route.query.velikost === 'string' ? (route.query.velikost as ShopSize) : null)
+const queryValue = (value: unknown) => (typeof value === 'string' ? value : null)
+const color = ref<string | null>(queryValue(route.query.barva))
+const size = ref<string | null>(queryValue(route.query.velikost))
 
 watch(product, (p) => {
   if (!p) return
-  if (!color.value || !p.colors.some((c) => c.code === color.value)) color.value = asColor(defaultColor(p)?.code) ?? null
+  if (!color.value || !p.colors.some((c) => c.code === color.value)) color.value = defaultColor(p)?.code ?? null
 })
 // Selection is kept in the URL so a reload or shared link restores it.
 watch([color, size], () => void router.replace({ query: { barva: color.value ?? undefined, velikost: size.value ?? undefined } }))
 
 const colorOption = computed(() => product.value?.colors.find((c) => c.code === color.value) ?? null)
-const sizes = computed(() => (colorOption.value?.variants ?? []).map((v) => v.size as ShopSize))
+const sizes = computed(() => (colorOption.value?.variants ?? []).map((v) => v.size))
 const hasSizes = computed(() => sizes.value.length > 1)
 const variant = computed(() => {
   const variants = colorOption.value?.variants ?? []
@@ -75,7 +75,11 @@ async function add() {
         <PageHeader :title="product.name" back="/obchod" back-label="Obchod" />
         <div class="grid-2">
           <div class="card product-image">
-            <ShopProductIllustration :product="product.slug as never" :color="color ?? undefined" :size="280" />
+            <ShopProductIllustration
+              :image="colorOption?.image_path ?? null"
+              :alt="colorOption ? `${product.name} – ${colorOption.label.toLowerCase()}` : product.name"
+              :size="280"
+            />
           </div>
           <section class="card">
             <p class="text-heading-xs-m">{{ czk(variant?.price_czk ?? product.price_czk) }}</p>
@@ -83,7 +87,7 @@ async function add() {
             <fieldset class="stack-sm plain">
               <legend class="text-body-sm-semibold">Barva: {{ colorOption?.label }}</legend>
               <div class="row">
-                <ShopColorChoice v-for="c in product.colors" :key="c.code" v-model="color" :color="asColor(c.code)" />
+                <ShopColorChoice v-for="c in product.colors" :key="c.code" v-model="color" :code="c.code" :label="c.label" :swatch="c.swatch" />
               </div>
             </fieldset>
             <ShopSizePicker v-if="hasSizes" v-model="size" label="Velikost" :sizes="sizes" />

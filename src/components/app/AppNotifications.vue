@@ -1,29 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
-import UserAvatar from './UserAvatar.vue'
-import { errorMessage } from '../../lib/errors'
-import { useFriendRequests } from '../../lib/friend-requests'
-import { dismissNotification, notifications, showNotification } from '../../lib/notifications'
-import { useSession } from '../../lib/session'
+import { useSwipeToDismiss } from './swipe-dismiss'
+import { dismissNotification, notifications } from '../../lib/notifications'
 
-const requests = useFriendRequests()
-const { userId } = useSession()
-const swipe = ref<{
-  noticeId: number
-  pointerId: number
-  element: HTMLElement
-  startX: number
-  startY: number
-  startTime: number
-  active: boolean
-  distance: number
-} | null>(null)
-let suppressClickFor: number | null = null
+const { swipe, onPointerDown, onPointerMove, onPointerEnd, onClick, release } = useSwipeToDismiss(dismissNotification)
 
 function beforeLeave(element: Element) {
   if (!(element instanceof HTMLElement)) return
-  if (swipe.value?.element === element) swipe.value = null
+  release(element)
   element.style.top = `${element.offsetTop}px`
   element.inert = true
   element.setAttribute('aria-hidden', 'true')
@@ -32,78 +16,6 @@ function beforeLeave(element: Element) {
 function runAction(id: number, action: () => void) {
   dismissNotification(id)
   action()
-}
-
-async function answer(id: number, requestId: number, accept: boolean) {
-  const account = userId.value
-  try {
-    const answered = await requests.respond(requestId, accept)
-    if (answered === undefined || userId.value !== account) return
-    dismissNotification(id)
-    if (answered) {
-      showNotification({ tone: 'success', title: accept ? 'Žádost o přátelství přijata' : 'Žádost o přátelství odmítnuta' })
-    }
-  } catch (error) {
-    if (userId.value !== account) return
-    showNotification({
-      tone: 'danger',
-      title: accept ? 'Žádost se nepodařilo přijmout' : 'Žádost se nepodařilo odmítnout',
-      detail: errorMessage(error),
-    })
-  }
-}
-
-function onPointerDown(event: PointerEvent, noticeId: number) {
-  if (swipe.value || !event.isPrimary || event.button !== 0) return
-  suppressClickFor = null
-  swipe.value = {
-    noticeId,
-    pointerId: event.pointerId,
-    element: event.currentTarget as HTMLElement,
-    startX: event.clientX,
-    startY: event.clientY,
-    startTime: performance.now(),
-    active: false,
-    distance: 0,
-  }
-}
-
-function onPointerMove(event: PointerEvent) {
-  const gesture = swipe.value
-  if (!gesture || gesture.pointerId !== event.pointerId || gesture.element !== event.currentTarget) return
-  const dy = gesture.startY - event.clientY
-  if (!gesture.active) {
-    const dx = Math.abs(event.clientX - gesture.startX)
-    if (Math.max(dx, Math.abs(dy)) < 8) return
-    if (dy <= dx) {
-      swipe.value = null
-      return
-    }
-    gesture.active = true
-    // Once a swipe starts, releasing over either request button must not click it.
-    gesture.element.setPointerCapture(event.pointerId)
-  }
-  gesture.distance = Math.max(0, dy)
-}
-
-function onPointerEnd(event: PointerEvent) {
-  const gesture = swipe.value
-  if (!gesture || gesture.pointerId !== event.pointerId || gesture.element !== event.currentTarget) return
-  if (event.type === 'pointerleave' && gesture.active) return
-  if (event.type === 'lostpointercapture' && event.target !== gesture.element) return
-  const velocity = gesture.distance / Math.max(1, performance.now() - gesture.startTime)
-  const dismiss = gesture.distance >= 36 || (gesture.distance >= 14 && velocity > 0.45)
-  if (gesture.active && event.type === 'pointerup') suppressClickFor = gesture.noticeId
-  swipe.value = null
-  if (event.type === 'pointerup' && dismiss) dismissNotification(gesture.noticeId)
-}
-
-function onClick(event: MouseEvent, noticeId: number) {
-  // Touch browsers can send a trailing click to the original button despite pointer capture.
-  if (suppressClickFor !== noticeId || event.detail === 0) return
-  suppressClickFor = null
-  event.preventDefault()
-  event.stopPropagation()
 }
 </script>
 
@@ -116,9 +28,9 @@ function onClick(event: MouseEvent, noticeId: number) {
         class="app-notifications__item"
         :class="[
           `app-notifications__item--${notice.tone}`,
-          { 'app-notifications__item--request': notice.friendRequest, 'app-notifications__item--swiping': swipe?.noticeId === notice.id && swipe.active },
+          { 'app-notifications__item--custom': 'component' in notice, 'app-notifications__item--swiping': swipe?.key === notice.id && swipe.active },
         ]"
-        :style="{ '--notice-swipe-y': swipe?.noticeId === notice.id ? `${-swipe.distance}px` : undefined }"
+        :style="{ '--notice-swipe-y': swipe?.key === notice.id ? `${-swipe.distance}px` : undefined }"
         @pointerdown="onPointerDown($event, notice.id)"
         @pointermove="onPointerMove"
         @pointerup="onPointerEnd"
@@ -129,36 +41,7 @@ function onClick(event: MouseEvent, noticeId: number) {
         @keydown.esc.stop="dismissNotification(notice.id)"
         @dragstart.prevent
       >
-        <template v-if="notice.friendRequest">
-          <p class="app-notifications__request-title text-body-xs-semibold">{{ notice.title }}</p>
-          <UserAvatar :src="notice.friendRequest.avatar_url" :name="notice.friendRequest.display_name.trim() || notice.friendRequest.username" :size="40" />
-          <div :id="`notice-sender-${notice.id}`" class="app-notifications__text app-notifications__identity">
-            <p class="text-body-sm-semibold">{{ notice.friendRequest.display_name.trim() || notice.friendRequest.username }}</p>
-            <p class="text-body-xs muted">@{{ notice.friendRequest.username }}</p>
-          </div>
-          <div class="app-notifications__responses" :aria-busy="requests.responding.has(notice.friendRequest.request_id)">
-            <button
-              type="button"
-              class="app-notifications__response app-notifications__response--accept"
-              aria-label="Přijmout žádost"
-              :aria-describedby="`notice-sender-${notice.id}`"
-              :disabled="requests.responding.has(notice.friendRequest.request_id)"
-              @click="answer(notice.id, notice.friendRequest.request_id, true)"
-            >
-              <AppIcon name="check-thin" :width="22" />
-            </button>
-            <button
-              type="button"
-              class="app-notifications__response app-notifications__response--decline"
-              aria-label="Odmítnout žádost"
-              :aria-describedby="`notice-sender-${notice.id}`"
-              :disabled="requests.responding.has(notice.friendRequest.request_id)"
-              @click="answer(notice.id, notice.friendRequest.request_id, false)"
-            >
-              <AppIcon name="close-20" :width="22" />
-            </button>
-          </div>
-        </template>
+        <component :is="notice.component" v-if="'component' in notice" v-bind="notice.props" :notice-id="notice.id" />
         <template v-else>
           <span class="app-notifications__icon" aria-hidden="true">
             <AppIcon v-if="notice.tone === 'success'" name="check-thin" :width="20" />
@@ -220,55 +103,9 @@ function onClick(event: MouseEvent, noticeId: number) {
   transition: none;
 }
 
-.app-notifications__item--request {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  row-gap: var(--space-sm);
+.app-notifications__item--custom {
+  display: block;
   padding: var(--space-md) 12px;
-}
-
-.app-notifications__request-title {
-  grid-column: 1 / -1;
-  color: var(--notice-accent);
-}
-
-.app-notifications__identity p {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-notifications__responses {
-  display: flex;
-  gap: var(--space-sm);
-}
-
-.app-notifications__response {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.app-notifications__response--accept {
-  border-color: #cbe7d6;
-  background: #e2f6eb;
-  color: #087348;
-}
-
-.app-notifications__response--decline {
-  border-color: #f0cbd0;
-  background: #fbe8ea;
-  color: var(--color-state-danger-strong);
-}
-
-.app-notifications__response:disabled {
-  opacity: .55;
-  cursor: wait;
 }
 
 .app-notifications__item--success {

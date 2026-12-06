@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import { ref } from 'vue'
 import ShopColorChoice from './ShopColorChoice.vue'
-import { SHOP_COLORS, SHOP_PRODUCTS, type ShopColorId } from './shop'
+import { sampleColor, sampleProduct } from './shop.fixtures'
 
 const meta = {
   title: 'Shop/ShopColorChoice',
@@ -11,11 +11,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=332-62' },
   },
-  argTypes: {
-    color: { control: 'select', options: Object.keys(SHOP_COLORS) },
-    modelValue: { control: 'select', options: Object.keys(SHOP_COLORS) },
-  },
-  args: { color: 'cerna', modelValue: 'cerna', 'onUpdate:modelValue': fn() },
+  args: { code: 'cerna', label: 'Černá', swatch: '#252a32', modelValue: 'cerna', 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 174px"><story /></div>' })],
 } satisfies Meta<typeof ShopColorChoice>
 
@@ -44,7 +40,7 @@ export const Selected: Story = {
 }
 
 export const NotSelected: Story = {
-  args: { color: 'ocelove-modra', modelValue: 'cerna' },
+  args: { ...sampleColor('tricko-core', 'ocelove-modra'), modelValue: 'cerna' },
   play: async ({ canvas, userEvent, args }) => {
     const choice = canvas.getByRole('button', { name: 'Ocelově modrá' })
     await expect(choice).toHaveAttribute('aria-pressed', 'false')
@@ -57,10 +53,10 @@ export const NotSelected: Story = {
 export const ProductColors: Story = {
   render: (args) => ({
     components: { ShopColorChoice },
-    setup: () => ({ args, variants: SHOP_PRODUCTS['tricko-core'].variants, color: ref<ShopColorId>('cerna') }),
+    setup: () => ({ args, colors: sampleProduct('tricko-core').colors, color: ref<string | null>('cerna') }),
     template: `
       <div role="group" aria-label="Barva" style="display: flex; gap: 13px; width: 361px;">
-        <ShopColorChoice v-for="variant in variants" :key="variant.color" :color="variant.color" v-model="color" />
+        <ShopColorChoice v-for="c in colors" :key="c.code" :code="c.code" :label="c.label" :swatch="c.swatch" v-model="color" />
       </div>
       <output data-testid="color">{{ color }}</output>`,
   }),
