@@ -116,7 +116,9 @@ The Supabase schema (migrations, RLS, RPCs), Edge Functions and the Open Food Fa
   moving average, Brzycki e1RM), shop validation.
 - **Integration** (`tests/integration`) – real Supabase API with throw-away accounts: sharing privacy for owner /
   friend / stranger / anonymous (#28), diary, hydration, targets, weight, workouts, e1RM, recovery, reminders in local
-  time, consent, export and account deletion, shop orders and the OFF import pipeline on a fixture.
+  time, consent, export and account deletion, shop orders and the OFF import pipeline on a fixture. Behaviour tests
+  call the app's API modules bound to a test user's client (e.g. `createDiaryApi(user.client)`); access-rule checks
+  send raw `rpc` / `from` requests, as any non-app client would.
 - **E2E** (`e2e`) – registration with e-mail confirmation (Mailpit), onboarding, food / drink / weight logging,
   workout session, navigation on desktop and mobile, axe checks; every flow is re-checked after a page reload.
 

@@ -24,7 +24,7 @@ export const ICON_SIZES = {
   drag: [14, 22],
   droplet: [16, 22],
   dumbbell: [37, 22],
-  'dumbbell-inactive': [36, 22],
+  'dumbbell-inactive': [37, 22],
   ellipsis: [22, 5],
   fire: [18, 22],
   google: [22, 22],

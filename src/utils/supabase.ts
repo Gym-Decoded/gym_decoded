@@ -1,8 +1,11 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database'
 import { getSessionStorageKey, supabaseKey, supabaseUrl } from './supabase-config'
 
 export { supabaseConfigured } from './supabase-config'
+
+/** Typed client the API modules are built on: the browser client in the app, a per-user client in integration tests. */
+export type Client = SupabaseClient<Database>
 
 const REQUEST_TIMEOUT_MS = 15_000
 
