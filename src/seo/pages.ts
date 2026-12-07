@@ -99,3 +99,47 @@ export const features: Feature[] = [
 ]
 
 export const indexablePages = [home, ...features, about]
+
+/** File names in src/assets/icons that the public pages inline. */
+export type PublicIcon = 'barcode' | 'magnifying' | 'droplet' | 'fire' | 'dumbbell' | 'star' | 'scale' | 'chart' | 'check'
+
+export const steps: { heading: string; text: string }[] = [
+  { heading: 'Nastav si cíle', text: 'Zadej denní cíle pro energii, bílkoviny, sacharidy a tuky.' },
+  { heading: 'Zapisuj jídlo a tréninky', text: 'Jídlo najdeš v katalogu nebo podle čárového kódu, trénink si sestavíš z cviků a při cvičení zapisuješ série.' },
+  { heading: 'Sleduj pokrok', text: 'V historii a statistikách porovnáš své záznamy v čase.' },
+]
+
+export const highlights: { icon: PublicIcon; heading: string; text: string }[] = [
+  { icon: 'barcode', heading: 'Čárový kód', text: 'Potravinu načteš přímo z obalu.' },
+  { icon: 'magnifying', heading: 'České a slovenské potraviny', text: 'Katalog vychází z produktů prodávaných u nás.' },
+  { icon: 'droplet', heading: 'Pitný režim', text: 'Zapiš si vodu během celého dne.' },
+  { icon: 'fire', heading: 'Pohybová aktivita', text: 'Zaznamenej i pohyb mimo posilovnu.' },
+  { icon: 'dumbbell', heading: 'Časovač odpočinku', text: 'Pohlídá pauzu mezi sériemi.' },
+  { icon: 'star', heading: 'Oblíbené tréninky', text: 'Nejpoužívanější sestavy máš po ruce.' },
+  { icon: 'scale', heading: 'Hmotnost', text: 'Měření i trend v jednom grafu.' },
+  { icon: 'chart', heading: 'Odhad maxima (e1RM)', text: 'Spočítaný ze zátěže a počtu opakování.' },
+]
+
+export const faq: { question: string; answer: string; link?: { href: string; label: string } }[] = [
+  {
+    question: 'Je registrace zdarma?',
+    answer: 'Ano. Účet si vytvoříš zdarma a hned můžeš zapisovat jídlo i tréninky.',
+  },
+  {
+    question: 'Musím si něco instalovat?',
+    answer: 'Ne. Gym Decoded je webová aplikace, otevřeš ji v prohlížeči na mobilu i počítači.',
+  },
+  {
+    question: 'Odkud pocházejí údaje o potravinách?',
+    answer: 'Katalog vychází z databáze Open Food Facts s výběrem produktů prodávaných v Česku a na Slovensku. Obecné potraviny čerpají také z referenční tabulky Ciqual.',
+    link: { href: `${paths.about}#zdroje`, label: 'Zdroje nutričních dat' },
+  },
+  {
+    question: 'Co když potravinu v katalogu nenajdu?',
+    answer: 'Přidej si vlastní potravinu. Vlastní potraviny jsou soukromé a nikam se nepublikují.',
+  },
+  {
+    question: 'Můžu sledovat i kardio?',
+    answer: 'Ano. U kardia zaznamenáš čas a podle cviku třeba vzdálenost nebo rychlost.',
+  },
+]

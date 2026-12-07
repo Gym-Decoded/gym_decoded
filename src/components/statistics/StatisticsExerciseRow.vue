@@ -20,9 +20,9 @@ async function toggleFavorite(event: MouseEvent) {
 </script>
 
 <template>
-  <tr class="exercise-row text-body-md-semibold" @click="emit('open')">
+  <tr class="exercise-row text-body-md-semibold">
     <th scope="row">
-      <button type="button" class="exercise-row__open" @click.stop="emit('open')">{{ name }}</button>
+      <button type="button" class="exercise-row__open" @click="emit('open')">{{ name }}</button>
     </th>
     <td>{{ kg(lastLoadKg) }}</td>
     <td>{{ num(lastReps) }}</td>
@@ -33,7 +33,7 @@ async function toggleFavorite(event: MouseEvent) {
         :aria-label="`Oblíbený cvik ${name}`"
         :aria-pressed="favorite"
         :aria-disabled="favoritePending || undefined"
-        @click.stop="toggleFavorite"
+        @click="toggleFavorite"
       >
         <AppIcon :name="favorite ? 'star' : 'star-inactive'" />
       </button>
@@ -43,9 +43,9 @@ async function toggleFavorite(event: MouseEvent) {
 
 <style scoped>
 .exercise-row {
+  position: relative;
   height: 62px;
   color: var(--color-black-800);
-  cursor: pointer;
 }
 
 .exercise-row > * {
@@ -75,7 +75,16 @@ async function toggleFavorite(event: MouseEvent) {
   overflow-wrap: anywhere;
 }
 
+/* Stretches the open button's hit area over the whole row. */
+.exercise-row__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 .exercise-row__favorite {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;

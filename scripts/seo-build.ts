@@ -7,8 +7,16 @@ import { about, features, home, indexablePages } from '../src/seo/pages.ts'
 import { escapeHtml, renderAbout, renderFeature, renderHome, renderNotFound } from './public-pages.ts'
 
 const appFile = 'app.html'
-const homeSessionEntry = '/src/seo/home-session.ts'
+const homeEntry = '/src/seo/home.ts'
 const notFound = renderNotFound()
+// Static pages have no Vite CSS pipeline, so the app's tokens and Poppins files are published next to site.css.
+const publicAssets = new Map<string, { source: string; type: string }>([
+  ['seo/tokens.css', { source: 'src/styles/tokens.css', type: 'text/css' }],
+  ...['latin-400', 'latin-600', 'latin-ext-400', 'latin-ext-600'].map((variant) => {
+    const file = `poppins-${variant}-normal.woff2`
+    return [`seo/fonts/${file}`, { source: `node_modules/@fontsource/poppins/files/${file}`, type: 'font/woff2' }] as const
+  }),
+])
 const publicFiles = new Map(indexablePages.map(({ path }) => [
   path,
   path === '/' ? 'index.html' : `${path.slice(1)}.html`,
@@ -108,11 +116,11 @@ function redirect(response: ServerResponse, location: string) {
 
 export function seoBuild(origin?: string): Plugin {
   const featurePages = new Map<string, string>(features.map((feature) => [feature.path, renderFeature(feature, origin)]))
-  const devHome = renderHome(homeSessionEntry)
+  const devHome = renderHome(homeEntry)
   const readSources = (root: string) => readFileSync(resolve(root, 'src/seo/about-sources.html'), 'utf8')
   let projectRoot: string
   let building: boolean
-  let homeSessionRef: string
+  let homeRef: string
 
   return {
     name: 'gym-decoded-seo',
@@ -122,7 +130,7 @@ export function seoBuild(origin?: string): Plugin {
     },
     buildStart() {
       if (building) {
-        homeSessionRef = this.emitFile({ type: 'chunk', id: resolve(projectRoot, '.' + homeSessionEntry), name: 'home-session' })
+        homeRef = this.emitFile({ type: 'chunk', id: resolve(projectRoot, '.' + homeEntry), name: 'home' })
       }
     },
     generateBundle: {
@@ -133,12 +141,15 @@ export function seoBuild(origin?: string): Plugin {
 
         const shell = String(index.source)
         this.emitFile({ type: 'asset', fileName: appFile, source: shell })
-        index.source = renderHome('/' + this.getFileName(homeSessionRef), origin)
+        index.source = renderHome('/' + this.getFileName(homeRef), origin)
         for (const [path, page] of featurePages) {
           this.emitFile({ type: 'asset', fileName: publicFiles.get(path)!, source: page })
         }
         this.emitFile({ type: 'asset', fileName: publicFiles.get(about.path)!, source: renderAbout(shell, readSources(projectRoot), origin) })
         this.emitFile({ type: 'asset', fileName: '404.html', source: notFound })
+        for (const [fileName, { source }] of publicAssets) {
+          this.emitFile({ type: 'asset', fileName, source: readFileSync(resolve(projectRoot, source)) })
+        }
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: robots(origin) })
         this.emitFile({ type: 'asset', fileName: 'seo-nginx.conf', source: nginxRoutes() })
         this.emitFile({ type: 'asset', fileName: '.htaccess', source: apacheRoutes() })
@@ -155,6 +166,11 @@ export function seoBuild(origin?: string): Plugin {
         const page = featurePages.get(pathname)
         if (page) return send(request, response, page)
         if (pathname === '/robots.txt') return send(request, response, robots(), 'text/plain')
+        const asset = publicAssets.get(pathname.slice(1))
+        if (asset) {
+          response.writeHead(200, { 'Content-Type': asset.type, 'Cache-Control': 'no-cache' })
+          return response.end(request.method === 'HEAD' ? undefined : readFileSync(resolve(projectRoot, asset.source)))
+        }
         if (pathname !== about.path) return next()
 
         const shell = readFileSync(resolve(projectRoot, 'index.html'), 'utf8')
