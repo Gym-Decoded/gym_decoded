@@ -1,44 +1,31 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import ShopProductIllustration from './ShopProductIllustration.vue'
-import {
-  SHOP_COLORS,
-  SHOP_PRODUCTS,
-  formatPrice,
-  shopProductVariant,
-  type ShopColorId,
-  type ShopProductId,
-  type ShopSize,
-} from './shop'
+import { czk } from '../../lib/format'
 
-const props = withDefaults(
-  defineProps<{
-    product?: ShopProductId
-    color?: ShopColorId
-    size?: ShopSize
-    quantity?: number
+defineProps<{
+    name: string
+    /** Catalogue image path of the chosen colour. */
+    image: string | null
+    colorLabel: string
+    size: string
+    quantity: number
     /** Line price in whole crowns. */
-    price?: number
-  }>(),
-  { product: 'tricko-core', color: undefined, size: 'M', quantity: 1, price: 649 },
-)
+    price: number
+}>()
 
 defineEmits<{ remove: [] }>()
-
-const name = computed(() => SHOP_PRODUCTS[props.product].name)
-const colorLabel = computed(() => SHOP_COLORS[shopProductVariant(props.product, props.color).color].label)
 </script>
 
 <template>
   <article class="shop-cart-item" :aria-label="name">
-    <ShopProductIllustration class="shop-cart-item__illustration" :product="product" :color="color" :size="76" decorative />
+    <ShopProductIllustration class="shop-cart-item__illustration" :image="image" :size="76" />
     <div class="shop-cart-item__info">
       <p class="shop-cart-item__name text-body-sm-semibold">{{ name }}</p>
       <p class="shop-cart-item__detail text-body-xs">{{ colorLabel }} · {{ quantity }} ks</p>
       <p class="shop-cart-item__detail shop-cart-item__size text-body-xs">Velikost {{ size }}</p>
     </div>
     <div class="shop-cart-item__side">
-      <p class="shop-cart-item__price text-body-sm-semibold">{{ formatPrice(price) }}</p>
+      <p class="shop-cart-item__price text-body-sm-semibold">{{ czk(price) }}</p>
       <button
         type="button"
         class="shop-cart-item__remove text-body-sm-semibold"
@@ -103,10 +90,5 @@ const colorLabel = computed(() => SHOP_COLORS[shopProductVariant(props.product, 
   color: var(--color-black-800);
   text-align: right;
   cursor: pointer;
-}
-
-.shop-cart-item__remove:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

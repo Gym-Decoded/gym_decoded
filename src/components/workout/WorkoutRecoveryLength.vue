@@ -95,11 +95,6 @@ function change(delta: 1 | -1) {
   opacity: 0.5;
 }
 
-.workout-recovery-length__step:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .workout-recovery-length__value {
   flex: 1 1 0;
   min-width: 0;

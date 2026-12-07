@@ -2,8 +2,8 @@ import { supabase, type Client } from '../../utils/supabase'
 import type { Database, Tables } from '../../types/database'
 import { unwrap } from '../errors'
 import { insertOnce } from './writes'
+import type { MealType } from '../nutrition'
 
-export type MealType = Database['public']['Enums']['meal_type']
 export type FoodKind = Database['public']['Enums']['food_kind']
 export type LogSource = Database['public']['Enums']['log_source']
 export type Food = Tables<'foods'>
@@ -11,14 +11,6 @@ export type FoodPortion = Tables<'food_portions'>
 export type WeightEntry = Tables<'weight_entries'>
 export type ActivityEntry = Tables<'activity_entries'>
 export type Nutrient = Tables<'nutrients'>
-
-export const MEAL_ORDER: MealType[] = ['breakfast', 'lunch', 'dinner', 'snack']
-export const MEAL_NAMES: Record<MealType, string> = {
-  breakfast: 'Snídaně',
-  lunch: 'Oběd',
-  dinner: 'Večeře',
-  snack: 'Svačiny',
-}
 
 export interface DiaryEntryItem {
   type: 'entry'
@@ -137,7 +129,7 @@ export interface ActivityInput {
 /** Diary, catalogue, custom foods, weight, activity and nutrition statistics for the user signed in on `client`. */
 export function createDiaryApi(client: Client) {
   async function getDiaryDay(day: string): Promise<DiaryDayData> {
-    return unwrap(await client.rpc('get_diary_day', { p_day: day })) as unknown as DiaryDayData
+    return unwrap(await client.rpc('get_diary_day', { p_day: day }))
   }
 
   async function getDiaryCalendar(from: string, to: string) {
@@ -147,7 +139,7 @@ export function createDiaryApi(client: Client) {
   async function searchFoods(query: string, kind: FoodKind | null, offset: number, signal?: AbortSignal): Promise<Food[]> {
     let request = client.rpc('search_foods', { p_query: query, p_kind: kind ?? undefined, p_limit: SEARCH_PAGE, p_offset: offset })
     if (signal) request = request.abortSignal(signal)
-    return unwrap(await request) ?? []
+    return unwrap(await request)
   }
 
   async function searchFoodsByBarcode(code: string, signal?: AbortSignal): Promise<BarcodeFood[]> {
@@ -163,7 +155,7 @@ export function createDiaryApi(client: Client) {
       .order('popularity', { ascending: false })
       .order('id')
     if (signal) request = request.abortSignal(signal)
-    const rows = unwrap(await request) ?? []
+    const rows = unwrap(await request)
 
     // Keep the same priorities as the catalogue's single-result barcode lookup.
     return rows.sort((a, b) =>
@@ -192,7 +184,7 @@ export function createDiaryApi(client: Client) {
   }
 
   async function getFrequentFoods(kind: FoodKind | null) {
-    return unwrap(await client.rpc('get_frequent_foods', { p_kind: kind ?? undefined, p_limit: 8 })) ?? []
+    return unwrap(await client.rpc('get_frequent_foods', { p_kind: kind ?? undefined, p_limit: 8 }))
   }
 
   async function logFood(requestId: string, input: LogFoodInput) {
@@ -287,7 +279,7 @@ export function createDiaryApi(client: Client) {
   }
 
   async function getWeightSeries(from: string | null, to: string | null) {
-    return unwrap(await client.rpc('get_weight_series', { p_from: from ?? undefined, p_to: to ?? undefined })) ?? []
+    return unwrap(await client.rpc('get_weight_series', { p_from: from ?? undefined, p_to: to ?? undefined }))
   }
 
   async function getActivity(id: number) {
@@ -308,7 +300,7 @@ export function createDiaryApi(client: Client) {
 
   // Statistics (#24)
   async function getNutritionStats(from: string, to: string) {
-    return unwrap(await client.rpc('get_nutrition_stats', { p_from: from, p_to: to })) ?? []
+    return unwrap(await client.rpc('get_nutrition_stats', { p_from: from, p_to: to }))
   }
 
   return {
@@ -371,9 +363,3 @@ export const {
   deleteActivity,
   getNutritionStats,
 } = createDiaryApi(supabase)
-
-/** Nutrient values for an amount of a catalogue food (stored per 100 g/ml). Unknown stays null. */
-export function scaleNutrient(per100: Record<string, number> | null | undefined, code: string, amount: number): number | null {
-  const value = per100?.[code]
-  return typeof value === 'number' ? (value * amount) / 100 : null
-}

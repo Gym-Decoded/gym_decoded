@@ -3,12 +3,11 @@ import { ref, watchEffect } from 'vue'
 import WorkoutRecoveryLength from '../../components/workout/WorkoutRecoveryLength.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
-import { loadProfile, useSession } from '../../lib/session'
+import { updateProfile, useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { recoveryLengthLabel } from '../../lib/recovery'
-import { updateProfileDetails } from '../../lib/api/settings'
 
-const { userId, details } = useSession()
+const { details } = useSession()
 const days = ref(3)
 let filled = false
 watchEffect(() => {
@@ -26,8 +25,7 @@ async function save() {
   saved.value = false
   busy.value = true
   try {
-    await updateProfileDetails(userId.value!, { default_recovery_hours: days.value * 24 })
-    await loadProfile(true)
+    await updateProfile({ details: { default_recovery_hours: days.value * 24 } })
     saved.value = true
   } catch (e) {
     error.value = errorMessage(e, 'Nastavení se nepodařilo uložit.')

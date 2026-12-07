@@ -1,15 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import {
-  dayNumberToIso,
-  formatDate,
-  formatDayMonth,
-  formatKg,
-  formatNumber,
-  isoToDayNumber,
-  type ChartPoint,
-} from './statistics'
-import { SAMPLE_BODYWEIGHT_POINTS } from './statisticsSamples'
+import { addDays, diffDays, formatDate, formatDayMonth } from '../../lib/dates'
+import { kg, num } from '../../lib/format'
+import type { ChartPoint } from './statistics'
 
 type Metric = 'bodyweight' | 'e1rm'
 
@@ -18,7 +11,7 @@ const props = withDefaults(
     /** Body weight in kg, or Brzycki e1RM of a specific exercise. */
     metric?: Metric
     /** Daily records (best set per day for e1RM). Order does not matter. */
-    points?: ChartPoint[]
+    points: ChartPoint[]
     /** `desktop` uses the desktop surface/radius tokens (Figma 650 px variant). */
     layout?: 'mobile' | 'desktop'
     /** Explicit Y scale; when omitted a "nice" 4-interval scale is derived from the data. */
@@ -33,7 +26,6 @@ const props = withDefaults(
   }>(),
   {
     metric: 'bodyweight',
-    points: () => SAMPLE_BODYWEIGHT_POINTS,
     layout: 'mobile',
     yMin: undefined,
     yMax: undefined,
@@ -69,13 +61,15 @@ const INTERVALS = 4
 const NICE_FACTORS = [1, 2, 2.5, 5]
 
 const round = (value: number) => Number(value.toFixed(10))
+const EPOCH = '1970-01-01'
+const dayNumber = (iso: string) => diffDays(iso, EPOCH)
 
 const copy = computed(() => COPY[props.metric])
 
 const sorted = computed(() =>
   props.points
     .filter((p) => Number.isFinite(p.value))
-    .map((p) => ({ ...p, day: isoToDayNumber(p.date) }))
+    .map((p) => ({ ...p, day: dayNumber(p.date) }))
     .sort((a, b) => a.day - b.day),
 )
 
@@ -120,7 +114,7 @@ const yTicks = computed(() => {
   const count = Math.max(1, Math.round((max - min) / step)) + 1
   return Array.from({ length: count }, (_, i) => {
     const value = round(max - i * step)
-    return { top: toTop(value), label: hasData.value ? formatNumber(value) : '—' }
+    return { top: toTop(value), label: hasData.value ? num(value) : '—' }
   })
 })
 
@@ -128,8 +122,8 @@ const xDomain = computed(() => {
   const fromIso = props.dateFrom ?? sorted.value[0]?.date
   const toIso = props.dateTo ?? latest.value?.date
   if (!fromIso || !toIso) return null
-  const from = isoToDayNumber(fromIso)
-  const to = isoToDayNumber(toIso)
+  const from = dayNumber(fromIso)
+  const to = dayNumber(toIso)
   // A malformed date must not take the whole screen down with it.
   if (!Number.isFinite(from) || !Number.isFinite(to)) return null
   return { from, to }
@@ -146,10 +140,10 @@ const xTicks = computed(() => {
   const domain = xDomain.value
   if (!domain) return []
   const span = domain.to - domain.from
-  if (span <= 0) return [{ fraction: 0.5, label: formatDayMonth(dayNumberToIso(domain.from)) }]
+  if (span <= 0) return [{ fraction: 0.5, label: formatDayMonth(addDays(EPOCH, domain.from)) }]
   return Array.from({ length: INTERVALS }, (_, i) => {
     const day = domain.from + Math.round((span * i) / (INTERVALS - 1))
-    return { fraction: xFraction(day), label: formatDayMonth(dayNumberToIso(day)) }
+    return { fraction: xFraction(day), label: formatDayMonth(addDays(EPOCH, day)) }
   })
 })
 
@@ -164,7 +158,7 @@ const plotted = computed(() =>
 
 const polylinePoints = computed(() => plotted.value.map((p) => `${p.x},${p.y}`).join(' '))
 
-const latestLabel = computed(() => formatKg(latest.value?.value))
+const latestLabel = computed(() => kg(latest.value?.value))
 
 const ariaLabel = computed(() => {
   const first = sorted.value[0]

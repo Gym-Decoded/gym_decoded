@@ -8,19 +8,16 @@ const state = defineModel<FoodItemState>('state', { default: 'default' })
 
 withDefaults(
   defineProps<{
-    foodName?: string
+    foodName: string
     imageUrl?: string | null
-    portion?: string
-    kcal?: number
+    portion: string
+    kcal: number
     deleteLabel?: string
     /** Shows an "Upravit" action next to "Smazat" when the row is opened. */
     editLabel?: string
     detailTo?: RouteLocationRaw
   }>(),
   {
-    foodName: 'Ovesná kaše',
-    portion: '1 porce · 250 g',
-    kcal: 320,
     deleteLabel: 'Smazat',
     editLabel: undefined,
   },
@@ -54,8 +51,8 @@ function onClickCapture(event: MouseEvent) {
 }
 
 function remove() {
+  state.value = 'default'
   emit('delete')
-  state.value = 'deleted'
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -79,9 +76,7 @@ function onPointerUp(event: PointerEvent) {
 </script>
 
 <template>
-  <div v-if="state === 'deleted'" class="food-item-row food-item-row--deleted" aria-hidden="true" />
   <div
-    v-else
     class="food-item-row"
     :class="`food-item-row--${state}`"
     @pointerdown="onPointerDown"
@@ -148,11 +143,6 @@ function onPointerUp(event: PointerEvent) {
 
 .food-item-row--swipe {
   background: var(--color-neutral-200);
-}
-
-.food-item-row--deleted {
-  height: 24px;
-  padding: 0;
 }
 
 .food-item-row__main {
@@ -242,11 +232,6 @@ function onPointerUp(event: PointerEvent) {
 
 .food-item-row__action--secondary {
   background: var(--color-primary-main);
-}
-
-.food-item-row__main:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .food-item-row__action:focus-visible {

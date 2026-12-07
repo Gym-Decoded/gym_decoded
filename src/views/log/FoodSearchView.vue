@@ -8,26 +8,26 @@ import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
-import { isIsoDate } from '../../lib/dates'
+import { formatDate } from '../../lib/dates'
+import { MEAL_LABELS } from '../../lib/nutrition'
+import { diaryRoute, logRoute, useLoggingContext } from '../../lib/logging-route'
 import { num } from '../../lib/format'
 import { useLoader } from '../../lib/mutation'
 import {
-  MEAL_NAMES,
   SEARCH_PAGE,
   getFrequentFoods,
   getFoodImages,
   listMyFoods,
   searchFoods,
   type Food,
-  type MealType,
 } from '../../lib/api/diary'
 
 const route = useRoute()
 const router = useRouter()
 const { today, userId } = useSession()
 
-const day = computed(() => (isIsoDate(route.query.den) ? route.query.den : today()))
-const meal = computed<MealType>(() => (['breakfast', 'lunch', 'dinner', 'snack'] as const).find((m) => m === route.query.cast) ?? 'snack')
+const { day, meal: requestedMeal } = useLoggingContext()
+const meal = computed(() => requestedMeal.value ?? 'snack')
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 
 const results = shallowRef<Food[]>([])
@@ -86,8 +86,8 @@ watch(frequent.data, () => void frequentImages.reload())
 void frequent.reload()
 void myFoods.reload()
 
-function detailLink(foodId: number, extra: Record<string, string> = {}) {
-  return { path: `/zapis/potravina/${foodId}`, query: { den: day.value, cast: meal.value, ...extra } }
+function detailLink(foodId: number, extra: Record<string, string | undefined> = {}) {
+  return logRoute(`/zapis/potravina/${foodId}`, day.value, meal.value, extra)
 }
 
 function per100(food: Food): string {
@@ -98,8 +98,8 @@ function per100(food: Food): string {
 
 <template>
   <div class="stack">
-    <PageHeader title="Přidat do deníku" :back="`/denik${day === today() ? '' : `?den=${day}`}`" back-label="Deník">
-      <p class="muted text-body-sm">{{ MEAL_NAMES[meal] }} · {{ day === today() ? 'dnes' : day.split('-').reverse().join('. ') }}</p>
+    <PageHeader title="Přidat do deníku" :back="diaryRoute(day, today())" back-label="Deník">
+      <p class="muted text-body-sm">{{ MEAL_LABELS[meal] }} · {{ day === today() ? 'dnes' : formatDate(day) }}</p>
     </PageHeader>
 
     <div class="stack-sm">
@@ -128,7 +128,7 @@ function per100(food: Food): string {
         @retry="runSearch()"
       >
         <template #empty>
-          <AppButton variant="secondary" :to="`/zapis/vlastni-potravina?den=${day}&cast=${meal}&nazev=${encodeURIComponent(query.trim())}`">Vytvořit vlastní potravinu</AppButton>
+          <AppButton variant="secondary" :to="logRoute('/zapis/vlastni-potravina', day, meal, { nazev: query.trim() })">Vytvořit vlastní potravinu</AppButton>
         </template>
         <ul class="list-reset">
           <li v-for="food in results" :key="food.id" class="list-row">
@@ -157,7 +157,7 @@ function per100(food: Food): string {
           <ul class="list-reset">
             <li v-for="f in frequent.data.value" :key="f.food_id" class="list-row">
               <RouterLink
-                :to="detailLink(f.food_id, { mnozstvi: String(f.last_quantity), porce: String(f.last_servings), ...(f.last_portion_id ? { porceId: String(f.last_portion_id) } : {}) })"
+                :to="detailLink(f.food_id, { mnozstvi: String(f.last_quantity), porce: String(f.last_servings), porceId: f.last_portion_id ? String(f.last_portion_id) : undefined })"
                 class="food-result"
               >
                 <FoodImage :src="frequentImages.data.value?.get(f.food_id)" :size="48" />
@@ -175,7 +175,7 @@ function per100(food: Food): string {
       <section class="card" aria-labelledby="my-foods-title">
         <div class="row-between">
           <h2 id="my-foods-title" class="text-body-md-semibold">Moje potraviny</h2>
-          <AppButton variant="text" :to="`/zapis/vlastni-potravina?den=${day}&cast=${meal}`">+ Vytvořit</AppButton>
+          <AppButton variant="text" :to="logRoute('/zapis/vlastni-potravina', day, meal)">+ Vytvořit</AppButton>
         </div>
         <PageState :loading="myFoods.loading.value" :error="myFoods.error.value" :empty="!myFoods.data.value?.length" empty-title="Žádné vlastní potraviny" @retry="myFoods.reload">
           <ul class="list-reset">
@@ -192,7 +192,7 @@ function per100(food: Food): string {
       <FoodImageCredit v-if="frequentImages.data.value?.size || myFoods.data.value?.some((food) => food.image_url)" />
 
       <div class="row">
-        <AppButton variant="secondary" :to="`/zapis/kod?den=${day}&cast=${meal}`">Naskenovat čárový kód</AppButton>
+        <AppButton variant="secondary" :to="logRoute('/zapis/kod', day, meal)">Naskenovat čárový kód</AppButton>
       </div>
     </template>
   </div>

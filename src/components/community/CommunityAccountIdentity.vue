@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import UserAvatar from '../app/UserAvatar.vue'
 
-withDefaults(
-  defineProps<{
-    name?: string
-    handle?: string
-    initials?: string
-    avatarUrl?: string | null
-  }>(),
-  { name: 'Nela Březová', handle: '@nelabrezova', initials: 'NB' },
-)
+defineProps<{
+  name: string
+  handle: string
+  avatarUrl?: string | null
+}>()
 </script>
 
 <template>
   <div class="community-account-identity">
-    <UserAvatar :src="avatarUrl" :initials="initials" :size="44" />
+    <UserAvatar :src="avatarUrl" :name="name" :size="44" />
     <div class="community-account-identity__account">
       <p class="community-account-identity__name text-body-md-semibold">{{ name }}</p>
       <p class="community-account-identity__handle text-body-xs">{{ handle }}</p>

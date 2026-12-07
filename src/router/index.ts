@@ -1,7 +1,9 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { paths } from './paths'
+import { SECTIONS, type Section } from './sections'
 import AppShell from '../components/app/AppShell.vue'
 import { initSession, loadProfile, useSession } from '../lib/session'
+import { safeRedirect } from '../lib/redirect'
 import { updatePageHead } from '../seo/document'
 
 declare module 'vue-router' {
@@ -12,13 +14,13 @@ declare module 'vue-router' {
     guestOnly?: boolean
     /** Signed-in route that must work before onboarding is finished. */
     allowIncomplete?: boolean
-    section?: 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'shop' | 'settings'
+    section?: Section
     title?: string
   }
 }
 
 const appRoutes: RouteRecordRaw[] = [
-  { path: '', redirect: '/denik' },
+  { path: '', redirect: SECTIONS.diary.path },
   { path: paths.diary, component: () => import('../views/diary/DiaryView.vue'), meta: { section: 'diary', title: 'Deník' } },
   { path: paths.log, component: () => import('../views/log/LogMenuView.vue'), meta: { section: 'log', title: 'Zápis' } },
   { path: paths.logFood, component: () => import('../views/log/FoodSearchView.vue'), meta: { section: 'log', title: 'Přidat do deníku' } },
@@ -100,10 +102,7 @@ router.beforeEach(async (to) => {
     // Network problems surface on the page itself; never block navigation here.
   }
 
-  if (to.meta.guestOnly) {
-    const redirect = typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/') ? to.query.redirect : '/denik'
-    return redirect
-  }
+  if (to.meta.guestOnly) return safeRedirect(to.query.redirect)
   if (!to.meta.public && !to.meta.allowIncomplete && !onboarded.value) {
     return { path: '/uvod', query: to.fullPath === '/denik' ? {} : { redirect: to.fullPath } }
   }

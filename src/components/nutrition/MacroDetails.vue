@@ -2,13 +2,14 @@
 import { computed, useId, useTemplateRef } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import NutrientBar from './NutrientBar.vue'
-import { isOverGoalThreshold, type Macro, type MacroDetailGroup, type MacroDetailItem } from './types'
+import { isOverGoalThreshold, type MacroDetailGroup, type MacroDetailItem } from './types'
+import type { Macro } from '../../lib/nutrition'
 
 const expanded = defineModel<boolean>('expanded', { default: false })
 
 const props = withDefaults(
   defineProps<{
-    groups?: MacroDetailGroup[]
+    groups: MacroDetailGroup[]
     showLabel?: string
     hideLabel?: string
     notice?: string
@@ -20,34 +21,6 @@ const props = withDefaults(
     columns?: readonly Macro[]
   }>(),
   {
-    groups: () => [
-      {
-        macro: 'protein',
-        title: 'Bílkoviny',
-        items: [
-          { label: 'Živočišné bílkoviny', current: 32, goal: 100 },
-          { label: 'Rostlinné bílkoviny', current: 19, goal: 59 },
-        ],
-      },
-      {
-        macro: 'carb',
-        title: 'Sacharidy',
-        items: [
-          { label: 'Cukry', current: 24, goal: 50 },
-          { label: 'Vláknina', current: 12, goal: 30 },
-          { label: 'Škroby', current: 86, goal: 200 },
-        ],
-      },
-      {
-        macro: 'fat',
-        title: 'Tuky',
-        items: [
-          { label: 'Nasycené mastné kyseliny', current: 6, goal: 20 },
-          { label: 'Mononenasycené tuky', current: 10, goal: 35 },
-          { label: 'Polynenasycené tuky', current: 6, goal: 25 },
-        ],
-      },
-    ],
     showLabel: 'Podrobnosti maker',
     hideLabel: 'Skrýt podrobnosti',
     notice: 'U některých potravin nevedeme rozšiřující údaje. Podrobné součty proto mohou být neúplné. Berte to prosím v potaz.',
@@ -173,11 +146,6 @@ function detailAmount({ current, goal }: MacroDetailItem) {
   background: transparent;
   color: var(--color-primary-800);
   cursor: pointer;
-}
-
-.macro-details__toggle:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .macro-details__arrow {

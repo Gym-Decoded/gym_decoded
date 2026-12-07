@@ -7,9 +7,10 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import SaveStatus from '../../components/app/SaveStatus.vue'
 import { useSession } from '../../lib/session'
-import { useMutation } from '../../lib/mutation'
+import { useAction, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { isIsoDate } from '../../lib/dates'
+import { diaryRoute, useLoggingContext } from '../../lib/logging-route'
 import { parseDecimal } from '../../lib/format'
 import { deleteActivity, getActivity, saveActivity } from '../../lib/api/diary'
 
@@ -22,7 +23,7 @@ const editId = computed(() => (route.params.id ? Number(route.params.id) : null)
 
 const form = reactive({
   type: 'Chůze',
-  date: isIsoDate(route.query.den) ? route.query.den : today(),
+  date: useLoggingContext().day.value,
   duration: '30',
   energy: '',
   note: '',
@@ -30,7 +31,6 @@ const form = reactive({
 const submitted = ref(false)
 const loading = ref(false)
 const loadError = ref<string | null>(null)
-const deleteBusy = ref(false)
 
 async function load() {
   if (!editId.value) return
@@ -63,35 +63,25 @@ const errors = computed(() => {
   }
 })
 
-const save = useMutation((requestId: string) =>
-  saveActivity(requestId, editId.value, {
+const save = useMutation(saveActivity)
+
+async function submit() {
+  submitted.value = true
+  if (Object.values(errors.value).some(Boolean)) return
+  const saved = await save.run(editId.value, {
     logged_on: form.date,
     activity_type: form.type.trim(),
     duration_minutes: Number(parseDecimal(form.duration)),
     energy_kcal: form.energy.trim() ? parseDecimal(form.energy) : null,
     note: form.note.trim() || null,
-  }),
-)
-
-async function submit() {
-  submitted.value = true
-  if (Object.values(errors.value).some(Boolean)) return
-  const saved = await save.run()
-  if (saved) await router.push({ path: '/denik', query: form.date === today() ? {} : { den: form.date } })
+  })
+  if (saved) await router.push(diaryRoute(form.date, today()))
 }
 
-async function remove() {
-  if (!editId.value) return
-  deleteBusy.value = true
-  try {
-    await deleteActivity(editId.value)
-    await router.push({ path: '/denik', query: { den: form.date } })
-  } catch (e) {
-    loadError.value = errorMessage(e)
-  } finally {
-    deleteBusy.value = false
-  }
-}
+const remove = useAction(async (id: number) => {
+  await deleteActivity(id)
+  await router.push(diaryRoute(form.date, today()))
+}, 'Aktivitu se nepodařilo smazat.')
 </script>
 
 <template>
@@ -119,8 +109,9 @@ async function remove() {
         <AppField v-model="form.note" label="Poznámka" multiline :maxlength="500" />
         <div class="form-actions">
           <AppButton type="submit" :busy="save.state.value === 'pending'">Uložit</AppButton>
-          <AppButton v-if="editId" variant="secondary" :busy="deleteBusy" @click="remove">Smazat</AppButton>
+          <AppButton v-if="editId" variant="secondary" :busy="remove.busy.value" @click="remove.run(editId)">Smazat</AppButton>
         </div>
+        <p v-if="remove.error.value" class="danger-text text-body-sm" role="alert">{{ remove.error.value }}</p>
         <SaveStatus :state="save.state.value" :error="save.error.value" @retry="submit" />
       </form>
     </PageState>

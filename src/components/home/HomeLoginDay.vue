@@ -4,14 +4,14 @@ import AppIcon from '../base/AppIcon.vue'
 withDefaults(
   defineProps<{
     /** Short weekday name (Po, Út, St…). */
-    label?: string
-    loggedIn?: boolean
+    label: string
+    loggedIn: boolean
     /** Highlights the current day. */
     today?: boolean
     /** Marks the day currently shown in the diary. */
     selected?: boolean
   }>(),
-  { label: 'Po', loggedIn: true, today: false, selected: false },
+  { today: false, selected: false },
 )
 </script>
 

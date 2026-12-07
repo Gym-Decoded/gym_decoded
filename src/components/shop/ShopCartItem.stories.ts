@@ -2,13 +2,14 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import { ref } from 'vue'
 import ShopCartItem from './ShopCartItem.vue'
-import { SHOP_COLORS, SHOP_PRODUCT_IDS, SHOP_SIZES, type ShopColorId, type ShopProductId, type ShopSize } from './shop'
+import { SHOP_SIZES } from './shop'
 
 interface CartLine {
   id: number
-  product: ShopProductId
-  color: ShopColorId
-  size: ShopSize
+  name: string
+  image: string
+  colorLabel: string
+  size: string
   price: number
 }
 
@@ -23,11 +24,9 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=302-45' },
   },
   argTypes: {
-    product: { control: 'select', options: SHOP_PRODUCT_IDS },
-    color: { control: 'select', options: Object.keys(SHOP_COLORS) },
     size: { control: 'inline-radio', options: SHOP_SIZES },
   },
-  args: { product: 'tricko-core', color: 'cerna', size: 'M', quantity: 1, price: 649, onRemove: fn() },
+  args: { name: 'Tričko Core', image: 'shop/tricko-core.svg', colorLabel: 'Černá', size: 'M', quantity: 1, price: 649, onRemove: fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof ShopCartItem>
 
@@ -70,13 +69,13 @@ export const Default: Story = {
 }
 
 export const ColorAndQuantity: Story = {
-  args: { product: 'sortky-sprint', color: 'vinova', size: 'XL', quantity: 2, price: 1598 },
+  args: { name: 'Šortky Sprint', image: 'shop/sortky-sprint-vinova.svg', colorLabel: 'Vínová', size: 'XL', quantity: 2, price: 1598 },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('article', { name: 'Šortky Sprint' })).toBeVisible()
     await expect(canvas.getByText('Vínová · 2 ks')).toBeVisible()
     await expect(canvas.getByText('Velikost XL')).toBeVisible()
     await expect(canvas.getByText('1 598 Kč')).toBeVisible()
-    await expect(canvasElement.querySelector('img')).toHaveAttribute('data-color', 'vinova')
+    await expect(canvasElement.querySelector('img')).toHaveAttribute('data-image', 'shop/sortky-sprint-vinova.svg')
   },
 }
 
@@ -85,8 +84,8 @@ export const RemoveFromCart: Story = {
     components: { ShopCartItem },
     setup: () => {
       const items = ref<CartLine[]>([
-        { id: 1, product: 'tricko-core', color: 'cerna', size: 'M', price: 649 },
-        { id: 2, product: 'ksiltovka-club', color: 'tmave-modra', size: 'S', price: 449 },
+        { id: 1, name: 'Tričko Core', image: 'shop/tricko-core.svg', colorLabel: 'Černá', size: 'M', price: 649 },
+        { id: 2, name: 'Kšiltovka Club', image: 'shop/ksiltovka-club-tmave-modra.svg', colorLabel: 'Tmavě modrá', size: 'S', price: 449 },
       ])
       const remove = (id: number) => {
         items.value = items.value.filter((item) => item.id !== id)
@@ -98,8 +97,9 @@ export const RemoveFromCart: Story = {
         <ShopCartItem
           v-for="item in items"
           :key="item.id"
-          :product="item.product"
-          :color="item.color"
+          :name="item.name"
+          :image="item.image"
+          :color-label="item.colorLabel"
           :size="item.size"
           :price="item.price"
           @remove="remove(item.id)"

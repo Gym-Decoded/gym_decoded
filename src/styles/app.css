@@ -94,13 +94,6 @@
   text-underline-offset: 3px;
 }
 
-.link-button:focus-visible,
-.chip:focus-visible,
-.select:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
@@ -227,8 +220,25 @@
 }
 
 .auth-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   color: var(--color-neutral-muted);
   text-align: center;
+}
+
+.auth-or::before,
+.auth-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-neutral-main);
+}
+
+.auth-badge {
+  align-self: center;
+  border-radius: 20px;
+  box-shadow: 0 14px 30px -14px rgb(1 103 238 / 60%);
 }
 
 .auth-footer {

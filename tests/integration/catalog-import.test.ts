@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import pg from 'pg'
+import { DB_URL } from '../stack'
 import { createUser, deleteUser, must, type TestUser } from './env'
 
-const DB_URL = process.env.SUPABASE_TEST_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const root = new URL('../../supabase/', import.meta.url)
 const script = readFileSync(new URL('scripts/catalog_import.sql', root), 'utf8')
 const fixture = readFileSync(new URL('tests/fixtures/off_raw_sample.jsonl', root), 'utf8')

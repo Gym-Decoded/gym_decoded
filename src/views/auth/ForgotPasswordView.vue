@@ -5,8 +5,9 @@ import AuthButton from '../../components/auth/AuthButton.vue'
 import AuthHeader from '../../components/auth/AuthHeader.vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import AuthStatusIcon from '../../components/auth/AuthStatusIcon.vue'
-import { supabase } from '../../utils/supabase'
+import { requestPasswordReset } from '../../lib/api/auth'
 import { errorMessage, isNetworkError } from '../../lib/errors'
+import { isEmail } from '../../lib/validation'
 
 const email = ref('')
 const busy = ref(false)
@@ -21,19 +22,21 @@ async function send(): Promise<boolean> {
     error.value = 'Nejdřív doplň e-mail svého účtu.'
     return false
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
+  if (!isEmail(address)) {
     error.value = 'Zadej platný e-mail.'
     return false
   }
   busy.value = true
-  const { error: e } = await supabase.auth.resetPasswordForEmail(address, {
-    redirectTo: `${window.location.origin}/nove-heslo`,
-  })
-  busy.value = false
-  // Only transport errors are shown; unknown addresses get the same neutral confirmation.
-  if (e && (isNetworkError(e) || e.status === 429)) {
-    error.value = errorMessage(e)
-    return false
+  try {
+    await requestPasswordReset(address, '/nove-heslo')
+  } catch (e) {
+    // Only transport errors are shown; unknown addresses get the same neutral confirmation.
+    if (isNetworkError(e) || (e as { status?: number }).status === 429) {
+      error.value = errorMessage(e)
+      return false
+    }
+  } finally {
+    busy.value = false
   }
   return true
 }

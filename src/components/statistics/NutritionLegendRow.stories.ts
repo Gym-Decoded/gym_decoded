@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=148-1771' },
   },
   argTypes: {
-    type: { control: 'select', options: ['breakfast', 'lunch', 'dinner', 'protein', 'carbs', 'fats'] },
+    type: { control: 'select', options: ['breakfast', 'lunch', 'dinner', 'snack', 'protein', 'carbs', 'fat'] },
   },
   decorators: [() => ({ template: '<div style="width: 329px"><story /></div>' })],
 } satisfies Meta<typeof NutritionLegendRow>
@@ -65,7 +65,7 @@ export const Carbs: Story = {
 
 /** Type=Tuky */
 export const Fats: Story = {
-  args: { type: 'fats', value: '69 g / den' },
+  args: { type: 'fat', value: '69 g / den' },
   play: legendPlay('Tuky', '69 g / den', 'rgb(109, 12, 142)'),
 }
 

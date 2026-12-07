@@ -1,5 +1,4 @@
-import { expect, test } from '@playwright/test'
-import { login, readyUser } from './helpers'
+import { expect, login, readyUser, test } from './helpers'
 
 test('shows an invite QR code and opens the camera only when requested', async ({ page }) => {
   const user = await readyUser('qr-camera-e2e')

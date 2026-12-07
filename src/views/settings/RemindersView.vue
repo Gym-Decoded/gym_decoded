@@ -7,13 +7,14 @@ import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { useSession } from '../../lib/session'
 import { PUSH_ENABLED } from '../../lib/config'
+import { MEAL_LABELS, type MealType } from '../../lib/nutrition'
 import { getReminders, updateReminder, type Reminder } from '../../lib/api/settings'
 
 const { timeZone } = useSession()
 
-const MEAL_LABELS: Record<string, string> = { breakfast: 'Snídaně', lunch: 'Oběd', dinner: 'Večeře', snack: 'Svačina' }
 const KIND_ORDER = ['meal', 'water', 'workout', 'daily_check']
-const MEAL_ORDER = ['breakfast', 'lunch', 'snack', 'dinner']
+// Meal reminders follow the time of day, so the afternoon snack comes before dinner.
+const MEAL_ORDER: (MealType | null)[] = ['breakfast', 'lunch', 'snack', 'dinner']
 const WEEKDAYS = [
   { value: 1, label: 'Po' },
   { value: 2, label: 'Út' },
@@ -25,7 +26,7 @@ const WEEKDAYS = [
 ]
 
 function title(r: Reminder): string {
-  if (r.kind === 'meal') return `Jídlo – ${MEAL_LABELS[r.meal ?? ''] ?? ''}`
+  if (r.kind === 'meal') return r.meal ? `Jídlo – ${MEAL_LABELS[r.meal]}` : 'Jídlo'
   if (r.kind === 'water') return 'Pitný režim'
   if (r.kind === 'workout') return 'Trénink'
   return 'Denní kontrola zápisu'
@@ -36,7 +37,7 @@ const hhmm = (t: string) => t.slice(0, 5)
 const reminders = useLoader(async () => {
   const rows = await getReminders()
   return rows.sort(
-    (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || MEAL_ORDER.indexOf(a.meal ?? '') - MEAL_ORDER.indexOf(b.meal ?? ''),
+    (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal),
   )
 })
 void reminders.reload()

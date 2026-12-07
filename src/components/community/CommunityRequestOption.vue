@@ -4,12 +4,12 @@ import CommunityNotificationBadge from './CommunityNotificationBadge.vue'
 /** A `role="option"` row; place it inside a `role="listbox"` (see CommunityRequestSwitcher). */
 withDefaults(
   defineProps<{
-    label?: string
+    label: string
     /** Number of requests; the badge is hidden when 0. */
-    count?: number
+    count: number
     selected?: boolean
   }>(),
-  { label: 'Přijaté', count: 2, selected: false },
+  { selected: false },
 )
 
 const emit = defineEmits<{ select: [] }>()

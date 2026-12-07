@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { SHOP_COLORS, type ShopColorId } from './shop'
 
-const props = withDefaults(
-  defineProps<{
-    /** The colour this choice stands for; it is selected when it equals `v-model`. */
-    color?: ShopColorId
-  }>(),
-  { color: 'cerna' },
-)
+const props = defineProps<{
+  /** The colour code this choice stands for; it is selected when it equals `v-model`. */
+  code: string
+  label: string
+  /** CSS colour of the swatch. */
+  swatch: string
+}>()
 
-const model = defineModel<ShopColorId | null>({ default: 'cerna' })
+const model = defineModel<string | null>({ default: null })
 
-const selected = computed(() => model.value === props.color)
+const selected = computed(() => model.value === props.code)
 </script>
 
 <template>
@@ -21,10 +20,10 @@ const selected = computed(() => model.value === props.color)
     class="shop-color-choice text-body-sm-semibold"
     :class="{ 'shop-color-choice--selected': selected }"
     :aria-pressed="selected"
-    @click="model = color"
+    @click="model = code"
   >
-    <span class="shop-color-choice__swatch" :style="{ background: SHOP_COLORS[color].swatch }" aria-hidden="true" />
-    <span class="shop-color-choice__label">{{ SHOP_COLORS[color].label }}</span>
+    <span class="shop-color-choice__swatch" :style="{ background: swatch }" aria-hidden="true" />
+    <span class="shop-color-choice__label">{{ label }}</span>
   </button>
 </template>
 
@@ -47,11 +46,6 @@ const selected = computed(() => model.value === props.color)
 /* The 2 px selection frame is drawn inside the box so the content does not move. */
 .shop-color-choice--selected {
   box-shadow: inset 0 0 0 2px var(--color-black-800);
-}
-
-.shop-color-choice:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .shop-color-choice__swatch {

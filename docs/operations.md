@@ -16,8 +16,9 @@ které v repozitáři nejsou; zbytek je ověřený v lokálním/CI prostředí.
 | `VITE_AUTH_APPLE` | `true` až po zapnutí Apple v Supabase Auth (#6); do té doby se tlačítko z Figmy nezobrazuje |
 | `VITE_VAPID_PUBLIC_KEY` | až po nasazení `send-reminders` (#43) |
 
-Vzor je v [`.env.example`](../.env.example). Testy nikdy nepoužívají produkci: integrační testy odmítnou běžet proti
-jiné než lokální adrese (`tests/integration/env.ts`), E2E build dostává lokální URL přes proměnné procesu.
+Vzor je v [`.env.example`](../.env.example). Testy nikdy nepoužívají produkci: integrační i E2E testy berou adresy
+z [`tests/stack.ts`](../tests/stack.ts), který odmítne jinou než lokální adresu. E2E build dostává stejnou URL přes
+proměnné procesu a účty vytvořené E2E testy se po doběhnutí workeru mažou.
 
 ## 2. Nasazení
 

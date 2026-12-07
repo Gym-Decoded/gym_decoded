@@ -10,7 +10,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=396-1828' },
   },
   globals: { backgrounds: { value: 'surface' } },
-  args: { onCancel: fn() },
+  args: { name: 'Nela Březová', handle: '@nelabrezova', onCancel: fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunitySentRequest>
 

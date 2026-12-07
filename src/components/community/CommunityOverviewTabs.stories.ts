@@ -11,7 +11,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1804' },
   },
   argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests'] } },
-  args: { modelValue: 'friends', 'onUpdate:modelValue': fn() },
+  args: { modelValue: 'friends', requestCount: 2, 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityOverviewTabs>
 

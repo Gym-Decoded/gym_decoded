@@ -173,10 +173,4 @@ function pick(day: string) {
 .month-calendar__day--selected::after {
   background: var(--color-white);
 }
-
-.month-calendar__nav:focus-visible,
-.month-calendar__day:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
 </style>

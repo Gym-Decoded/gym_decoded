@@ -12,24 +12,18 @@ import { useLoader, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
 import { readUserItem, writeUserItem } from '../../lib/storage'
-import { createCustomFood, deleteCustomFood, getFood, getNutrients, updateCustomFood, type FoodKind } from '../../lib/api/diary'
+import { logRoute, useLoggingContext } from '../../lib/logging-route'
+import { KEY_NUTRIENTS } from '../../lib/nutrition'
+import { createCustomFood, deleteCustomFood, getFood, getNutrients, updateCustomFood, type CustomFoodInput, type FoodKind } from '../../lib/api/diary'
 
 const route = useRoute()
 const router = useRouter()
 const { userId } = useSession()
+const loggingContext = useLoggingContext()
 
 const editId = computed(() => (route.params.id ? Number(route.params.id) : null))
-const FIELDS = [
-  { code: 'energy-kcal', label: 'Energie', unit: 'kcal', required: true },
-  { code: 'proteins', label: 'Bílkoviny', unit: 'g' },
-  { code: 'carbohydrates', label: 'Sacharidy', unit: 'g' },
-  { code: 'sugars', label: 'z toho cukry', unit: 'g' },
-  { code: 'fat', label: 'Tuky', unit: 'g' },
-  { code: 'saturated-fat', label: 'z toho nasycené', unit: 'g' },
-  { code: 'fiber', label: 'Vláknina', unit: 'g' },
-  { code: 'salt', label: 'Sůl', unit: 'g' },
-] as const
-const primaryCodes = new Set<string>(FIELDS.map((field) => field.code))
+const primaryCodes = new Set<string>(KEY_NUTRIENTS.map((field) => field.code))
+const isRequired = (code: string) => code === 'energy-kcal'
 
 interface Form {
   name: string
@@ -46,7 +40,7 @@ const form = reactive<Form>({
   kind: 'food',
   base_unit: 'g',
   barcode: typeof route.query.kod === 'string' ? route.query.kod : '',
-  values: Object.fromEntries(FIELDS.map((f) => [f.code, ''])),
+  values: Object.fromEntries(KEY_NUTRIENTS.map((f) => [f.code, ''])),
 })
 const loading = ref(false)
 const loadError = ref<string | null>(null)
@@ -111,10 +105,10 @@ const errors = computed(() => {
   const out: Record<string, string | null> = {}
   out.name = form.name.trim().length < 1 ? 'Zadej název.' : null
   out.barcode = form.barcode && !/^\d{6,14}$/.test(form.barcode) ? 'Kód musí mít 6–14 číslic.' : null
-  for (const f of FIELDS) {
+  for (const f of KEY_NUTRIENTS) {
     const raw = form.values[f.code] ?? ''
     if (!raw.trim()) {
-      out[f.code] = 'required' in f && f.required ? 'Energie je povinná.' : null
+      out[f.code] = isRequired(f.code) ? 'Energie je povinná.' : null
       continue
     }
     const v = parseDecimal(raw)
@@ -146,8 +140,8 @@ function payload() {
   }
 }
 
-const save = useMutation(async (requestId: string) =>
-  editId.value ? updateCustomFood(editId.value, payload()) : createCustomFood(requestId, payload()),
+const save = useMutation(async (requestId: string, input: CustomFoodInput) =>
+  editId.value ? updateCustomFood(editId.value, input) : createCustomFood(requestId, input),
 )
 
 async function submit() {
@@ -159,10 +153,10 @@ async function submit() {
     }
     return
   }
-  const food = await save.run()
+  const food = await save.run(payload())
   if (!food) return
   writeUserItem(userId.value ?? undefined, draftKey, null)
-  await router.push({ path: `/zapis/potravina/${food.id}`, query: { den: route.query.den, cast: route.query.cast } })
+  await router.push(logRoute(`/zapis/potravina/${food.id}`, loggingContext.day.value, loggingContext.meal.value))
 }
 
 async function remove() {
@@ -200,13 +194,13 @@ async function remove() {
         <fieldset class="grid-2 nutrients">
           <legend class="text-body-sm-semibold">Nutriční hodnoty na 100 {{ form.base_unit }}</legend>
           <AppField
-            v-for="f in FIELDS"
+            v-for="f in KEY_NUTRIENTS"
             :key="f.code"
             v-model="form.values[f.code]"
             :label="f.label"
             inputmode="decimal"
             :suffix="f.unit"
-            :required="'required' in f && f.required"
+            :required="isRequired(f.code)"
             :error="submitted ? errors[f.code] : null"
           />
         </fieldset>

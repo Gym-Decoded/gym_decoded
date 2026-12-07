@@ -11,7 +11,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=33-426' },
   },
   argTypes: {
-    state: { control: 'inline-radio', options: ['default', 'swipe', 'deleted'] },
+    state: { control: 'inline-radio', options: ['default', 'swipe'] },
   },
   args: {
     foodName: 'Ovesná kaše',
@@ -64,17 +64,7 @@ export const Swipe: Story = {
     )
     await userEvent.click(remove)
     await expect(args.onDelete).toHaveBeenCalledOnce()
-    await expect(args['onUpdate:state']).toHaveBeenCalledWith('deleted')
-  },
-}
-
-export const Deleted: Story = {
-  args: { state: 'deleted' },
-  play: async ({ canvas, canvasElement }) => {
-    await expect(canvas.queryByRole('button')).toBeNull()
-    await expect(canvas.queryByText('Ovesná kaše')).toBeNull()
-    const placeholder = canvasElement.querySelector<HTMLElement>('.food-item-row--deleted')!
-    await expect(placeholder.getBoundingClientRect().height).toBe(24)
+    await expect(args['onUpdate:state']).toHaveBeenCalledWith('default')
   },
 }
 
@@ -90,8 +80,8 @@ export const RevealAndDelete: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /^Ovesná kaše/ }))
     await userEvent.click(canvas.getByRole('button', { name: 'Smazat Ovesná kaše' }))
     await expect(args.onDelete).toHaveBeenCalledOnce()
-    await expect(canvas.getByTestId('state')).toHaveTextContent('deleted')
-    await expect(canvas.queryByText('Ovesná kaše')).toBeNull()
+    // The parent removes the row; the row itself only closes its actions.
+    await expect(canvas.getByTestId('state')).toHaveTextContent('default')
   },
 }
 

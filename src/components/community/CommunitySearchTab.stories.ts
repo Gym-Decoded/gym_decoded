@@ -53,7 +53,7 @@ export const Active: Story = {
   },
 }
 
-/** The 36px variant used by CommunityOverviewTabs and CommunityRequestTabs. */
+/** The 36px variant used by CommunityOverviewTabs. */
 export const Small: Story = {
   args: { label: 'Přátelé', active: true, size: 'sm' },
   play: async ({ canvas }) => {

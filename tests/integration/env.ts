@@ -1,28 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import pg from 'pg'
-import type { Database } from '../../src/types/database'
+import type { AppDatabase } from '../../src/types/app-database'
+import { API_URL, DB_URL, PUBLISHABLE_KEY, SECRET_KEY } from '../stack'
 
-// Defaults are the fixed, public development keys of the Supabase CLI stack (`npx supabase start`).
-export const API_URL = process.env.SUPABASE_TEST_URL ?? 'http://127.0.0.1:54321'
-const PUBLISHABLE_KEY = process.env.SUPABASE_TEST_PUBLISHABLE_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH'
-const SECRET_KEY = process.env.SUPABASE_TEST_SECRET_KEY ?? 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'
-const DB_URL = process.env.SUPABASE_TEST_DB_URL ?? 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-
-// These suites create users, orders and deletions. They must never touch production personal data.
-const isLocal = (url: string) => /^(https?|postgresql):\/\/([^@/]*@)?(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)
-if ((!isLocal(API_URL) || !isLocal(DB_URL)) && process.env.SUPABASE_TEST_ALLOW_REMOTE !== 'isolated-test-project') {
-  throw new Error(`Integration tests mutate data and only run against a local stack (got ${API_URL}).`)
-}
-
-export type Client = SupabaseClient<Database>
+export type Client = SupabaseClient<AppDatabase>
 
 const options = { auth: { persistSession: false, autoRefreshToken: false } }
 
-export const admin: Client = createClient<Database>(API_URL, SECRET_KEY, options)
+export const admin: Client = createClient<AppDatabase>(API_URL, SECRET_KEY, options)
 
 export function anonClient(): Client {
-  return createClient<Database>(API_URL, PUBLISHABLE_KEY, options)
+  return createClient<AppDatabase>(API_URL, PUBLISHABLE_KEY, options)
+}
+
+/** Sends a fixed access token, e.g. one whose session has been revoked since it was issued. */
+export function tokenClient(accessToken: string): Client {
+  return createClient<AppDatabase>(API_URL, PUBLISHABLE_KEY, { ...options, accessToken: async () => accessToken })
 }
 
 export interface TestUser {
@@ -53,7 +47,7 @@ export async function befriend(a: TestUser, b: TestUser) {
   if (sent.error) throw sent.error
   const requests = await b.client.rpc('get_friend_requests')
   if (requests.error) throw requests.error
-  const received = (requests.data as unknown as { received: { request_id: number; user_id: string }[] }).received
+  const received = requests.data?.received ?? []
   const request = received.find((r) => r.user_id === a.id)
   if (!request) throw new Error('friend request not delivered')
   const accepted = await b.client.rpc('respond_friend_request', { p_request_id: request.request_id, p_accept: true })

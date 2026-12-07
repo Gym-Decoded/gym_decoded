@@ -93,7 +93,7 @@ serve(async (req) => {
   for (const message of messages ?? []) {
     let failure: string | null = null
     try {
-      const { subject, html } = render(message.kind, message.payload)
+      const { subject, html } = render(message.kind, message.payload as Payload)
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
@@ -110,7 +110,7 @@ serve(async (req) => {
     } catch (e) {
       failure = e instanceof Error ? e.message : String(e)
     }
-    await admin.rpc('complete_email_outbox', { p_id: message.id, p_error: failure })
+    await admin.rpc('complete_email_outbox', { p_id: message.id, p_error: failure ?? undefined })
   }
 
   return json({ claimed: messages?.length ?? 0, sent })

@@ -1,12 +1,11 @@
 import { computed, ref, shallowRef } from 'vue'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { supabase } from '../utils/supabase'
-import type { Tables } from '../types/database'
+import { getProfileRows, redeemReferralCode, saveProfile, type Profile, type ProfileDetails, type ProfilePatch, type ProfileRows } from './api/settings'
 import { todayIn } from './dates'
 import { clearUserStorage } from './storage'
 
-export type Profile = Tables<'profiles'>
-export type ProfileDetails = Tables<'profile_details'>
+export type { Profile, ProfileDetails }
 
 export interface ActivitySummary {
   today: string
@@ -22,6 +21,7 @@ const profileUserId = ref<string | null>(null)
 const activity = ref<ActivitySummary | null>(null)
 const lastEvent = ref<AuthChangeEvent | null>(null)
 const resetListeners = new Set<() => void>()
+const signOutListeners = new Set<() => Promise<void>>()
 
 let initPromise: Promise<void> | null = null
 let profilePromise: Promise<void> | null = null
@@ -40,6 +40,12 @@ function resetUserState(previousUserId?: string) {
 export function onUserReset(listener: () => void): () => void {
   resetListeners.add(listener)
   return () => resetListeners.delete(listener)
+}
+
+/** Register writes that must still reach the server with the user's token when they sign out. */
+export function onBeforeSignOut(listener: () => Promise<void>): () => void {
+  signOutListeners.add(listener)
+  return () => signOutListeners.delete(listener)
 }
 
 export function initSession(): Promise<void> {
@@ -62,15 +68,10 @@ export async function loadProfile(force = false): Promise<void> {
   if (!force && profileUserId.value === userId && profile.value) return
   if (!force && profilePromise) return profilePromise
   profilePromise = (async () => {
-    const [p, d] = await Promise.all([
-      supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
-      supabase.from('profile_details').select('*').eq('user_id', userId).maybeSingle(),
-    ])
-    if (p.error) throw p.error
-    if (d.error) throw d.error
+    const rows = await getProfileRows(userId)
     if (session.value?.user.id !== userId) return
-    profile.value = p.data
-    details.value = d.data
+    profile.value = rows.profile
+    details.value = rows.details
     profileUserId.value = userId
   })()
   try {
@@ -80,6 +81,34 @@ export async function loadProfile(force = false): Promise<void> {
   }
 }
 
+/**
+ * Runs a write that returns updated profile rows and stores them, unless the account changed meanwhile.
+ * Screens write the profile only through this, so the cached rows always match the server.
+ */
+export async function applyProfileWrite(write: () => Promise<Partial<ProfileRows>>): Promise<void> {
+  const userId = session.value?.user.id
+  if (!userId) return
+  const rows = await write()
+  if (session.value?.user.id !== userId) return
+  if (rows.profile) profile.value = rows.profile
+  if (rows.details) details.value = rows.details
+}
+
+export function updateProfile(patch: ProfilePatch): Promise<void> {
+  return applyProfileWrite(() => saveProfile(patch))
+}
+
+/** Redeems a referral code; a lost response counts as applied when the profile already shows a code. */
+export async function redeemReferral(code: string): Promise<boolean> {
+  const applied = await redeemReferralCode(code).catch(async (cause: unknown) => {
+    await loadProfile(true)
+    if (!details.value?.referral_code) throw cause
+    return true
+  })
+  if (applied) await loadProfile(true)
+  return Boolean(applied)
+}
+
 /** Marks today as an active login day once per app start and day (#26). */
 export async function recordActivity(): Promise<ActivitySummary | null> {
   if (!session.value) return null
@@ -87,7 +116,7 @@ export async function recordActivity(): Promise<ActivitySummary | null> {
   if (activity.value && activity.value.today === todayIn(tz)) return activity.value
   const { data, error } = await supabase.rpc('record_activity')
   if (error) throw error
-  activity.value = data as unknown as ActivitySummary
+  activity.value = data
   return activity.value
 }
 
@@ -97,6 +126,7 @@ export function browserTimeZone(): string {
 
 export async function signOut(): Promise<void> {
   const previousId = session.value?.user.id
+  await Promise.allSettled([...signOutListeners].map((listener) => listener()))
   await supabase.auth.signOut({ scope: 'local' })
   session.value = null
   resetUserState(previousId)

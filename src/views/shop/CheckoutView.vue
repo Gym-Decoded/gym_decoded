@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ShopOrderRow from '../../components/shop/ShopOrderRow.vue'
 import ShopPriceSummary from '../../components/shop/ShopPriceSummary.vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
-import AppField from '../../components/app/AppField.vue'
+import ContactAddressFields from '../../components/shop/ContactAddressFields.vue'
 import { useLoader, useMutation } from '../../lib/mutation'
 import { czk } from '../../lib/format'
 import { useSession } from '../../lib/session'
@@ -17,14 +17,14 @@ import { contactErrors } from '../../lib/shop'
 const router = useRouter()
 const { user, profile } = useSession()
 
-const contact = reactive<Contact>({ full_name: '', email: '', phone: '', street: '', city: '', postal_code: '', country_code: 'CZ' })
+const contact = ref<Contact>({ full_name: '', email: '', phone: '', street: '', city: '', postal_code: '', country_code: 'CZ' })
 const saveForNextTime = ref(true)
 const editing = ref(false)
 
 const data = useLoader(async () => {
   const [cart, status, address] = await Promise.all([getCart(), getShopStatus(), getDefaultAddress()])
   if (address) {
-    Object.assign(contact, {
+    contact.value = {
       full_name: address.full_name,
       email: address.email,
       phone: address.phone ?? '',
@@ -32,22 +32,22 @@ const data = useLoader(async () => {
       city: address.city,
       postal_code: address.postal_code,
       country_code: address.country_code,
-    })
+    }
     saveForNextTime.value = false
   } else {
-    contact.full_name = profile.value?.display_name ?? ''
-    contact.email = user.value?.email ?? ''
+    contact.value.full_name = profile.value?.display_name ?? ''
+    contact.value.email = user.value?.email ?? ''
     editing.value = true
   }
   return { cart, salesEnabled: status.sales_enabled }
 })
 void data.reload()
 
-const errors = computed(() => contactErrors(contact))
+const errors = computed(() => contactErrors(contact.value))
 const showErrors = ref(false)
 const valid = computed(() => Object.values(errors.value).every((e) => !e))
 
-const order = useMutation((requestId: string, total: number) => placeOrder(requestId, { ...contact }, total, saveForNextTime.value))
+const order = useMutation((requestId: string, total: number) => placeOrder(requestId, { ...contact.value }, total, saveForNextTime.value))
 
 async function submit() {
   showErrors.value = true
@@ -78,21 +78,7 @@ async function submit() {
             <AppButton v-if="!editing" variant="text" @click="editing = true">Upravit údaje</AppButton>
           </div>
           <template v-if="editing">
-            <AppField v-model="contact.full_name" label="Jméno a příjmení" autocomplete="name" required :error="showErrors ? errors.full_name : null" />
-            <AppField v-model="contact.email" label="E-mail" type="email" autocomplete="email" required :error="showErrors ? errors.email : null" />
-            <AppField v-model="contact.phone" label="Telefon" type="tel" autocomplete="tel" hint="Nepovinné, pro kurýra." :error="showErrors ? errors.phone : null" />
-            <AppField v-model="contact.street" label="Ulice a číslo" autocomplete="street-address" required :error="showErrors ? errors.street : null" />
-            <div class="row">
-              <AppField v-model="contact.city" label="Obec" autocomplete="address-level2" required :error="showErrors ? errors.city : null" />
-              <AppField v-model="contact.postal_code" label="PSČ" inputmode="numeric" autocomplete="postal-code" required :error="showErrors ? errors.postal_code : null" />
-            </div>
-            <label class="text-body-sm">
-              Země
-              <select v-model="contact.country_code" class="select" autocomplete="country">
-                <option value="CZ">Česko</option>
-                <option value="SK">Slovensko</option>
-              </select>
-            </label>
+            <ContactAddressFields v-model="contact" :errors="showErrors ? errors : null" phone-hint="Nepovinné, pro kurýra." city-label="Obec" />
             <label class="row text-body-sm"><input v-model="saveForNextTime" type="checkbox" /> Uložit adresu pro příští objednávky</label>
           </template>
           <address v-else class="text-body-sm">

@@ -1,19 +1,23 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AuthButton from '../../components/auth/AuthButton.vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import WelcomeCarousel from '../../components/auth/WelcomeCarousel.vue'
+import type { OnboardingPhotoName } from '../../components/onboarding/OnboardingPhoto.vue'
 
 const route = useRoute()
+// The desktop brand panel shows the photo of the current carousel slide.
+const photo = ref<OnboardingPhotoName>('gym')
 </script>
 
 <template>
-  <AuthLayout variant="welcome">
+  <AuthLayout variant="welcome" :photo="photo">
     <h1 class="welcome__wordmark">
       <span class="welcome__greeting text-body-sm-semibold">Vítej v</span>
       <span class="welcome__brand text-heading-sm-m">GYM DECODED</span>
     </h1>
-    <WelcomeCarousel class="welcome__carousel" />
+    <WelcomeCarousel class="welcome__carousel" @slide="photo = $event" />
     <div class="welcome__actions">
       <AuthButton label="Vytvořit účet zdarma" :to="{ path: '/registrace', query: route.query }" />
       <AuthButton label="Přihlásit se" variant="text" :to="{ path: '/prihlaseni', query: route.query }" />
@@ -28,7 +32,7 @@ const route = useRoute()
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  margin: 0 0 44px;
+  margin-block: 0 44px;
 }
 
 .welcome__greeting {
@@ -49,7 +53,7 @@ const route = useRoute()
 
 .welcome__footer {
   width: min(329px, 100% - 64px);
-  margin: 0;
+  margin-block: 0;
   padding-top: var(--space-md);
   color: var(--color-neutral-muted);
   text-align: center;
@@ -82,12 +86,12 @@ const route = useRoute()
 
 @media (min-width: 1024px) {
   .welcome__wordmark {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    margin-bottom: var(--space-lg);
+  }
+
+  .welcome__brand {
+    font-size: var(--font-size-heading-desktop-md);
+    letter-spacing: -0.01em;
   }
 
   .welcome__actions,

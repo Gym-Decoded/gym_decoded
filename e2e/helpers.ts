@@ -1,15 +1,30 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page } from '@playwright/test'
+import { test as base, expect, type Page } from '@playwright/test'
 import { admin, createUser, sql, type TestUser } from '../tests/integration/env'
+import { MAILPIT_URL } from '../tests/stack'
 
-export { admin, sql }
+export { admin, expect, sql }
 export type { TestUser }
 
-const MAILPIT_URL = process.env.E2E_MAILPIT_URL ?? 'http://127.0.0.1:54324'
+const accounts = new Set<string>()
+
+/** Deletes the account with this e-mail once the worker's tests have finished. */
+export function cleanUpAccount(email: string) {
+  accounts.add(email)
+}
+
+export const test = base.extend<object, { cleanUpAccounts: void }>({
+  cleanUpAccounts: [async ({}, use) => {
+    await use()
+    const rows = await sql<{ id: string }>('select id from auth.users where email = any($1)', [[...accounts]])
+    await Promise.all(rows.map(({ id }) => admin.auth.admin.deleteUser(id)))
+  }, { scope: 'worker', auto: true }],
+})
 
 /** Confirmed account that already finished onboarding, with a daily target. */
 export async function readyUser(label: string): Promise<TestUser> {
   const user = await createUser(label)
+  cleanUpAccount(user.email)
   const done = await admin.from('profile_details').update({ onboarding_completed_at: new Date().toISOString(), timezone: 'Europe/Prague' }).eq('user_id', user.id)
   if (done.error) throw done.error
   const target = await admin

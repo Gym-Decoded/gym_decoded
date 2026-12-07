@@ -45,6 +45,14 @@ describe('diary, hydration, weight and targets', () => {
     expect(d.totals.energy_kcal).toBeCloseTo((food.kcal * 300) / 100, 0)
   })
 
+  it('returns the stored entry to a retry sent while the first request still runs', async () => {
+    const requestId = randomUUID()
+    const input = { foodId: food.id, meal: 'dinner' as const, quantity: 80, servings: 1, portionId: null, days: ['2026-11-21'] }
+    const [first, concurrent] = await Promise.all([api.logFood(requestId, input), api.logFood(requestId, input)])
+    expect(first).toHaveLength(1)
+    expect(concurrent.map((e) => e.id)).toEqual(first.map((e) => e.id))
+  })
+
   it('logs the same food for several future days', async () => {
     const days = ['2026-11-19', '2026-11-20']
     const rows = await api.logFood(randomUUID(), { foodId: food.id, meal: 'snack', quantity: 50, servings: 1, portionId: null, days })
@@ -110,7 +118,7 @@ describe('diary, hydration, weight and targets', () => {
 
   it('creates a custom food once per request id and finds its EAN-13 by the UPC-A code (#13)', async () => {
     const upc = String(100_000_000_000 + Math.floor(Math.random() * 899_999_999_999))
-    const input = { name: 'Testovac? ty?inka', brand: null, kind: 'food' as const, base_unit: 'g' as const, barcode: `0${upc}`, nutrients: { 'energy-kcal': 400 } }
+    const input = { name: 'Testovací tyčinka', brand: null, kind: 'food' as const, base_unit: 'g' as const, barcode: `0${upc}`, nutrients: { 'energy-kcal': 400 } }
     const requestId = randomUUID()
     const created = await api.createCustomFood(requestId, input)
     expect((await api.createCustomFood(requestId, input)).id).toBe(created.id)

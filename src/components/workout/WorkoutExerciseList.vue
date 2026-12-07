@@ -2,13 +2,12 @@
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
 import WorkoutRoutineRow from './WorkoutRoutineRow.vue'
-import WorkoutSelectionRow from './WorkoutSelectionRow.vue'
 import { DEFAULT_SETS_OPTIONS, SAMPLE_EXERCISES, type WorkoutExerciseItem } from './workout'
 
 const props = withDefaults(
   defineProps<{
-    /** Figma `Režim`: Sestava = editable routine, Výběr = pick exercises, Přehled = read-only routine. */
-    mode?: 'routine' | 'selection' | 'overview'
+    /** Figma `Režim`: Sestava = editable routine, Přehled = read-only routine (Výběr is WorkoutExercisePicker). */
+    mode?: 'routine' | 'overview'
     label?: string
     setsOptions?: number[]
     reorderable?: boolean
@@ -143,7 +142,7 @@ async function remove(id: string, index: number) {
 
 <template>
   <section class="workout-exercise-list" :class="{ 'workout-exercise-list--ordered': orderEnabled }" :aria-label="label">
-    <div v-if="mode !== 'selection'" class="workout-exercise-list__header text-body-xs-semibold" aria-hidden="true">
+    <div class="workout-exercise-list__header text-body-xs-semibold" aria-hidden="true">
       <span v-if="canReorder" class="workout-exercise-list__grip-column"></span>
       <span class="workout-exercise-list__column workout-exercise-list__column--name">Cvik</span>
       <span class="workout-exercise-list__column workout-exercise-list__column--sets">Série</span>
@@ -184,13 +183,6 @@ async function remove(id: string, index: number) {
           <AppIcon name="drag" />
         </button>
         <slot v-if="exercise.kind === 'cardio' && $slots.cardio" name="cardio" :exercise="exercise" :index="index" />
-        <WorkoutSelectionRow
-          v-else-if="mode === 'selection'"
-          :name="exercise.name"
-          :description="exercise.description"
-          :selected="exercise.selected ?? false"
-          @update:selected="update(exercise.id, { selected: $event })"
-        />
         <WorkoutRoutineRow
           v-else
           :name="exercise.name"

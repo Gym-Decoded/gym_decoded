@@ -3,8 +3,8 @@ import UserAvatar from '../app/UserAvatar.vue'
 
 withDefaults(
   defineProps<{
-    name?: string
-    subtitle?: string
+    name: string
+    subtitle: string
     avatarUrl?: string | null
     acceptLabel?: string
     declineLabel?: string
@@ -12,8 +12,6 @@ withDefaults(
     busy?: boolean
   }>(),
   {
-    name: 'Tereza Svobodová',
-    subtitle: '@terezas • žádost před 2 hodinami',
     acceptLabel: 'Přijmout',
     declineLabel: 'Odmítnout',
     busy: false,
@@ -120,11 +118,6 @@ const emit = defineEmits<{
 .community-request-card__button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-}
-
-.community-request-card__button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .community-request-card__button--accept {

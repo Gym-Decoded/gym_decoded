@@ -2,19 +2,17 @@
 import { computed, ref } from 'vue'
 import ShopCartItem from '../../components/shop/ShopCartItem.vue'
 import ShopPriceSummary from '../../components/shop/ShopPriceSummary.vue'
-import type { ShopSize } from '../../components/shop/shop'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { formatDate } from '../../lib/dates'
-import { asColor, isKnownProduct } from '../../lib/shop'
 import { getCart, getShopStatus, setCartQuantity, type CartItem } from '../../lib/api/shop'
 
 const cart = useLoader(async () => {
   const [c, status] = await Promise.all([getCart(), getShopStatus()])
-  return { ...c, items: c.items.filter((i) => isKnownProduct(i.slug)), salesEnabled: status.sales_enabled }
+  return { ...c, salesEnabled: status.sales_enabled }
 })
 void cart.reload()
 
@@ -44,9 +42,10 @@ async function change(item: CartItem, quantity: number) {
         <ul class="list-reset stack-sm" aria-label="Zboží v košíku">
           <li v-for="item in cart.data.value.items" :key="item.id" class="stack-sm">
             <ShopCartItem
-              :product="item.slug as never"
-              :color="asColor(item.color_code)"
-              :size="item.size as ShopSize"
+              :name="item.name"
+              :image="item.image_path"
+              :color-label="item.color_label"
+              :size="item.size"
               :quantity="item.quantity"
               :price="item.unit_price_czk * item.quantity"
               @remove="change(item, 0)"

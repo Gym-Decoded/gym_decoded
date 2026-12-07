@@ -1,11 +1,11 @@
 <script setup lang="ts">
 withDefaults(
   defineProps<{
-    count?: number
+    count: number
     /** Screen-reader text read after the count, e.g. "nové žádosti". */
     label?: string
   }>(),
-  { count: 2, label: undefined },
+  { label: undefined },
 )
 </script>
 

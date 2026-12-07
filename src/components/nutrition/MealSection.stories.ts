@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
+import { ref } from 'vue'
 import MealSection from './MealSection.vue'
 
 const meta = {
@@ -104,6 +105,18 @@ export const DinnerLogged: Story = {
 
 export const DeleteItem: Story = {
   args: { meal: 'breakfast', items: breakfastItems },
+  // The parent removes deleted items, as the diary does once the deletion is pending.
+  render: (args) => ({
+    components: { MealSection },
+    setup() {
+      const items = ref([...args.items])
+      const remove = (item: (typeof breakfastItems)[number]) => {
+        items.value = items.value.filter((i) => i.id !== item.id)
+      }
+      return { args, items, remove }
+    },
+    template: '<MealSection v-bind="args" :items="items" @delete="remove" />',
+  }),
   play: async ({ canvas, userEvent, args }) => {
     const oats = canvas.getByRole('button', { name: /^Ovesná kaše/ })
     const banana = canvas.getByRole('button', { name: /^Banán/ })

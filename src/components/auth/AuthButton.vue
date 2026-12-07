@@ -77,13 +77,9 @@ defineEmits<{ click: [event: MouseEvent] }>()
   opacity: 0.5;
 }
 
-.auth-button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .auth-button--primary {
   background: var(--color-primary-main);
+  box-shadow: 0 10px 24px -12px rgb(1 103 238 / 70%);
   color: var(--color-white);
 }
 
@@ -105,5 +101,32 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .auth-button__icon {
   display: inline-flex;
   color: var(--color-black-900);
+}
+
+@media (hover: hover) {
+  .auth-button--primary:not(:disabled):hover {
+    box-shadow: 0 14px 28px -12px rgb(1 103 238 / 80%);
+  }
+
+  .auth-button--secondary:not(:disabled):hover {
+    background: var(--color-white);
+  }
+
+  .auth-button--text:not(:disabled):hover {
+    background: rgb(1 103 238 / 8%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-button {
+    transition:
+      background-color 160ms ease,
+      box-shadow 200ms ease,
+      scale 120ms ease;
+  }
+
+  .auth-button:not(:disabled):active {
+    scale: 0.98;
+  }
 }
 </style>

@@ -4,12 +4,11 @@ import calendarUrl from '../../assets/logging/calendar-outline.svg'
 
 withDefaults(
   defineProps<{
-    label?: string
+    label: string
     prevLabel?: string
     nextLabel?: string
   }>(),
   {
-    label: 'Dnes, 7. 11.',
     prevLabel: 'Předchozí den',
     nextLabel: 'Další den',
   },
@@ -108,11 +107,5 @@ defineEmits<{
 
 .logging-day-picker__label {
   white-space: nowrap;
-}
-
-.logging-day-picker__arrow:focus-visible,
-.logging-day-picker__date:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

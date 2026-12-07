@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadDraft, type StepId } from '../../src/components/onboarding/draft'
 import { addDays, diffDays, endOfMonth, formatMonthYear, isIsoDate, shiftMonth, startOfWeek, todayIn, weekday } from '../../src/lib/dates'
 import { parseDecimal, plural } from '../../src/lib/format'
 import { recoveryInfo, sortByReadiness } from '../../src/lib/recovery'
-import { averageOfLogged, brzycki, movingAverage } from '../../src/lib/stats'
+import { averageOfLogged, movingAverage } from '../../src/lib/stats'
 import { canWithdraw, contactErrors } from '../../src/lib/shop'
 import { errorMessage, unwrap } from '../../src/lib/errors'
+import { useMutation } from '../../src/lib/mutation'
+import { pathWithRedirect, safeRedirect } from '../../src/lib/redirect'
+import { ageError, heightError, isEmail, weightError } from '../../src/lib/validation'
 
 describe('dates', () => {
   it('uses the user time zone for "today" around midnight', () => {
@@ -102,13 +106,6 @@ describe('statistics', () => {
     ])
     expect(result.map((p) => p.value)).toEqual([80, 79, 77])
   })
-
-  it('estimates e1RM with Brzycki only inside its valid domain (#25)', () => {
-    expect(brzycki(100, 1)).toBe(100)
-    expect(brzycki(100, 10)).toBeCloseTo(133.33, 2)
-    expect(brzycki(0, 10)).toBeNull()
-    expect(brzycki(100, 37)).toBeNull()
-  })
 })
 
 describe('shop helpers', () => {
@@ -140,5 +137,117 @@ describe('errors', () => {
     expect(errorMessage({ hint: 'sales_disabled', message: 'Sales are not enabled yet' })).toMatch(/Prodej/)
     expect(errorMessage({ message: 'relation "secret_table" does not exist', code: '42P01' })).not.toMatch(/secret_table/)
     expect(errorMessage({ message: 'Invalid login credentials' })).toBe('Nesprávný e-mail nebo heslo.')
+  })
+})
+
+describe('isEmail', () => {
+  it('accepts a single @ with a dotted domain', () => {
+    expect(isEmail('jana@example.cz')).toBe(true)
+    expect(isEmail('jana.novak+gym@mail.example.co.uk')).toBe(true)
+  })
+
+  it('rejects missing parts, spaces and extra @', () => {
+    expect(isEmail('jana@example')).toBe(false)
+    expect(isEmail('@example.cz')).toBe(false)
+    expect(isEmail('jana@@example.cz')).toBe(false)
+    expect(isEmail('jana novak@example.cz')).toBe(false)
+    expect(isEmail(' jana@example.cz')).toBe(false)
+    expect(isEmail('')).toBe(false)
+  })
+})
+
+describe('useMutation request ids', () => {
+  it('reuses the id only for a retry of the same arguments', async () => {
+    const ids: string[] = []
+    let fail = true
+    const save = useMutation(async (requestId: string, grams: number) => {
+      ids.push(requestId)
+      if (fail) throw { code: '57014' }
+      return grams
+    })
+
+    await save.run(100)
+    await save.run(100)
+    await save.run(150)
+    fail = false
+    await save.run(150)
+    await save.run(150)
+
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[1])
+    expect(ids[3]).toBe(ids[2])
+    expect(ids[4]).not.toBe(ids[3])
+  })
+})
+
+describe('body measurement validation', () => {
+  it('accepts empty text and the database ranges only', () => {
+    expect(ageError('')).toBeNull()
+    expect(ageError('13')).toBeNull()
+    expect(ageError('12')).not.toBeNull()
+    expect(ageError('20,5')).not.toBeNull()
+    expect(heightError('260')).toBeNull()
+    expect(heightError('79,9')).not.toBeNull()
+    expect(weightError('400')).toBeNull()
+    expect(weightError('400,1')).not.toBeNull()
+    expect(weightError('abc')).not.toBeNull()
+  })
+})
+
+describe('onboarding draft', () => {
+  const order: StepId[] = [
+    'name', 'goals', 'first-step', 'habits', 'planning', 'rhythm', 'activity', 'about', 'measurements',
+    'referral', 'terms', 'consent', 'complete',
+  ]
+  const store = new Map<string, string>()
+  const saved = (draft: unknown) => store.set('gd:u1:onboarding', JSON.stringify(draft))
+  const load = () => loadDraft('u1', null, null, order)
+
+  beforeEach(() => {
+    store.clear()
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('resumes a version 2 draft at the step of its stored position', () => {
+    saved({ version: 2, step: 5, name: 'Alex' })
+    expect(load()).toMatchObject({ version: 3, stepId: 'planning', name: 'Alex' })
+  })
+
+  it('keeps a valid target typed into the five-step form and restarts at the first step', () => {
+    const target = { energy_kcal: '2100,4', protein_g: '120', carbs_g: '200', fat_g: '70', water_ml: '2000' }
+    saved({ step: 3, consent: false, target })
+    expect(load()).toMatchObject({
+      stepId: 'name',
+      previousTarget: { energy_kcal: 2100, protein_g: 120, carbs_g: 200, fat_g: 70, water_ml: 2000 },
+    })
+    saved({ step: 3, consent: false, target: { ...target, energy_kcal: '500' } })
+    expect(load().previousTarget).toBeNull()
+  })
+
+  it('does not resume the summary without a plan or past the goals with two weight goals', () => {
+    saved({ version: 3, stepId: 'complete', plan: null })
+    expect(load().stepId).toBe('consent')
+    saved({ version: 3, stepId: 'about', goals: ['lose_weight', 'gain_weight'] })
+    expect(load().stepId).toBe('goals')
+  })
+})
+
+describe('redirects', () => {
+  it('keeps only in-app targets', () => {
+    expect(safeRedirect('/pozvanka/ab?qr=1')).toBe('/pozvanka/ab?qr=1')
+    expect(safeRedirect('//evil.example')).toBe('/denik')
+    expect(safeRedirect('https://evil.example')).toBe('/denik')
+    expect(safeRedirect(undefined, '/uvod')).toBe('/uvod')
+  })
+
+  it('carries the target through registration', () => {
+    expect(pathWithRedirect('/uvod', '/pozvanka/ab?qr=1')).toBe('/uvod?redirect=%2Fpozvanka%2Fab%3Fqr%3D1')
+    expect(pathWithRedirect('/uvod', '//evil.example')).toBe('/uvod')
+    expect(pathWithRedirect('/potvrzeni', null)).toBe('/potvrzeni')
   })
 })

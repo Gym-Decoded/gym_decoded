@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
 
-withDefaults(
-  defineProps<{
-    title?: string
-    subtitle?: string
-  }>(),
-  {
-    title: 'Osobní údaje',
-    subtitle: 'Jméno, věk a země',
-  },
-)
+defineProps<{
+  title: string
+  subtitle: string
+}>()
 
 const emit = defineEmits<{ click: [event: MouseEvent] }>()
 </script>
@@ -41,11 +35,6 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   background: var(--color-white);
   text-align: left;
   cursor: pointer;
-}
-
-.settings-navigation-row:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .settings-navigation-row__text {

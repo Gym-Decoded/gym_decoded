@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import ShopProductCard from './ShopProductCard.vue'
-import { SHOP_COLORS, SHOP_PRODUCT_IDS } from './shop'
 
 const BLACK_800 = 'rgb(26, 26, 26)'
 const NEUTRAL_900 = 'rgb(99, 105, 121)'
@@ -13,11 +12,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=302-34' },
   },
-  argTypes: {
-    product: { control: 'select', options: SHOP_PRODUCT_IDS },
-    color: { control: 'select', options: Object.keys(SHOP_COLORS) },
-  },
-  args: { product: 'tricko-core', description: 'Oversize · černá', price: 649, onOpen: fn() },
+  args: { name: 'Tričko Core', image: 'shop/tricko-core.svg', description: 'Oversize · černá', price: 649, onOpen: fn() },
   decorators: [() => ({ template: '<div style="width: 172px"><story /></div>' })],
 } satisfies Meta<typeof ShopProductCard>
 
@@ -34,7 +29,7 @@ export const Default: Story = {
 
     const img = canvasElement.querySelector<HTMLImageElement>('.shop-product-card__illustration')!
     await expect(img).toHaveAttribute('alt', '')
-    await expect(img).toHaveAttribute('data-product', 'tricko-core')
+    await expect(img).toHaveAttribute('data-image', 'shop/tricko-core.svg')
     await expect(img.getBoundingClientRect().width).toBe(172)
     await expect(img.getBoundingClientRect().height).toBe(172)
 
@@ -52,13 +47,11 @@ export const Default: Story = {
 }
 
 export const OtherProduct: Story = {
-  args: { product: 'mikina-pump', color: 'antracitova', description: 'Regular · antracitová', price: 1299 },
+  args: { name: 'Mikina Pump', image: 'shop/mikina-pump-antracitova.svg', description: 'Regular · antracitová', price: 1299 },
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByText('Mikina Pump')).toBeVisible()
     await expect(canvas.getByText('1 299 Kč')).toBeVisible()
-    const img = canvasElement.querySelector('img')!
-    await expect(img).toHaveAttribute('data-product', 'mikina-pump')
-    await expect(img).toHaveAttribute('data-color', 'antracitova')
+    await expect(canvasElement.querySelector('img')).toHaveAttribute('data-image', 'shop/mikina-pump-antracitova.svg')
   },
 }
 

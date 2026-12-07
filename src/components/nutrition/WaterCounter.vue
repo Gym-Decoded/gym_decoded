@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { iconUrl } from '../base/icons'
 
-const amountMl = defineModel<number>('amountMl', { default: 1250 })
+const amountMl = defineModel<number>('amountMl', { required: true })
 
 const props = withDefaults(
   defineProps<{
-    goalMl?: number
+    goalMl: number
     /** Volume represented by one drop and added by one button press. */
     glassMl?: number
     title?: string
@@ -18,7 +18,6 @@ const props = withDefaults(
     addable?: boolean
   }>(),
   {
-    goalMl: 2000,
     glassMl: 250,
     title: 'Pitný režim',
     goalReachedLabel: 'Cíl splněn',
@@ -160,10 +159,5 @@ function add() {
   color: var(--color-white);
   white-space: nowrap;
   cursor: pointer;
-}
-
-.water-counter__add:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

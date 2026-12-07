@@ -8,8 +8,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
-import { useLoader } from '../../lib/mutation'
-import { errorMessage } from '../../lib/errors'
+import { useLoader, useMutation } from '../../lib/mutation'
 import { czk } from '../../lib/format'
 import { formatDate, formatDateTime } from '../../lib/dates'
 import { ORDER_STATUS_LABELS, canWithdraw } from '../../lib/shop'
@@ -45,13 +44,15 @@ const reached = (step: (typeof steps)[number]) => {
 const withdrawOpen = ref(false)
 const withdrawQty = reactive<Record<number, number>>({})
 const withdrawForm = reactive({ bank: '', reason: '' })
-const withdrawBusy = ref(false)
-const withdrawError = ref<string | null>(null)
+const withdrawItemsError = ref(false)
 const withdrawDone = ref(false)
+const withdrawal = useMutation(submitWithdrawal, 'Odstoupení se nepodařilo odeslat.')
+const withdrawError = computed(() => (withdrawItemsError.value ? 'Vyber alespoň jednu položku.' : withdrawal.error.value))
 
 function openWithdraw() {
   for (const item of order.value?.items ?? []) withdrawQty[item.id] = item.quantity
-  withdrawError.value = null
+  withdrawItemsError.value = false
+  withdrawal.reset()
   withdrawDone.value = false
   withdrawOpen.value = true
 }
@@ -60,53 +61,36 @@ async function sendWithdrawal() {
   const items = Object.entries(withdrawQty)
     .filter(([, q]) => q > 0)
     .map(([itemId, quantity]) => ({ order_item_id: Number(itemId), quantity }))
-  if (!items.length) {
-    withdrawError.value = 'Vyber alespoň jednu položku.'
-    return
-  }
-  withdrawBusy.value = true
-  withdrawError.value = null
-  try {
-    await submitWithdrawal(id.value, items, withdrawForm.bank.trim(), withdrawForm.reason.trim())
-    withdrawDone.value = true
-    await data.reload()
-  } catch (e) {
-    withdrawError.value = errorMessage(e, 'Odstoupení se nepodařilo odeslat.')
-  } finally {
-    withdrawBusy.value = false
-  }
+  withdrawItemsError.value = !items.length
+  if (!items.length) return
+  if (!(await withdrawal.run(id.value, items, withdrawForm.bank.trim(), withdrawForm.reason.trim()))) return
+  withdrawDone.value = true
+  await data.reload()
 }
 
 // Complaint (reklamace)
 const complaintOpen = ref(false)
 const complaint = reactive({ itemId: 0, description: '', resolution: 'repair' as ComplaintResolution, custom: '', email: '' })
-const complaintBusy = ref(false)
-const complaintError = ref<string | null>(null)
+const complaintTooShort = ref(false)
 const complaintNumber = ref<string | null>(null)
+const complaintSubmit = useMutation(submitComplaint, 'Reklamaci se nepodařilo odeslat.')
+const complaintError = computed(() => (complaintTooShort.value ? 'Popiš prosím vadu alespoň 10 znaky.' : complaintSubmit.error.value))
 
 function openComplaint(itemId: number) {
   Object.assign(complaint, { itemId, description: '', resolution: 'repair', custom: '', email: order.value?.contact_email ?? '' })
-  complaintError.value = null
+  complaintTooShort.value = false
+  complaintSubmit.reset()
   complaintNumber.value = null
   complaintOpen.value = true
 }
 
 async function sendComplaint() {
-  if (complaint.description.trim().length < 10) {
-    complaintError.value = 'Popiš prosím vadu alespoň 10 znaky.'
-    return
-  }
-  complaintBusy.value = true
-  complaintError.value = null
-  try {
-    const result = await submitComplaint(complaint.itemId, complaint.description.trim(), complaint.resolution, complaint.custom.trim(), complaint.email.trim())
-    complaintNumber.value = result.complaint_number
-    await data.reload()
-  } catch (e) {
-    complaintError.value = errorMessage(e, 'Reklamaci se nepodařilo odeslat.')
-  } finally {
-    complaintBusy.value = false
-  }
+  complaintTooShort.value = complaint.description.trim().length < 10
+  if (complaintTooShort.value) return
+  const result = await complaintSubmit.run(complaint.itemId, complaint.description.trim(), complaint.resolution, complaint.custom.trim(), complaint.email.trim())
+  if (!result) return
+  complaintNumber.value = result.complaint_number
+  await data.reload()
 }
 
 const RESOLUTIONS: { value: ComplaintResolution; label: string }[] = [
@@ -190,7 +174,7 @@ const RESOLUTIONS: { value: ComplaintResolution; label: string }[] = [
         <AppField v-model="withdrawForm.bank" label="Číslo účtu pro vrácení peněz" hint="Např. 123456789/0100" autocomplete="off" />
         <AppField v-model="withdrawForm.reason" label="Důvod (nepovinné)" multiline :maxlength="2000" />
         <p v-if="withdrawError" class="danger-text text-body-sm" role="alert">{{ withdrawError }}</p>
-        <AppButton type="submit" :busy="withdrawBusy">Odeslat odstoupení</AppButton>
+        <AppButton type="submit" :busy="withdrawal.state.value === 'pending'">Odeslat odstoupení</AppButton>
       </form>
     </AppDialog>
 
@@ -207,7 +191,7 @@ const RESOLUTIONS: { value: ComplaintResolution; label: string }[] = [
         <AppField v-if="complaint.resolution === 'other'" v-model="complaint.custom" label="Upřesnění" />
         <AppField v-model="complaint.email" label="Kontaktní e-mail" type="email" autocomplete="email" />
         <p v-if="complaintError" class="danger-text text-body-sm" role="alert">{{ complaintError }}</p>
-        <AppButton type="submit" :busy="complaintBusy">Odeslat reklamaci</AppButton>
+        <AppButton type="submit" :busy="complaintSubmit.state.value === 'pending'">Odeslat reklamaci</AppButton>
       </form>
     </AppDialog>
   </div>

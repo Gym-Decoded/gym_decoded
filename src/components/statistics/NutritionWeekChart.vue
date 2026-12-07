@@ -3,8 +3,9 @@ import { computed, ref, useId } from 'vue'
 import { formatDate, formatDayMonth } from '../../lib/dates'
 import { num, plural } from '../../lib/format'
 import { averageOfLogged } from '../../lib/stats'
+import { MACRO_COLORS, macroCalories } from '../../lib/nutrition'
 import NutritionChartSelector from './NutritionChartSelector.vue'
-import { macroCalories, type NutritionStatsDay } from './statistics'
+import type { NutritionStatsDay } from './statistics'
 
 const props = defineProps<{ days: NutritionStatsDay[] }>()
 const metric = defineModel<string>({ default: 'Energie z makroživin' })
@@ -16,12 +17,6 @@ type Metric = {
   target: 'target_kcal' | 'target_protein_g' | 'target_carbs_g' | 'target_fat_g'
   unit: 'kcal' | 'g'
   color: string
-}
-
-const MACRO_COLORS = {
-  protein: 'var(--color-nutrient-proteins)',
-  fat: 'var(--color-nutrient-fats)',
-  carbs: 'var(--color-nutrient-carbs)',
 }
 
 const METRICS: Record<string, Metric | undefined> = {

@@ -9,7 +9,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=122-381' },
   },
-  args: { date: '2026-11-07', loadKg: 20, reps: 10, onInfo: fn() },
+  args: { date: '2026-11-07', loadKg: 20, reps: 10, e1rmKg: 26.667, onInfo: fn() },
   decorators: [() => ({ template: '<div style="width: 329px"><story /></div>' })],
 } satisfies Meta<typeof E1rmHistoryRow>
 
@@ -40,16 +40,15 @@ export const Default: Story = {
 }
 
 export const SingleRep: Story = {
-  args: { date: '2026-10-20', loadKg: 40, reps: 1 },
+  args: { date: '2026-10-20', loadKg: 40, reps: 1, e1rmKg: 40 },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('20. 10. 2026')).toBeInTheDocument()
-    // Brzycki with one repetition equals the actual load.
     await expect(canvas.getByText('40 kg')).toBeInTheDocument()
   },
 }
 
-export const InvalidReps: Story = {
-  args: { loadKg: 20, reps: 40 },
+export const UnknownEstimate: Story = {
+  args: { loadKg: 20, reps: 40, e1rmKg: null },
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByText('—')).toBeInTheDocument()
     await userEvent.click(canvas.getByRole('button', { name: /Detail záznamu/ }))

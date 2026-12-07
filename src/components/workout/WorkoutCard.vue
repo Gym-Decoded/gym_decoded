@@ -2,17 +2,16 @@
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
 import AppIcon from '../base/AppIcon.vue'
-import WorkoutCardActions from './WorkoutCardActions.vue'
+import AppActionMenu, { type ActionMenuItem } from '../app/AppActionMenu.vue'
 import WorkoutOverviewMetadata from './WorkoutOverviewMetadata.vue'
-import { anchoredPopupStyle } from '../../lib/popup'
 
 const props = withDefaults(
   defineProps<{
-    title?: string
-    meta?: string
-    workoutType?: string
-    durationEstimate?: string
-    calorieEstimate?: string
+    title: string
+    meta: string
+    workoutType: string
+    durationEstimate: string
+    calorieEstimate: string
     showEstimates?: boolean
     favoritePending?: boolean
     /** Recovery countdown copy; an empty string hides the badge. */
@@ -23,25 +22,19 @@ const props = withDefaults(
      */
     recoveryStatus?: 'info' | 'resting' | 'almost' | 'ready'
     /** Recovery countdown length ("Délka odpočtu"); the badge hides once it has elapsed. */
-    recoveryDays?: number
+    recoveryDays: number
     /** Hours since the workout was last completed – the badge hides after `recoveryDays` × 24 h. */
     hoursSinceCompletion?: number | null
   }>(),
   {
-    title: 'Celé tělo A',
-    meta: '3 cviky · pauzy podle nastavení',
-    workoutType: 'Síla',
-    durationEstimate: '65 min',
-    calorieEstimate: '~460 kcal',
     showEstimates: true,
-    recovery: 'Třídenní odpočet · ještě 2 dny',
+    recovery: '',
     recoveryStatus: 'info',
-    recoveryDays: 3,
     hoursSinceCompletion: null,
   },
 )
 
-const favorite = defineModel<boolean>('favorite', { default: true })
+const favorite = defineModel<boolean>('favorite', { required: true })
 const favoriteButton = useTemplateRef('favoriteButton')
 
 watch(favorite, async () => {
@@ -53,35 +46,30 @@ watch(favorite, async () => {
 
 const emit = defineEmits<{ open: []; overview: []; edit: []; rename: []; delete: [] }>()
 
+type CardAction = 'overview' | 'edit' | 'rename' | 'delete'
+const ACTIONS: ActionMenuItem<CardAction>[] = [
+  { id: 'overview', label: 'Otevřít přehled' },
+  { id: 'edit', label: 'Upravit sestavu' },
+  { id: 'rename', label: 'Přejmenovat' },
+  { id: 'delete', label: 'Smazat', danger: true },
+]
+
 const actions = useTemplateRef('actions')
 const more = useTemplateRef('more')
 const actionsId = useId()
 const actionsOpen = ref(false)
-const popup = ref<Record<string, string>>({})
 const summary = computed(() => {
   const values = props.showEstimates ? [props.workoutType, props.durationEstimate, props.calorieEstimate] : [props.workoutType]
   return values.filter(Boolean).join('  ·  ')
 })
 
-async function showActions() {
+function showActions() {
+  if (!more.value) return
   actionsOpen.value = true
-  await nextTick()
-  actions.value?.showModal()
-  // The popup opens at the ellipsis.
-  const anchor = more.value?.getBoundingClientRect()
-  const dialog = actions.value?.getBoundingClientRect()
-  if (anchor && dialog) popup.value = anchoredPopupStyle(anchor, dialog)
+  void actions.value?.show(more.value)
 }
 
-function closeActions(event?: MouseEvent) {
-  if (event && event.target !== actions.value) return
-  actions.value?.close()
-  actionsOpen.value = false
-  popup.value = {}
-}
-
-function selectAction(action: 'overview' | 'edit' | 'rename' | 'delete') {
-  closeActions()
+function selectAction(action: CardAction) {
   if (action === 'overview') emit('overview')
   else if (action === 'edit') emit('edit')
   else if (action === 'rename') emit('rename')
@@ -137,25 +125,15 @@ const showRecovery = computed(
     >
       {{ recovery }}
     </p>
-    <dialog
+    <AppActionMenu
       :id="actionsId"
       ref="actions"
-      :aria-label="`Možnosti tréninku ${title}`"
-      class="workout-card__actions"
-      :style="popup"
-      @cancel.prevent="closeActions()"
-      @click="closeActions"
-    >
-      <WorkoutCardActions
-        v-if="actionsOpen"
-        :title="title"
-        @overview="selectAction('overview')"
-        @edit="selectAction('edit')"
-        @rename="selectAction('rename')"
-        @delete="selectAction('delete')"
-        @close="closeActions()"
-      />
-    </dialog>
+      :label="`Možnosti tréninku ${title}`"
+      :title="title"
+      :items="ACTIONS"
+      @select="selectAction"
+      @close="actionsOpen = false"
+    />
   </article>
 </template>
 
@@ -199,20 +177,6 @@ const showRecovery = computed(
   cursor: pointer;
 }
 
-.workout-card__actions {
-  width: min(310px, calc(100% - 32px));
-  max-width: none;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background: transparent;
-}
-
-.workout-card__actions::backdrop {
-  background: rgb(0 0 0 / 12%);
-}
-
 .workout-card__open {
   display: flex;
   flex: 1 1 0;
@@ -252,13 +216,6 @@ const showRecovery = computed(
 
 .workout-card__favorite--on {
   color: var(--color-nutrient-proteins);
-}
-
-.workout-card__open:focus-visible,
-.workout-card__more:focus-visible,
-.workout-card__favorite:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .workout-card__recovery {

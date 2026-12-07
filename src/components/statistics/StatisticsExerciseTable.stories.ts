@@ -25,6 +25,12 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** Element a real pointer would hit at the centre of `el`, so stretched hit areas are exercised. */
+function hitTarget(el: HTMLElement): Element {
+  const { x, y, width, height } = el.getBoundingClientRect()
+  return document.elementFromPoint(x + width / 2, y + height / 2)!
+}
+
 export const LastPerformance: Story = {
   render: (args) => ({
     components: { StatisticsExerciseTable, StatisticsTabs },
@@ -41,10 +47,11 @@ export const LastPerformance: Story = {
     await expect(canvas.getByRole('columnheader', { name: 'Opakování' })).toBeVisible()
     await expect(canvas.getByRole('cell', { name: '0 kg' })).toBeVisible()
     await expect(canvas.getByRole('cell', { name: '15' })).toBeVisible()
-    await userEvent.click(canvas.getByRole('cell', { name: '35 kg' }))
+    await userEvent.click(hitTarget(canvas.getByRole('cell', { name: '35 kg' })))
     await expect(args.onOpen).toHaveBeenCalledWith(exercises[2])
 
     const favorite = canvas.getByRole('button', { name: 'Oblíbený cvik Přítahy' })
+    await expect(favorite.contains(hitTarget(favorite))).toBe(true)
     await userEvent.click(favorite)
     await expect(favorite).toHaveAttribute('aria-pressed', 'true')
     await expect(favorite).toHaveFocus()

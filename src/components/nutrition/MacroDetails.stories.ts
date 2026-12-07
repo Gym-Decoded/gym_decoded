@@ -10,7 +10,37 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=43-503' },
   },
-  args: { 'onUpdate:expanded': fn() },
+  args: {
+    groups: [
+      {
+        macro: 'protein',
+        title: 'Bílkoviny',
+        items: [
+          { label: 'Živočišné bílkoviny', current: 32, goal: 100 },
+          { label: 'Rostlinné bílkoviny', current: 19, goal: 59 },
+        ],
+      },
+      {
+        macro: 'carbs',
+        title: 'Sacharidy',
+        items: [
+          { label: 'Cukry', current: 24, goal: 50 },
+          { label: 'Vláknina', current: 12, goal: 30 },
+          { label: 'Škroby', current: 86, goal: 200 },
+        ],
+      },
+      {
+        macro: 'fat',
+        title: 'Tuky',
+        items: [
+          { label: 'Nasycené mastné kyseliny', current: 6, goal: 20 },
+          { label: 'Mononenasycené tuky', current: 10, goal: 35 },
+          { label: 'Polynenasycené tuky', current: 6, goal: 25 },
+        ],
+      },
+    ],
+    'onUpdate:expanded': fn(),
+  },
   decorators: [() => ({ template: '<div style="width: 329px"><story /></div>' })],
 } satisfies Meta<typeof MacroDetails>
 
@@ -68,9 +98,9 @@ export const CustomGroups: Story = {
 export const Columns: Story = {
   args: {
     expanded: true,
-    columns: ['protein', 'carb', 'fat'],
+    columns: ['protein', 'carbs', 'fat'],
     groups: [
-      { macro: 'carb', title: 'Sacharidy', items: [{ label: 'Cukry', current: 24, goal: 50 }, { label: 'Vláknina', current: 12, goal: 30 }] },
+      { macro: 'carbs', title: 'Sacharidy', items: [{ label: 'Cukry', current: 24, goal: 50 }, { label: 'Vláknina', current: 12, goal: 30 }] },
       { macro: 'fat', title: 'Tuky', items: [{ label: 'Nasycené mastné kyseliny', current: 6, goal: 20 }] },
       { macro: 'protein', title: 'Další', fullWidth: true, items: [{ label: 'Sůl', current: 3, goal: 5 }] },
     ],
@@ -78,17 +108,17 @@ export const Columns: Story = {
   play: async ({ canvas, canvasElement }) => {
     const cells = (macro: string) => [...canvasElement.querySelectorAll<HTMLElement>(`.macro-details__cell[data-macro="${macro}"]`)]
     await expect(cells('protein')).toHaveLength(0)
-    await expect(cells('carb').map((c) => c.textContent)).toEqual([expect.stringContaining('Cukry'), expect.stringContaining('Vláknina')])
+    await expect(cells('carbs').map((c) => c.textContent)).toEqual([expect.stringContaining('Cukry'), expect.stringContaining('Vláknina')])
     await expect(cells('fat')[0]).toHaveTextContent('Nasycené mastné kyseliny')
     const columns = canvasElement.querySelector<HTMLElement>('.macro-details__columns')!
-    const carbLeft = cells('carb')[0]!.getBoundingClientRect().left
+    const carbLeft = cells('carbs')[0]!.getBoundingClientRect().left
     await expect(cells('fat')[0]!.getBoundingClientRect().left).toBeGreaterThan(carbLeft)
     // The wrapped fat label must not push its bar below the sugar bar in the same row.
     const sugarBar = canvas.getByRole('progressbar', { name: 'Cukry' }).getBoundingClientRect()
     const fatBar = canvas.getByRole('progressbar', { name: 'Nasycené mastné kyseliny' }).getBoundingClientRect()
     await expect(fatBar.top).toBe(sugarBar.top)
     // Bars fill their column, so they grow with the available width.
-    await expect(sugarBar.width).toBe(cells('carb')[0]!.getBoundingClientRect().width)
+    await expect(sugarBar.width).toBe(cells('carbs')[0]!.getBoundingClientRect().width)
     // Unrelated nutrients follow the columns as a full-width row.
     const salt = canvas.getByRole('progressbar', { name: 'Sůl' })
     await expect(salt.getBoundingClientRect().top).toBeGreaterThan(columns.getBoundingClientRect().bottom)

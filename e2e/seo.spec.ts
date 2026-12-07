@@ -30,6 +30,9 @@ test('public pages are discoverable and contain their unique content without Jav
     }
 
     await expect(page.getByRole('link', { name: 'Open Database License (ODbL)' })).toBeVisible()
+    await page.goto('/')
+    await expect(page.getByRole('group', { name: /ze 3/ })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Jídlo' })).toBeHidden()
     const image = await context.request.get('/seo/gym-decoded-share.jpg')
     expect(image.ok()).toBe(true)
     expect(image.headers()['content-type']).toContain('image/jpeg')
@@ -60,6 +63,19 @@ test('private routes send noindex, duplicates redirect and missing paths return 
     expect(response.status()).toBe(404)
     expect(await response.text()).toContain('Stránka nenalezena')
   }
+})
+
+test('hero slideshow switches photos from the tabs and can be paused', async ({ page }) => {
+  await page.goto('/')
+  const slides = page.getByRole('group', { name: /ze 3/ })
+  await expect(slides.filter({ visible: true })).toHaveCount(3)
+  await page.getByRole('button', { name: 'Jídlo' }).click()
+  await expect(page.getByRole('button', { name: 'Jídlo' })).toHaveAttribute('aria-current', 'true')
+  await expect(page.getByRole('group', { name: '2 ze 3: Jídlo' })).toHaveJSProperty('inert', false)
+  await expect(page.getByRole('group', { name: '1 ze 3: Trénink' })).toHaveJSProperty('inert', true)
+
+  await page.getByRole('button', { name: 'Pozastavit prezentaci' }).click()
+  await expect(page.getByRole('button', { name: 'Spustit prezentaci' })).toBeVisible()
 })
 
 test('homepage HTML served on a different path does not start a session check', async ({ page, request }) => {

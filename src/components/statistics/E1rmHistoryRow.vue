@@ -1,32 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import InfoIcon from './InfoIcon.vue'
-import { brzyckiE1rm, formatDate, formatKg, type E1rmRecordDetail } from './statistics'
+import { formatDate } from '../../lib/dates'
+import { kg } from '../../lib/format'
+import type { E1rmRecordDetail } from './statistics'
 
-const props = withDefaults(
-  defineProps<{
-    /** ISO date of the day (YYYY-MM-DD). */
-    date?: string
-    /** Actual load of the best set of the day. */
-    loadKg?: number
-    /** Repetitions of that set (Brzycki is valid for 1–36). */
-    reps?: number
-  }>(),
-  {
-    date: '2026-11-07',
-    loadKg: 20,
-    reps: 10,
-  },
-)
+const props = defineProps<{
+  /** ISO date of the day (YYYY-MM-DD). */
+  date: string
+  /** Actual load of the best set of the day. */
+  loadKg: number
+  reps: number
+  /** Server-computed Brzycki estimate of that set; null outside its valid domain. */
+  e1rmKg: number | null
+}>()
 
 const emit = defineEmits<{ info: [detail: E1rmRecordDetail] }>()
 
 const dateLabel = computed(() => formatDate(props.date))
-const e1rm = computed(() => brzyckiE1rm(props.loadKg, props.reps))
-const valueLabel = computed(() => formatKg(e1rm.value))
+const valueLabel = computed(() => kg(props.e1rmKg))
 
 function openDetail() {
-  emit('info', { date: props.date, loadKg: props.loadKg, reps: props.reps, e1rmKg: e1rm.value })
+  emit('info', { date: props.date, loadKg: props.loadKg, reps: props.reps, e1rmKg: props.e1rmKg })
 }
 </script>
 

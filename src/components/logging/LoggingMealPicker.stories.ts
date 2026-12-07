@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import { ref } from 'vue'
 import LoggingMealPicker from './LoggingMealPicker.vue'
-import type { LoggingMeal } from './logging'
+import type { MealType } from '../../lib/nutrition'
 
 const WHITE = 'rgb(255, 255, 255)'
 const PRIMARY = 'rgb(1, 103, 238)'
@@ -78,7 +78,7 @@ export const Vecere: Story = {
 export const SelectWithVModel: Story = {
   render: (args) => ({
     components: { LoggingMealPicker },
-    setup: () => ({ args, meal: ref<LoggingMeal | null>(null) }),
+    setup: () => ({ args, meal: ref<MealType | null>(null) }),
     template: `
       <LoggingMealPicker v-bind="args" v-model="meal" />
       <output data-testid="meal">{{ meal ?? 'none' }}</output>

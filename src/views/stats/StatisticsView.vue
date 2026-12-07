@@ -9,7 +9,7 @@ import StatisticsExerciseTable from '../../components/statistics/StatisticsExerc
 import NutritionLegendRow from '../../components/statistics/NutritionLegendRow.vue'
 import NutritionMealChart from '../../components/statistics/NutritionMealChart.vue'
 import NutritionWeekChart from '../../components/statistics/NutritionWeekChart.vue'
-import { macroCalories, type ExerciseStatistics } from '../../components/statistics/statistics'
+import type { ExerciseStatistics } from '../../components/statistics/statistics'
 import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import { useSession } from '../../lib/session'
@@ -18,6 +18,7 @@ import { errorMessage } from '../../lib/errors'
 import { addDays, isIsoDate } from '../../lib/dates'
 import { kcal, num } from '../../lib/format'
 import { movingAverage } from '../../lib/stats'
+import { macroCalories } from '../../lib/nutrition'
 import { WEIGHT_PAGE, getNutritionStats, getWeightSeries, listWeights } from '../../lib/api/diary'
 import { getLastPerformance, setFavorite } from '../../lib/api/workouts'
 
@@ -87,7 +88,7 @@ const macroEnergy = computed(() => {
   if (!r) return null
   const { protein, fat, carbs } = macroCalories(r)
   const total = protein + fat + carbs
-  return total > 0 ? { protein: protein / total * 100, carbs: carbs / total * 100, fats: fat / total * 100 } : null
+  return total > 0 ? { protein: protein / total * 100, carbs: carbs / total * 100, fat: fat / total * 100 } : null
 })
 
 // Exercises (#25) --------------------------------------------------------------------
@@ -197,7 +198,7 @@ const exerciseRows = computed<ExerciseStatistics[]>({
                 <p class="text-body-sm-semibold">Energie z makroživin</p>
                 <NutritionLegendRow type="protein" label="Bílkoviny" :value="`${num(macroEnergy.protein, 0)} % · ${num(Number(dayRow.protein_g))} g`" />
                 <NutritionLegendRow type="carbs" :value="`${num(macroEnergy.carbs, 0)} % · ${num(Number(dayRow.carbs_g))} g`" />
-                <NutritionLegendRow type="fats" :value="`${num(macroEnergy.fats, 0)} % · ${num(Number(dayRow.fat_g))} g`" />
+                <NutritionLegendRow type="fat" :value="`${num(macroEnergy.fat, 0)} % · ${num(Number(dayRow.fat_g))} g`" />
               </template>
               <p class="text-body-sm">Pitný režim {{ num(Number(dayRow.water_ml), 0) }} ml<template v-if="dayRow.target_water_ml"> z {{ num(dayRow.target_water_ml, 0) }} ml</template></p>
               <p v-if="dayRow.incomplete_entries" class="muted text-body-xs">{{ dayRow.incomplete_entries }} položek má neúplné nutriční údaje.</p>

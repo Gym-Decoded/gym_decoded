@@ -5,13 +5,13 @@ import AppIcon from '../base/AppIcon.vue'
 const props = withDefaults(
   defineProps<{
     /** Consecutive calendar days with a login (multiple logins per day count once). */
-    days?: number
+    days: number
     /** Overrides the generated text (e.g. "7 dní"). */
     label?: string
     /** `pill` is the standalone chip, `stacked` is the icon-over-text form used in the home header. */
     variant?: 'pill' | 'stacked'
   }>(),
-  { days: 7, label: undefined, variant: 'pill' },
+  { label: undefined, variant: 'pill' },
 )
 
 function czechDays(count: number): string {

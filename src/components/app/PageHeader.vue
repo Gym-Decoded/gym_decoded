@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import AppIcon from '../base/AppIcon.vue'
 
-defineProps<{ title: string; back?: string; backLabel?: string }>()
+defineProps<{ title: string; back?: RouteLocationRaw; backLabel?: string }>()
 </script>
 
 <template>

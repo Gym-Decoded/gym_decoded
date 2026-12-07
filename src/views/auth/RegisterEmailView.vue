@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import AppField from '../../components/app/AppField.vue'
 import AuthButton from '../../components/auth/AuthButton.vue'
 import AuthHeader from '../../components/auth/AuthHeader.vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import AuthPrivacyNote from '../../components/auth/AuthPrivacyNote.vue'
-import { supabase } from '../../utils/supabase'
+import { signUp } from '../../lib/api/auth'
 import { errorMessage } from '../../lib/errors'
+import { pathWithRedirect } from '../../lib/redirect'
+import { isEmail, PASSWORD_MIN_LENGTH } from '../../lib/validation'
 
+const route = useRoute()
 const router = useRouter()
 
 const email = ref('')
@@ -18,11 +21,9 @@ const busy = ref(false)
 const submitted = ref(false)
 const error = ref<string | null>(null)
 
-const emailError = computed(() =>
-  submitted.value && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim()) ? 'Zadej platný e-mail.' : null,
-)
+const emailError = computed(() => (submitted.value && !isEmail(email.value.trim()) ? 'Zadej platný e-mail.' : null))
 const passwordError = computed(() =>
-  submitted.value && password.value.length < 8 ? 'Heslo musí mít alespoň 8 znaků.' : null,
+  submitted.value && password.value.length < PASSWORD_MIN_LENGTH ? `Heslo musí mít alespoň ${PASSWORD_MIN_LENGTH} znaků.` : null,
 )
 const repeatError = computed(() =>
   submitted.value && !passwordError.value && repeat.value !== password.value ? 'Hesla se neshodují.' : null,
@@ -34,26 +35,25 @@ async function submit() {
   if (emailError.value || passwordError.value || repeatError.value) return
   busy.value = true
   const address = email.value.trim()
-  const { data, error: e } = await supabase.auth.signUp({
-    email: address,
-    password: password.value,
-    options: { emailRedirectTo: `${window.location.origin}/potvrzeni` },
-  })
-  busy.value = false
-  if (e) {
+  let session
+  try {
+    session = await signUp(address, password.value, pathWithRedirect('/potvrzeni', route.query.redirect))
+  } catch (e) {
     error.value = errorMessage(e, 'Registrace se nepovedla. Zkus to prosím znovu.')
     return
+  } finally {
+    busy.value = false
   }
   password.value = ''
   repeat.value = ''
   // Supabase answers the same way for existing addresses, so the next step never reveals whether an account exists.
-  if (data.session) await router.replace('/uvod')
-  else await router.replace({ path: '/potvrzeni', query: { email: address } })
+  if (session) await router.replace(pathWithRedirect('/uvod', route.query.redirect))
+  else await router.replace({ path: '/potvrzeni', query: { email: address, redirect: route.query.redirect } })
 }
 </script>
 
 <template>
-  <AuthLayout>
+  <AuthLayout photo="food">
     <AuthHeader title="Vytvořit účet" fallback="/registrace" />
     <form class="auth-content" novalidate @submit.prevent="submit">
       <h2 class="auth-title auth-title--start text-heading-sm-m">Všechno začíná<br />prvním krokem.</h2>

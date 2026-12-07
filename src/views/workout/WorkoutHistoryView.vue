@@ -82,11 +82,6 @@ async function changePage(p: number) {
   background: var(--color-neutral-200);
 }
 
-.history-card:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
-}
-
 .history-card__icon {
   display: flex;
   flex-shrink: 0;

@@ -14,17 +14,13 @@ export interface ActivityItem {
 
 const props = withDefaults(
   defineProps<{
-    items?: ActivityItem[]
+    items: ActivityItem[]
     title?: string
     emptyHint?: string
     addLabel?: string
     note?: string
   }>(),
   {
-    items: () => [
-      { id: 1, name: 'Push den', detail: '52 min', kcal: 310 },
-      { id: 2, name: 'Běh', detail: '30 min · vlastní odhad', kcal: 280 },
-    ],
     title: 'Pohybová aktivita',
     emptyHint: 'Zatím žádný trénink.',
     addLabel: 'Přidat trénink',
@@ -161,11 +157,5 @@ const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => su
   background: var(--color-neutral-200);
   color: var(--color-primary-800);
   cursor: pointer;
-}
-
-.activity-section__row:focus-visible,
-.activity-section__add:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

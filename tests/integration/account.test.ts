@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { admin, anonClient, befriend, createUser, deleteUser, must, sql, type TestUser } from './env'
+import { admin, anonClient, befriend, createUser, deleteUser, must, sql, tokenClient, type TestUser } from './env'
 
 // #7, #17, #43, #44, #46 settings persisted per account.
 describe('settings, consent and reminders', () => {
@@ -144,6 +144,57 @@ describe('settings, consent and reminders', () => {
   })
 })
 
+// Profile, legal acceptance and the end of onboarding are each written in one transaction.
+describe('profile writes and onboarding', () => {
+  let user: TestUser
+
+  beforeAll(async () => {
+    user = await createUser('profile')
+  })
+
+  afterAll(async () => {
+    await deleteUser(user)
+  })
+
+  it('saves the card and details together or not at all', async () => {
+    const before = must(await user.client.from('profiles').select('username').eq('id', user.id).single())
+    const failed = await user.client.rpc('save_profile', { p_profile: { username: 'newtag' }, p_details: { age_years: 5 } })
+    expect(failed.error?.code).toBe('23514')
+    expect(must(await user.client.from('profiles').select('username').eq('id', user.id).single())).toEqual(before)
+
+    const saved = must(
+      await user.client.rpc('save_profile', {
+        p_profile: { username: 'newtag', display_name: 'Nová' },
+        p_details: { goals: ['improve_diet'], height_cm: 170, personalization_consent: true },
+      }),
+    )
+    expect(saved.profile).toMatchObject({ username: 'newtag', display_name: 'Nová' })
+    // Keys outside the editable columns are ignored; consent changes only through consent_events.
+    expect(saved.details).toMatchObject({ goals: ['improve_diet'], height_cm: 170, personalization_consent: false })
+
+    const partial = must(await user.client.rpc('save_profile', { p_details: { age_years: 31 } }))
+    expect(partial.details).toMatchObject({ goals: ['improve_diet'], height_cm: 170, age_years: 31 })
+  })
+
+  it('records the current legal documents once', async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await user.client.rpc('accept_current_legal_documents', { p_source: 'onboarding' })).error).toBeNull()
+    }
+    const events = must(await user.client.from('consent_events').select('kind').in('kind', ['terms', 'privacy']))
+    expect(events.map((e) => e.kind).sort()).toEqual(['privacy', 'terms'])
+  })
+
+  it('applies the shown plan and completes onboarding at the server time', async () => {
+    const target = { energy_kcal: 2100, protein_g: 140, carbs_g: 230, fat_g: 70, water_ml: 2400 }
+    const done = must(await user.client.rpc('complete_onboarding', { p_effective_from: '2026-12-01', p_target_source: 'manual', p_target: target }))
+    expect(done.onboarding_completed_at).not.toBeNull()
+    expect(must(await user.client.rpc('get_nutrition_target', { p_day: '2026-12-02' }))).toMatchObject({ ...target, source: 'manual' })
+
+    const again = must(await user.client.rpc('complete_onboarding', { p_effective_from: '2026-12-01' }))
+    expect(again.onboarding_completed_at).toBe(done.onboarding_completed_at)
+  })
+})
+
 // #32: portable export and complete, verified deletion.
 describe('data export and account deletion', () => {
   let user: TestUser
@@ -178,6 +229,33 @@ describe('data export and account deletion', () => {
   it('requires the confirmation text', async () => {
     const result = await user.client.rpc('delete_my_account', { p_confirmation: 'smazat' })
     expect(result.error?.code).toBe('22023')
+  })
+
+  it('requires a recent sign-in in a session that is still active', async () => {
+    expect((await anonClient().rpc('delete_my_account', { p_confirmation: 'SMAZAT' })).error?.code).toBe('42501')
+
+    const stale = await createUser('leaver-stale')
+    const revoked = await createUser('leaver-revoked')
+    try {
+      // The amr timestamp in a refreshed token is the time of the original sign-in.
+      const { session } = (await stale.client.auth.getSession()).data
+      const sessionId = JSON.parse(Buffer.from(session!.access_token.split('.')[1]!, 'base64url').toString()).session_id
+      await sql(`update auth.mfa_amr_claims set created_at = now() - interval '1 hour', updated_at = now() - interval '1 hour' where session_id = $1`, [sessionId])
+      must(await stale.client.auth.refreshSession())
+      const late = await stale.client.rpc('delete_my_account', { p_confirmation: 'SMAZAT' })
+      expect(late.error).toMatchObject({ code: '42501', hint: 'reauthenticate', message: 'Recent sign-in required' })
+
+      const token = (await revoked.client.auth.getSession()).data.session!.access_token
+      expect((await admin.auth.admin.signOut(token, 'local')).error).toBeNull()
+      const signedOut = await tokenClient(token).rpc('delete_my_account', { p_confirmation: 'SMAZAT' })
+      expect(signedOut.error).toMatchObject({ code: '42501', hint: 'reauthenticate', message: 'Active sign-in required' })
+
+      for (const account of [stale, revoked]) {
+        expect((await admin.auth.admin.getUserById(account.id)).data.user).not.toBeNull()
+      }
+    } finally {
+      await Promise.all([deleteUser(stale), deleteUser(revoked)])
+    }
   })
 
   it('deletes the account, workouts and private rows and releases the handle after its files are removed', async () => {

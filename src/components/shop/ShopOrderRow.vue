@@ -1,14 +1,11 @@
 <script setup lang="ts">
-withDefaults(
-  defineProps<{
-    title?: string
-    /** Variant line, e.g. "Černá · M · 1 ks". */
-    detail?: string
-    /** Formatted value shown on the right, e.g. "649 Kč". */
-    value?: string
-  }>(),
-  { title: 'Tričko Core', detail: 'Černá · M · 1 ks', value: '649 Kč' },
-)
+defineProps<{
+  title: string
+  /** Variant line, e.g. "Černá · M · 1 ks". */
+  detail: string
+  /** Formatted value shown on the right, e.g. "649 Kč". */
+  value: string
+}>()
 </script>
 
 <template>

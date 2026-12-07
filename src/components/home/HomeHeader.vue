@@ -20,10 +20,10 @@ export interface LoginDayData {
 withDefaults(
   defineProps<{
     /** Selected day shown as the page title. */
-    title?: string
+    title: string
     /** Monday–Sunday login overview. */
-    week?: LoginDayData[]
-    streakDays?: number
+    week: LoginDayData[]
+    streakDays: number
     accountLabel?: string
     avatarUrl?: string | null
     accountName?: string
@@ -31,17 +31,6 @@ withDefaults(
     dayPickerExpanded?: boolean
   }>(),
   {
-    title: 'Dnes',
-    week: () => [
-      { label: 'Po', loggedIn: true },
-      { label: 'Út', loggedIn: true },
-      { label: 'St', loggedIn: true },
-      { label: 'Čt', loggedIn: true },
-      { label: 'Pá', loggedIn: true },
-      { label: 'So', loggedIn: true },
-      { label: 'Ne', loggedIn: true, today: true },
-    ],
-    streakDays: 7,
     accountLabel: 'Účet',
     dayPickerExpanded: false,
   },
@@ -173,13 +162,6 @@ const emit = defineEmits<{
   border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
-}
-
-.home-header__day-picker:focus-visible,
-.home-header__day:focus-visible,
-.home-header__account:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .home-header__week {

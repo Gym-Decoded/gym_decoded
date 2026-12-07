@@ -5,13 +5,12 @@ import { DEFAULT_SETS_OPTIONS, REST_MAX_SECONDS, restLabel, withValue } from './
 
 const props = withDefaults(
   defineProps<{
-    name?: string
+    name: string
     /** Read-only overview (Figma list mode "Přehled") – plain values without selects. */
     readonly?: boolean
     setsOptions?: number[]
   }>(),
   {
-    name: 'Dřep',
     readonly: false,
     setsOptions: () => DEFAULT_SETS_OPTIONS,
   },

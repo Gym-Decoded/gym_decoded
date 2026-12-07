@@ -1,0 +1,47 @@
+import type { Database } from './database'
+import type { DiaryDayData } from '../lib/api/diary'
+import type { ProfileRows, SuggestedTargets } from '../lib/api/settings'
+import type { Cart, CatalogColor, OrderPayload } from '../lib/api/shop'
+import type { FriendRequestItem, SharedSnapshot } from '../lib/api/social'
+import type { SessionPayload } from '../lib/api/workouts'
+import type { ActivitySummary } from '../lib/session'
+
+type PublicSchema = Database['public']
+type Functions = PublicSchema['Functions']
+type ShopCatalog = PublicSchema['Views']['shop_catalog']
+
+/** Payloads of the RPCs that build their result as jsonb; the generator can only type them as `Json`. */
+interface JsonReturns {
+  get_diary_day: DiaryDayData
+  record_activity: ActivitySummary
+  save_profile: ProfileRows
+  suggest_nutrition_targets: SuggestedTargets | null
+  get_shop_status: { sales_enabled: boolean }
+  get_cart: Cart
+  place_order: OrderPayload
+  get_order: OrderPayload | null
+  submit_withdrawal: { id: number; status: string }
+  submit_complaint: { id: number; complaint_number: string }
+  get_friend_requests: { received: FriendRequestItem[]; sent: FriendRequestItem[] }
+  get_friends: SharedSnapshot[]
+  preview_my_sharing: SharedSnapshot | null
+  start_workout_session: SessionPayload
+  get_active_workout_session: SessionPayload | null
+  get_workout_session: SessionPayload | null
+  pause_workout_session: SessionPayload
+  resume_workout_session: SessionPayload
+  finish_workout_session: SessionPayload
+}
+
+type TypedFunctions = Omit<Functions, keyof JsonReturns> & {
+  [Name in keyof JsonReturns]: Omit<Functions[Name], 'Returns'> & { Returns: JsonReturns[Name] }
+}
+
+type TypedViews = Omit<PublicSchema['Views'], 'shop_catalog'> & {
+  shop_catalog: Omit<ShopCatalog, 'Row'> & { Row: Omit<ShopCatalog['Row'], 'colors'> & { colors: CatalogColor[] | null } }
+}
+
+/** The generated schema with typed JSON payloads; the type of every Supabase client in the app. */
+export type AppDatabase = Omit<Database, 'public'> & {
+  public: Omit<PublicSchema, 'Functions' | 'Views'> & { Functions: TypedFunctions; Views: TypedViews }
+}

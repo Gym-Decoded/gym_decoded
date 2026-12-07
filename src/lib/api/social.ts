@@ -46,11 +46,11 @@ export interface SharedSnapshot {
 export async function searchProfiles(query: string, signal?: AbortSignal): Promise<ProfileCard[]> {
   let request = supabase.rpc('search_profiles', { p_query: query, p_limit: 20 })
   if (signal) request = request.abortSignal(signal)
-  return (unwrap(await request) ?? []) as ProfileCard[]
+  return unwrap(await request) as ProfileCard[]
 }
 
 export async function getProfileByInviteCode(code: string, signal: AbortSignal): Promise<ProfileCard | null> {
-  const rows = unwrap(await supabase.rpc('get_profile_by_invite_code', { p_invite_code: code }).abortSignal(signal)) ?? []
+  const rows = unwrap(await supabase.rpc('get_profile_by_invite_code', { p_invite_code: code }).abortSignal(signal))
   return (rows[0] as ProfileCard | undefined) ?? null
 }
 
@@ -73,19 +73,19 @@ export async function cancelFriendRequest(requestId: number) {
 }
 
 export async function removeFriend(userId: string): Promise<boolean> {
-  return unwrap(await supabase.rpc('remove_friend', { p_user_id: userId })) as boolean
+  return unwrap(await supabase.rpc('remove_friend', { p_user_id: userId }))
 }
 
 export async function getFriendRequests(): Promise<{ received: FriendRequestItem[]; sent: FriendRequestItem[] }> {
-  return unwrap(await supabase.rpc('get_friend_requests')) as unknown as { received: FriendRequestItem[]; sent: FriendRequestItem[] }
+  return unwrap(await supabase.rpc('get_friend_requests'))
 }
 
 export async function getFriends(): Promise<SharedSnapshot[]> {
-  return (unwrap(await supabase.rpc('get_friends')) as unknown as SharedSnapshot[]) ?? []
+  return (unwrap(await supabase.rpc('get_friends'))) ?? []
 }
 
 export async function previewMySharing(): Promise<SharedSnapshot | null> {
-  return unwrap(await supabase.rpc('preview_my_sharing')) as unknown as SharedSnapshot | null
+  return unwrap(await supabase.rpc('preview_my_sharing'))
 }
 
 export async function getSharingSettings(userId: string): Promise<SharingSettings | null> {
@@ -101,14 +101,5 @@ export async function updateSharingSettings(
 
 export async function getActivityDays(from: string, to: string): Promise<string[]> {
   const rows = unwrap(await supabase.from('activity_days').select('day').gte('day', from).lte('day', to))
-  return (rows ?? []).map((r) => r.day)
-}
-
-export async function getMyStreak() {
-  return unwrap(await supabase.rpc('get_my_streak')) as unknown as {
-    today: string
-    current_streak: number
-    longest_streak: number
-    last_active_on: string | null
-  }
+  return rows.map((r) => r.day)
 }

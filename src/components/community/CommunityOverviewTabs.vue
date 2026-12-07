@@ -7,9 +7,9 @@ const props = withDefaults(
   defineProps<{
     label?: string
     /** Pending requests shown as "Žádosti · 2"; `null` hides the count. */
-    requestCount?: number | null
+    requestCount: number | null
   }>(),
-  { label: 'Community', requestCount: 2 },
+  { label: 'Community' },
 )
 
 const active = defineModel<CommunityOverviewTab>({ default: 'friends' })

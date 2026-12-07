@@ -58,33 +58,32 @@ src/
   assets/<domain>/ other static assets exported from Figma
   components/
     base/          AppIcon
+    app/           AppButton, AppSecondaryButton, AppTextLink, AppActionMenu, AppDialog, AppField, PageHeader, PageState, …
     brand/         BrandSymbol, BrandHorizontal, BrandStacked, BrandAppIcon (logo; colors brand / inverse / mono)
     auth/          AuthButton
-    nutrition/     DayNavigator, KcalStat, KcalHeader, MacroProgress, MacroDetails, WaterCounter, FoodItemRow, MealSection,
-                   DiaryQuickLog, DiaryCalendar, MealCompositionHeader, MealIngredientRow, MealIngredientTotals,
-                   MealDaySelectionRow, MyMealsQuickLog, LoggedCompositeMeal
-    logging/       FoodSelectorRow, FoodAndDrinkSelector, LoggingMenu, WeightLog, LoggingDayPicker, LoggingMealPicker
-    workout/       WorkoutCard, WorkoutCardActions, WorkoutOverviewMetadata, WorkoutExercise, WorkoutRestTimer, WorkoutLiveRestTimer, ExerciseLoadInput,
-                   CustomWorkoutCountInput, ActualExerciseRepsInput, WorkoutRoutineRow, WorkoutSelectionRow,
-                   WorkoutExerciseList, WorkoutBodyPartOption, WorkoutBodyPartFilter, WorkoutRecoveryLength
-    shop/          ShopProductIllustration, ShopProductCard, ShopCartItem, ShopOrderField, ShopPriceSummary,
-                   ShopSizePicker, ShopCollectionHeader, ShopCollectionLink, ShopColorChoice, ShopTextLink,
-                   ShopOrderRow, ShopSecondaryButton, ShopBackButton (catalogue in shop.ts)
-    statistics/    StatisticsExerciseCard, StatisticsExerciseRow, StatisticsExerciseTable, StatisticsHistoryRow,
+    nutrition/     DayNavigator, KcalStat, KcalHeader, MacroProgress, MacroDetails, WaterCounter, FoodItemRow, MealSection
+                   (undoable diary deletions in pending-deletions.ts)
+    logging/       LoggingMenu, LoggingDayPicker, LoggingMealPicker
+    workout/       WorkoutCard, WorkoutOverviewMetadata, ExerciseLoadInput, WorkoutRoutineRow, WorkoutSelectionRow,
+                   WorkoutExerciseList, WorkoutBodyPartOption, WorkoutBodyPartFilter, WorkoutRecoveryLength, CardioModeToggle
+    shop/          ShopProductIllustration, ShopProductCard, ShopCartItem, ShopPriceSummary,
+                   ShopSizePicker, ShopCollectionHeader, ShopColorChoice, ShopOrderRow,
+                   ContactAddressFields (illustrations in shop.ts; the catalogue lives in the database)
+    statistics/    StatisticsExerciseRow, StatisticsExerciseTable, StatisticsHistoryRow,
                    StatisticsPagination, StatisticsWeightChart (mobile + desktop), InfoIcon, E1rmHistoryRow,
-                   StatisticsDropdown, StatisticsTabs, NutritionPeriod, NutritionLegendRow, NutritionChartSelector
+                   StatisticsDropdown, StatisticsTabs, NutritionLegendRow, NutritionChartSelector
     navigation/    BottomNavbar
     desktop/       DesktopSidebar
-    onboarding/    OnboardingOption, OnboardingPhoto
+    onboarding/    OnboardingOption, OnboardingPhoto, OnboardingFrame, OnboardingPlan
+                   (draft storage and migrations in draft.ts, the daily plan in plan.ts)
     home/          LoginStreak, HomeHeader, HomeLoginDay
     community/     CommunityFriendCard, CommunityRequestCard, CommunitySharingSwitch, CommunityRequestOption,
-                   CommunityRequestSwitcher, CommunityNotificationBadge, CommunitySampleQrCode, CommunityBackButton,
-                   CommunityClearButton, CommunityDetailHeader, CommunityAddMethodTabs, CommunityStatusCard,
-                   CommunityQrInvite, CommunityScannerAccess, CommunityScannerArea, CommunityRequestStatus,
-                   CommunitySentRequest, CommunityAddButton, CommunitySearchField, CommunityAccountIdentity,
-                   CommunitySearchTab, CommunityMySharingButton, CommunityOverviewHeader, CommunityOverviewTabs,
-                   CommunityRequestTabs
-    settings/      SettingsNavigationRow, SettingsInputField
+                   CommunityRequestSwitcher, CommunityNotificationBadge, CommunitySampleQrCode,
+                   CommunityClearButton, CommunityAddMethodTabs,
+                   CommunityQrInvite, CommunityScannerArea,
+                   CommunitySentRequest, CommunitySearchField, CommunityAccountIdentity,
+                   CommunitySearchTab, CommunityMySharingButton, CommunityOverviewHeader, CommunityOverviewTabs
+    settings/      SettingsNavigationRow
     app/           AppShell, AppButton, AppField, AppDialog, PageHeader, PageState, SaveStatus (app-only, no stories)
 ```
 

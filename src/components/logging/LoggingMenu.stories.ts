@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn } from 'storybook/test'
 import { computed, ref } from 'vue'
 import LoggingMenu from './LoggingMenu.vue'
-import type { LoggingMeal } from './logging'
+import type { MealType } from '../../lib/nutrition'
 
 const meta = {
   title: 'Logging/LoggingMenu',
@@ -12,6 +12,7 @@ const meta = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=53-736' },
   },
   args: {
+    dayLabel: 'Dnes, 7. 11.',
     onClose: fn(),
     onPrevDay: fn(),
     onNextDay: fn(),
@@ -67,6 +68,7 @@ export const Default: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Zapsat jídlo' }))
     await expect(args.onMealRequired).toHaveBeenCalledOnce()
     await expect(args.onLogFood).not.toHaveBeenCalled()
+    await expect(canvas.getByRole('button', { name: 'Snídaně' })).toHaveFocus()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Zavřít' }))
     await expect(args.onClose).toHaveBeenCalledOnce()
@@ -111,7 +113,7 @@ export const PrototypeFlow: Story = {
   render: (args) => ({
     components: { LoggingMenu },
     setup() {
-      const meal = ref<LoggingMeal | null>(null)
+      const meal = ref<MealType | null>(null)
       const index = ref(1)
       return {
         args,

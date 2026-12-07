@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
+
 withDefaults(
   defineProps<{
     variant?: 'primary' | 'secondary' | 'danger' | 'text'
@@ -6,7 +8,7 @@ withDefaults(
     disabled?: boolean
     busy?: boolean
     block?: boolean
-    to?: string
+    to?: RouteLocationRaw
   }>(),
   { variant: 'primary', type: 'button' },
 )
@@ -87,11 +89,6 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .app-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.app-button:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 
 .app-button__spinner {

@@ -1,16 +1,10 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
 
-withDefaults(
-  defineProps<{
-    name?: string
-    description?: string
-  }>(),
-  {
-    name: 'Dřep',
-    description: 'Nohy · vlastní váha',
-  },
-)
+defineProps<{
+  name: string
+  description: string
+}>()
 
 const selected = defineModel<boolean>('selected', { default: true })
 </script>
@@ -33,7 +27,6 @@ const selected = defineModel<boolean>('selected', { default: true })
     </button>
   </div>
 </template>
-
 
 <style scoped>
 .workout-selection-row {
@@ -79,10 +72,5 @@ const selected = defineModel<boolean>('selected', { default: true })
 
 .workout-selection-row__toggle--on {
   color: var(--color-primary-main);
-}
-
-.workout-selection-row__toggle:focus-visible {
-  outline: 2px solid var(--color-primary-400);
-  outline-offset: 2px;
 }
 </style>

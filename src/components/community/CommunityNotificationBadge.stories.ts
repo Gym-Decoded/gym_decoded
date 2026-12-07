@@ -9,6 +9,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=363-26' },
   },
+  args: { count: 2 },
 } satisfies Meta<typeof CommunityNotificationBadge>
 
 export default meta

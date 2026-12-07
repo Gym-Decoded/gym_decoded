@@ -5,15 +5,13 @@ import { progressPercent } from './types'
 
 const props = withDefaults(
   defineProps<{
-    consumed?: number
-    goal?: number
+    consumed: number
+    goal: number
     remainingLabel?: string
     consumedLabel?: string
     goalLabel?: string
   }>(),
   {
-    consumed: 1522,
-    goal: 2650,
     remainingLabel: 'Zbývá',
     consumedLabel: 'Zkonzumováno',
     goalLabel: 'Cíl',

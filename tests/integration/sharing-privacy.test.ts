@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { anonClient, befriend, createUser, deleteUser, must, type TestUser } from './env'
+import { anonClient, befriend, createUser, deleteUser, must, sql, type TestUser } from './env'
 
 // #28 / #33: the streak and other statistics reach only confirmed friends, and only while shared.
 describe('sharing privacy', () => {
@@ -101,6 +101,18 @@ describe('sharing privacy', () => {
     const incoming = must(await stranger.client.rpc('send_friend_request', { p_user_id: owner.id }))
     expect(incoming.status).toBe('pending')
     must(await stranger.client.rpc('cancel_friend_request', { p_request_id: incoming.id }))
+  })
+
+  it('shows a friend the target the owner sees, also before the first target takes effect', async () => {
+    await sql('delete from public.nutrition_targets where user_id = $1', [owner.id])
+    must(await owner.client.from('nutrition_targets').insert({ effective_from: '2099-01-01', energy_kcal: 2100, protein_g: 130, carbs_g: 230, fat_g: 70, water_ml: 2500, source: 'manual' }).select())
+    must(await owner.client.from('sharing_settings').update({ share_energy: true, share_macros: true }).eq('user_id', owner.id).select())
+    try {
+      expect(must(await owner.client.rpc('get_diary_day', {})).target).toMatchObject({ energy_kcal: 2100, protein_g: 130 })
+      expect(await snapshotFor(friend)).toMatchObject({ energy: { target_kcal: 2100 }, macros: { target_protein_g: 130 } })
+    } finally {
+      must(await owner.client.from('sharing_settings').update({ share_energy: false, share_macros: false }).eq('user_id', owner.id).select())
+    }
   })
 
   it('cuts off access when the friendship ends', async () => {

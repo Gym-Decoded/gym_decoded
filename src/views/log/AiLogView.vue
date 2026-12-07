@@ -3,11 +3,11 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
+import { logRoute, useLoggingContext } from '../../lib/logging-route'
 
 const route = useRoute()
 const mode = computed(() => (route.query.rezim === 'foto' ? 'foto' : 'hlas'))
-const day = computed(() => (typeof route.query.den === 'string' ? route.query.den : ''))
-const meal = computed(() => (typeof route.query.cast === 'string' ? route.query.cast : 'snack'))
+const { day, meal } = useLoggingContext()
 </script>
 
 <template>
@@ -21,8 +21,8 @@ const meal = computed(() => (typeof route.query.cast === 'string' ? route.query.
       </p>
       <p class="text-body-sm">Ruční zápis je vždy zdarma:</p>
       <div class="form-actions">
-        <AppButton :to="`/zapis/jidlo?den=${day}&cast=${meal}`">Zapsat ručně</AppButton>
-        <AppButton variant="secondary" :to="`/zapis/kod?den=${day}&cast=${meal}`">Naskenovat čárový kód</AppButton>
+        <AppButton :to="logRoute('/zapis/jidlo', day, meal)">Zapsat ručně</AppButton>
+        <AppButton variant="secondary" :to="logRoute('/zapis/kod', day, meal)">Naskenovat čárový kód</AppButton>
       </div>
     </section>
   </div>

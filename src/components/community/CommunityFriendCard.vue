@@ -4,32 +4,18 @@ import LoginStreak from '../home/LoginStreak.vue'
 import UserAvatar from '../app/UserAvatar.vue'
 
 /** Stat values are `null` when the friend has not allowed sharing them. */
-const props = withDefaults(
-  defineProps<{
-    name?: string
-    handle?: string
-    initials?: string
-    avatarUrl?: string | null
-    /** `null` hides the streak when the friend does not share it. */
-    streakDays?: number | null
-    weightKg?: number | null
-    energyKcal?: number | null
-    proteinG?: number | null
-    carbsG?: number | null
-    fatG?: number | null
-  }>(),
-  {
-    name: 'Jakub Novák',
-    handle: '@jakubnovak',
-    initials: 'JK',
-    streakDays: 7,
-    weightKg: 82.5,
-    energyKcal: 2140,
-    proteinG: 152,
-    carbsG: 248,
-    fatG: 60,
-  },
-)
+const props = defineProps<{
+  name: string
+  handle: string
+  avatarUrl?: string | null
+  /** `null` hides the streak when the friend does not share it. */
+  streakDays: number | null
+  weightKg: number | null
+  energyKcal: number | null
+  proteinG: number | null
+  carbsG: number | null
+  fatG: number | null
+}>()
 
 const number = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 })
 const format = (value: number, unit: string) => `${number.format(value)} ${unit}`
@@ -56,7 +42,7 @@ const macros = computed(() =>
   <article class="community-friend-card" :aria-label="name">
     <div class="community-friend-card__header">
       <div class="community-friend-card__identity">
-        <UserAvatar :src="avatarUrl" :initials="initials" />
+        <UserAvatar :src="avatarUrl" :name="name" />
         <div class="community-friend-card__name">
           <h3 class="text-body-md-semibold community-friend-card__title">{{ name }}</h3>
           <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>

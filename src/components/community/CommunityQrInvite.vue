@@ -4,16 +4,14 @@ import CommunitySampleQrCode from './CommunitySampleQrCode.vue'
 withDefaults(
   defineProps<{
     title?: string
-    name?: string
-    handle?: string
+    name: string
+    handle: string
     hint?: string
     /** URL of the generated invite QR code; falls back to the sample graphic. */
     qrSrc?: string
   }>(),
   {
     title: 'Můj QR kód',
-    name: 'Tomáš',
-    handle: '@tomas',
     hint: 'Druhý člověk kód načte a pošle ti žádost.',
     qrSrc: undefined,
   },

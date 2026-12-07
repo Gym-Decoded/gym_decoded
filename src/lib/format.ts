@@ -22,7 +22,7 @@ export function nutrientAmount(value: number, unit: string): string {
 }
 
 export function kg(value: number | null | undefined): string {
-  return value == null ? '—' : `${num(value)} kg`
+  return value == null || !Number.isFinite(value) ? '—' : `${num(value)} kg`
 }
 
 /** Accepts both decimal comma and dot; returns null for anything that is not a plain number. */
