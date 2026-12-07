@@ -155,10 +155,13 @@ function statsMock() {
     </div>`
 }
 
-const heroSlideList: { label: string; photo: string; alt: string; top: string; bottom: string }[] = [
+// The original onboarding photos are cropped to 4:5 in CSS; `focus` is the object-position y offset.
+const heroSlideList: { label: string; photo: string; height: number; focus: string; alt: string; top: string; bottom: string }[] = [
   {
     label: 'Trénink',
-    photo: 'trenink',
+    photo: 'gym',
+    height: 3236,
+    focus: '67%',
     alt: 'Sportovkyně v posilovně odpočívá po tréninku',
     top: `<span class="site-float__icon site-float__icon--protein">${icon('dumbbell')}</span>
               <span><strong>Dřep</strong>3 × 10 · 60&nbsp;kg</span>
@@ -169,7 +172,9 @@ const heroSlideList: { label: string; photo: string; alt: string; top: string; b
   },
   {
     label: 'Jídlo',
-    photo: 'jidlo',
+    photo: 'food',
+    height: 2730,
+    focus: '38%',
     alt: 'Miska s vydatným jídlem plným zeleniny a bílkovin',
     top: `<span class="site-float__icon site-float__icon--kcal">${icon('barcode')}</span>
               <span><strong>Oběd</strong>Tofu se zeleninou</span>
@@ -185,7 +190,9 @@ const heroSlideList: { label: string; photo: string; alt: string; top: string; b
   },
   {
     label: 'Pokrok',
-    photo: 'pokrok',
+    photo: 'runner',
+    height: 3236,
+    focus: '49%',
     alt: 'Běžec probíhá cílem závodu',
     top: `<span class="site-float__icon site-float__icon--carbs">${icon('chart')}</span>
               <span><strong>Odhad 1RM</strong>Dřep · 82,5&nbsp;kg</span>
@@ -201,11 +208,9 @@ const heroSlideList: { label: string; photo: string; alt: string; top: string; b
 function heroSlides() {
   return `<div class="site-hero__visual site-slides" data-slides role="region" aria-roledescription="prezentace" aria-label="Ukázky z aplikace">
             <div class="site-slides__stage" data-slide-stage>
-              ${heroSlideList.map(({ label, photo, alt, top, bottom }, index) => `<div class="site-slide${index ? '' : ' is-active'}" data-slide role="group" aria-roledescription="snímek" aria-label="${index + 1} ze ${heroSlideList.length}: ${label}"${index ? ' hidden' : ''}>
-                <img class="site-slide__photo" src="/seo/hero-${photo}-800.webp"
-                  srcset="/seo/hero-${photo}-480.webp 480w, /seo/hero-${photo}-800.webp 800w"
-                  sizes="(max-width: 899px) calc(100vw - 40px), 480px"
-                  width="800" height="1000" ${index ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'}
+              ${heroSlideList.map(({ label, photo, height, focus, alt, top, bottom }, index) => `<div class="site-slide${index ? '' : ' is-active'}" data-slide role="group" aria-roledescription="snímek" aria-label="${index + 1} ze ${heroSlideList.length}: ${label}"${index ? ' hidden' : ''}>
+                <img class="site-slide__photo" src="/seo/photos/photo-${photo}.webp" style="object-position: 50% ${focus}"
+                  width="1820" height="${height}" ${index ? 'loading="lazy" decoding="async"' : 'fetchpriority="high"'}
                   alt="${escapeHtml(alt)}">
                 <div class="site-float site-float--top" aria-hidden="true">
               ${top}

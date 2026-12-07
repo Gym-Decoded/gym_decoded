@@ -9,9 +9,13 @@ import { escapeHtml, renderAbout, renderFeature, renderHome, renderNotFound } fr
 const appFile = 'app.html'
 const homeEntry = '/src/seo/home.ts'
 const notFound = renderNotFound()
-// Static pages have no Vite CSS pipeline, so the app's tokens and Poppins files are published next to site.css.
+// Static pages have no Vite asset pipeline, so the app's tokens, Poppins files and onboarding photos are published next to site.css.
 const publicAssets = new Map<string, { source: string; type: string }>([
   ['seo/tokens.css', { source: 'src/styles/tokens.css', type: 'text/css' }],
+  ...['gym', 'food', 'runner'].map((photo) => {
+    const file = `photo-${photo}.webp`
+    return [`seo/photos/${file}`, { source: `src/assets/onboarding/${file}`, type: 'image/webp' }] as const
+  }),
   ...['latin-400', 'latin-600', 'latin-ext-400', 'latin-ext-600'].map((variant) => {
     const file = `poppins-${variant}-normal.woff2`
     return [`seo/fonts/${file}`, { source: `node_modules/@fontsource/poppins/files/${file}`, type: 'font/woff2' }] as const
