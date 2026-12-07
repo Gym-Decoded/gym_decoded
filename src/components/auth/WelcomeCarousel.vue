@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import OnboardingPhoto, { type OnboardingPhotoName } from '../onboarding/OnboardingPhoto.vue'
-import activeDotUrl from '../../assets/auth/slide-active.svg'
-import inactiveDotUrl from '../../assets/auth/slide-inactive.svg'
 import trendUrl from '../../assets/auth/progress-trend.svg'
 
 interface Slide {
@@ -22,6 +20,8 @@ const PROTEIN_BARS = [16, 27, 29, 27, 38, 34, 43]
 const WEEK_DAYS = ['P', 'Ú', 'S', 'Č', 'P', 'S', 'N']
 
 const index = ref(0)
+const emit = defineEmits<{ slide: [photo: OnboardingPhotoName] }>()
+watch(index, (i) => emit('slide', SLIDES[i]!.photo))
 const viewport = ref<HTMLElement | null>(null)
 // Hover, focus or touch inside the carousel pauses autoplay so the user can read and navigate.
 const paused = ref(false)
@@ -123,7 +123,9 @@ onBeforeUnmount(() => {
     </div>
 
     <p class="welcome-carousel__caption text-body-lg-semibold" :aria-live="paused ? 'polite' : 'off'">
-      {{ SLIDES[index]!.caption[0] }}<br />{{ SLIDES[index]!.caption[1] }}
+      <Transition name="welcome-caption" mode="out-in">
+        <span :key="index">{{ SLIDES[index]!.caption[0] }}<br />{{ SLIDES[index]!.caption[1] }}</span>
+      </Transition>
     </p>
 
     <div class="welcome-carousel__dots">
@@ -136,7 +138,7 @@ onBeforeUnmount(() => {
         :aria-current="i === index ? 'true' : undefined"
         @click="go(i)"
       >
-        <img :src="i === index ? activeDotUrl : inactiveDotUrl" width="16" height="32" alt="" />
+        <span class="welcome-carousel__pip" />
       </button>
     </div>
   </div>
@@ -191,7 +193,9 @@ onBeforeUnmount(() => {
   padding: 12px;
   overflow: hidden;
   border-radius: 12px;
-  background: rgb(28 63 109 / 78%);
+  background: rgb(28 63 109 / 62%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
+  backdrop-filter: blur(12px);
   color: var(--color-white);
   font-family: var(--font-family-base);
   line-height: var(--line-height-base);
@@ -329,8 +333,10 @@ onBeforeUnmount(() => {
 }
 
 .welcome-carousel__dot {
-  display: block;
-  width: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
   height: 32px;
   padding: 0;
   border: 0;
@@ -338,8 +344,16 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.welcome-carousel__dot img {
-  display: block;
+.welcome-carousel__pip {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-main);
+}
+
+.welcome-carousel__dot[aria-current='true'] .welcome-carousel__pip {
+  width: 24px;
+  background: var(--color-primary-main);
 }
 
 .welcome-carousel__dot:focus-visible {
@@ -384,6 +398,22 @@ onBeforeUnmount(() => {
 
   .welcome-carousel__caption {
     width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-carousel__pip {
+    transition: width 300ms cubic-bezier(0.2, 0.7, 0.2, 1), background-color 300ms ease;
+  }
+
+  .welcome-caption-enter-active,
+  .welcome-caption-leave-active {
+    transition: opacity 200ms ease;
+  }
+
+  .welcome-caption-enter-from,
+  .welcome-caption-leave-to {
+    opacity: 0;
   }
 }
 </style>

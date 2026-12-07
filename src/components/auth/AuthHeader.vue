@@ -57,6 +57,23 @@ function back() {
   cursor: pointer;
 }
 
+@media (hover: hover) {
+  .auth-header__back:hover {
+    background: var(--color-white);
+    box-shadow: 0 6px 16px -8px rgb(28 63 109 / 35%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-header__back {
+    transition: background-color 160ms ease, box-shadow 200ms ease, scale 120ms ease;
+  }
+
+  .auth-header__back:active {
+    scale: 0.94;
+  }
+}
+
 .auth-header__title {
   flex: 1;
   min-width: 0;

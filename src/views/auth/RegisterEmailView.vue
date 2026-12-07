@@ -53,7 +53,7 @@ async function submit() {
 </script>
 
 <template>
-  <AuthLayout>
+  <AuthLayout photo="food">
     <AuthHeader title="Vytvořit účet" fallback="/registrace" />
     <form class="auth-content" novalidate @submit.prevent="submit">
       <h2 class="auth-title auth-title--start text-heading-sm-m">Všechno začíná<br />prvním krokem.</h2>

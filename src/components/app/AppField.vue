@@ -167,6 +167,27 @@ const id = useId()
   opacity: 1;
 }
 
+.app-field--filled .app-field__input:hover {
+  background: var(--color-white);
+}
+
+.app-field--filled .app-field__input:focus-visible {
+  outline: 0;
+  border-color: var(--color-primary-400);
+  background: var(--color-white);
+  box-shadow: 0 0 0 4px rgb(37 130 254 / 18%);
+}
+
+.app-field--filled.app-field--error .app-field__input {
+  border-color: var(--color-state-danger-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-field--filled .app-field__input {
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
+  }
+}
+
 .app-field__suffix {
   position: absolute;
   right: 12px;
