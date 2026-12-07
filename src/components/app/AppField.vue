@@ -154,8 +154,36 @@ const id = useId()
 }
 
 .app-field--onboarding .app-field__input::placeholder {
-  color: var(--color-black-800);
+  color: var(--color-neutral-muted);
   opacity: 1;
+}
+
+.app-field--onboarding .app-field__input:not(:disabled):hover {
+  background-color: var(--color-white);
+}
+
+.app-field--onboarding .app-field__input:focus-visible {
+  outline: 4px solid rgb(37 130 254 / 18%);
+  outline-offset: 0;
+  background-color: var(--color-white);
+  box-shadow: inset 0 0 0 1.5px var(--color-primary-400);
+}
+
+.app-field--onboarding.app-field--error .app-field__input:focus-visible {
+  outline-color: rgb(191 32 46 / 15%);
+  box-shadow: inset 0 0 0 1.5px var(--color-state-danger-strong);
+}
+
+.app-field--onboarding .app-field__input:disabled {
+  color: var(--color-neutral-muted);
+}
+
+.app-field--onboarding select.app-field__input {
+  padding-right: 44px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23768198' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-position: right 16px center;
+  background-repeat: no-repeat;
+  cursor: pointer;
 }
 
 .app-field--onboarding .app-field__hint {
@@ -183,7 +211,8 @@ const id = useId()
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .app-field--filled .app-field__input {
+  .app-field--filled .app-field__input,
+  .app-field--onboarding .app-field__input {
     transition: background-color 160ms ease, border-color 160ms ease, box-shadow 200ms ease;
   }
 }

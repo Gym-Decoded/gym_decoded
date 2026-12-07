@@ -7,6 +7,7 @@ import AuthLegalLinks from '../components/auth/AuthLegalLinks.vue'
 import OnboardingFrame from '../components/onboarding/OnboardingFrame.vue'
 import OnboardingOption from '../components/onboarding/OnboardingOption.vue'
 import OnboardingPlan from '../components/onboarding/OnboardingPlan.vue'
+import OnboardingProgress from '../components/onboarding/OnboardingProgress.vue'
 import { isWeightGoal, loadDraft, saveDraft, weightGoalCount, type StepId } from '../components/onboarding/draft'
 import { preparePlan } from '../components/onboarding/plan'
 import habitsIllustration from '../assets/onboarding/habits.svg'
@@ -313,6 +314,13 @@ async function back() {
 
 <template>
   <main class="onboarding">
+    <OnboardingProgress
+      class="onboarding__progress"
+      :title="step.title"
+      :position="complete ? null : index + 1"
+      :total="COUNTED_STEPS"
+      :blue="step.blue"
+    />
     <Transition
       :name="stepTransition"
       @before-enter="sliding = true"
@@ -322,13 +330,10 @@ async function back() {
     >
       <OnboardingFrame
         :key="draft.stepId"
-        :title="step.title"
         :heading="step.heading"
         :lead="step.lead"
         :illustration="step.illustration"
         :blue="step.blue"
-        :position="complete ? null : index + 1"
-        :total="COUNTED_STEPS"
         :busy="busy"
         :sliding="sliding"
         :focus-heading="stepChanged"
@@ -360,7 +365,7 @@ async function back() {
         <template v-else-if="step.id === 'about'">
           <OnboardingOption v-for="option in sexes" :key="option.value" kind="radio" name="sex" :value="option.value"
             :label="option.label" :model-value="draft.sex === option.value" @update:model-value="$event && (draft.sex = option.value)" />
-          <AppField v-model="draft.age" appearance="onboarding" label="Kolik ti je let?"
+          <AppField v-model="draft.age" appearance="onboarding" label="Kolik ti je let?" placeholder="30 let"
             inputmode="numeric" :error="submitted ? fieldErrors.age : null" />
           <AppField v-model="draft.country" appearance="onboarding" label="Kde žiješ?" autocomplete="country" :select-options="COUNTRIES" />
         </template>
@@ -415,6 +420,16 @@ async function back() {
   display: grid;
   overflow: clip;
   background: var(--color-neutral-200);
+}
+
+/* Shares the grid cell with the sliding steps and matches OnboardingFrame's padding. */
+.onboarding__progress {
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: start;
+  padding-top: var(--space-2xl);
+  padding-inline: max(var(--space-xl), calc((100% - var(--desktop-content-width)) / 2));
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {

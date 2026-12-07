@@ -4,10 +4,6 @@ import backIcon from '../../assets/auth/chevron-auth.svg'
 import lightBackIcon from '../../assets/onboarding/back-light.svg'
 
 const props = defineProps<{
-  title: string
-  /** 1-based position in the progress bar; null hides the progress. */
-  position: number | null
-  total: number
   /** Line breaks (`\n`) apply on narrow screens only. */
   heading: string
   lead?: string
@@ -30,21 +26,8 @@ onMounted(() => {
 
 <template>
   <form class="onboarding-frame" :class="{ 'onboarding-frame--blue': blue }" novalidate @submit.prevent="emit('submit')">
-    <header class="onboarding__header">
-      <p class="text-body-sm-semibold">{{ title }}</p>
-      <p v-if="position" class="onboarding__muted text-body-xs" aria-hidden="true">{{ position }} / {{ total }}</p>
-    </header>
-    <div
-      v-if="position"
-      class="onboarding__progress"
-      role="progressbar"
-      aria-label="Průběh úvodního nastavení"
-      aria-valuemin="0"
-      :aria-valuemax="total"
-      :aria-valuenow="position"
-    >
-      <span v-for="part in total" :key="part" :class="{ 'is-filled': part <= position }" />
-    </div>
+    <!-- Room for OnboardingProgress, which stays in place while the steps slide underneath. -->
+    <div class="onboarding__progress-space" aria-hidden="true" />
 
     <div class="onboarding__scroll">
       <fieldset class="onboarding__content" :class="{ 'onboarding__content--centered': blue }" :disabled="busy">
@@ -70,9 +53,9 @@ onMounted(() => {
 .onboarding-frame {
   --onboarding-ink: var(--color-primary-900);
   --onboarding-muted: var(--color-neutral-muted);
-  --onboarding-track: var(--color-neutral-main);
   --onboarding-filled: var(--color-primary-main);
   --onboarding-back: var(--color-neutral-100);
+  --onboarding-back-hover: var(--color-white);
   grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
@@ -87,43 +70,21 @@ onMounted(() => {
 }
 
 .onboarding-frame--blue {
-  --onboarding-ink: var(--color-white);
   --onboarding-muted: var(--color-white);
-  --onboarding-track: var(--color-primary-400);
   --onboarding-filled: var(--color-white);
   --onboarding-back: var(--color-primary-700);
+  --onboarding-back-hover: var(--color-primary-800);
   color: var(--color-white);
   background: var(--color-primary-main);
 }
 
-.onboarding__header {
-  display: flex;
-  flex: 0 0 24px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--onboarding-ink);
+/* Header (24px) + gap (20px) + bar (4px) of OnboardingProgress. */
+.onboarding__progress-space {
+  flex: 0 0 48px;
 }
 
 .onboarding__muted {
   color: var(--onboarding-muted);
-}
-
-.onboarding__progress {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 3px;
-  flex: 0 0 4px;
-}
-
-.onboarding__progress span {
-  border-radius: var(--radius-full);
-  background: var(--onboarding-track);
-}
-
-.onboarding__progress .is-filled {
-  background: var(--onboarding-filled);
 }
 
 .onboarding__scroll {
@@ -194,9 +155,34 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
+.onboarding__back:not(:disabled):hover {
+  background: var(--onboarding-back-hover);
+}
+
+.onboarding__back:not(:disabled):active {
+  transform: scale(0.94);
+}
+
 .onboarding__back:focus-visible {
   outline: 2px solid var(--onboarding-filled);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding__back {
+    transition: background-color 160ms ease, transform 120ms ease;
+  }
+
+  .onboarding__illustration img {
+    animation: onboarding-pop 520ms 120ms cubic-bezier(.34, 1.4, .64, 1) backwards;
+  }
+}
+
+@keyframes onboarding-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
 }
 
 @media (min-width: 768px) {

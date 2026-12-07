@@ -68,7 +68,26 @@ function onChange(event: Event) {
   padding: 12px var(--space-lg);
   border-radius: var(--radius-lg);
   background: var(--color-neutral-100);
+  box-shadow: inset 0 0 0 1.5px transparent;
   cursor: pointer;
+}
+
+.onboarding-option:not(.onboarding-option--disabled):hover {
+  background: var(--color-white);
+}
+
+.onboarding-option:not(.onboarding-option--disabled):active {
+  transform: scale(0.985);
+}
+
+.onboarding-option--checked,
+.onboarding-option--checked:not(.onboarding-option--disabled):hover {
+  background: color-mix(in srgb, var(--color-primary-100) 32%, var(--color-white));
+  box-shadow: inset 0 0 0 1.5px var(--color-primary-400);
+}
+
+.onboarding-option--checked .onboarding-option__label {
+  color: var(--color-primary-900);
 }
 
 .onboarding-option--disabled {
@@ -151,5 +170,26 @@ function onChange(event: Event) {
 .onboarding-option__check {
   display: block;
   flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .onboarding-option {
+    transition: background-color 160ms ease, box-shadow 160ms ease, transform 120ms ease;
+  }
+
+  .onboarding-option__control {
+    transition: background-color 160ms ease, border-color 160ms ease;
+  }
+
+  .onboarding-option__check,
+  .onboarding-option--radio.onboarding-option--checked .onboarding-option__control::after {
+    animation: onboarding-option-pop 260ms cubic-bezier(.34, 1.56, .64, 1);
+  }
+}
+
+@keyframes onboarding-option-pop {
+  from {
+    transform: scale(0.4);
+  }
 }
 </style>
