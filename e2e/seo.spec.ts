@@ -73,9 +73,12 @@ test('hero slideshow switches photos from the tabs and can be paused', async ({ 
   await expect(page.getByRole('button', { name: 'Jídlo' })).toHaveAttribute('aria-current', 'true')
   await expect(page.getByRole('group', { name: '2 ze 3: Jídlo' })).toHaveJSProperty('inert', false)
   await expect(page.getByRole('group', { name: '1 ze 3: Trénink' })).toHaveJSProperty('inert', true)
+  // A mouse click leaves focus on the tab; autoplay must keep running.
+  await expect(page.locator('[data-slides]')).not.toHaveClass(/is-paused/)
 
   await page.getByRole('button', { name: 'Pozastavit prezentaci' }).click()
   await expect(page.getByRole('button', { name: 'Spustit prezentaci' })).toBeVisible()
+  await expect(page.locator('[data-slides]')).toHaveClass(/is-paused/)
 })
 
 test('homepage HTML served on a different path does not start a session check', async ({ page, request }) => {

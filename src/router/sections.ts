@@ -1,7 +1,8 @@
 import type { IconName } from '../components/base/icons'
+import { STORE_URL } from '../lib/config'
 import { paths } from './paths'
 
-/** Top-level app area a route belongs to (`RouteMeta.section`). */
+/** Top-level app area a route belongs to (`RouteMeta.section`); `shop` is the link to the separate store. */
 export type Section = 'diary' | 'workout' | 'log' | 'statistics' | 'community' | 'shop' | 'settings'
 
 /** Sections with their own navigation item; logging screens open from the diary. */
@@ -10,6 +11,8 @@ export type NavSection = Exclude<Section, 'log'>
 export interface SectionItem {
   label: string
   path: string
+  /** Opens another site (the store) instead of an app route. */
+  external?: boolean
   icon: IconName
   /** Bottom bar icon while the tab is inactive. */
   inactiveIcon?: IconName
@@ -28,7 +31,7 @@ export const SECTIONS: Readonly<Record<NavSection, SectionItem>> = {
   workout: { label: 'Trénink', path: `/${paths.workouts}`, icon: 'dumbbell', inactiveIcon: 'dumbbell-inactive', sidebar: { iconWidth: 22 } },
   statistics: { label: 'Statistiky', path: `/${paths.statistics}`, icon: 'chart', inactiveIcon: 'chart-inactive', sidebar: { iconWidth: 22 } },
   community: { label: 'Community', path: `/${paths.community}`, icon: 'community', inactiveIcon: 'community-inactive', sidebar: { iconWidth: 22 } },
-  shop: { label: 'Obchod', path: `/${paths.shop}`, icon: 'cart', inactiveIcon: 'cart-inactive', sidebar: { inactiveIcon: 'cart-inactive', compact: true } },
+  shop: { label: 'Obchod', path: STORE_URL, external: true, icon: 'cart', inactiveIcon: 'cart-inactive', sidebar: { inactiveIcon: 'cart-inactive', compact: true } },
   settings: { label: 'Nastavení', path: `/${paths.settings}`, icon: 'user', sidebar: { iconWidth: 18 } },
 }
 

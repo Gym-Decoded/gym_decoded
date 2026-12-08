@@ -11,19 +11,30 @@ const items = BOTTOM_NAV_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
 <template>
   <nav class="bottom-navbar" aria-label="Hlavní navigace">
     <div class="bottom-navbar__items">
-      <RouterLink v-for="item in items" :key="item.id" v-slot="{ href, navigate }" :to="item.path" custom>
+      <template v-for="item in items" :key="item.id">
         <a
-          :href="href"
+          v-if="item.external"
+          :href="item.path"
           class="bottom-navbar__item"
-          :class="{ 'bottom-navbar__item--active': modelValue === item.id }"
           :aria-label="item.label"
-          :aria-current="modelValue === item.id ? 'page' : undefined"
           :data-tab="item.id"
-          @click="navigate"
         >
-          <AppIcon :name="modelValue === item.id ? item.icon : (item.inactiveIcon ?? item.icon)" />
+          <AppIcon :name="item.inactiveIcon ?? item.icon" />
         </a>
-      </RouterLink>
+        <RouterLink v-else v-slot="{ href, navigate }" :to="item.path" custom>
+          <a
+            :href="href"
+            class="bottom-navbar__item"
+            :class="{ 'bottom-navbar__item--active': modelValue === item.id }"
+            :aria-label="item.label"
+            :aria-current="modelValue === item.id ? 'page' : undefined"
+            :data-tab="item.id"
+            @click="navigate"
+          >
+            <AppIcon :name="modelValue === item.id ? item.icon : (item.inactiveIcon ?? item.icon)" />
+          </a>
+        </RouterLink>
+      </template>
     </div>
   </nav>
 </template>

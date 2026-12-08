@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import DesktopSidebar from './DesktopSidebar.vue'
 import { SECTIONS, SIDEBAR_SECTIONS } from '../../router/sections'
+import { STORE_URL } from '../../lib/config'
 
 const meta = {
   title: 'Desktop/DesktopSidebar',
@@ -79,10 +80,14 @@ export const Community: Story = {
 }
 
 export const Obchod: Story = {
-  args: { modelValue: 'shop' },
-  play: async ({ canvasElement }) => {
-    await expectActive(canvasElement, 'Obchod', 'cart')
-    const shop = canvasElement.querySelector<HTMLElement>('[data-section="shop"]')!
+  args: { modelValue: 'diary' },
+  play: async ({ canvas }) => {
+    const shop = canvas.getByRole('link', { name: 'Obchod' })
+    // The shop is the separate store site, so it is a plain link and never the current item.
+    await expect(shop).toHaveAttribute('href', STORE_URL)
+    await expect(shop).not.toHaveAttribute('aria-current')
+    await expect(shop.querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
+    await expect(getComputedStyle(shop).color).toBe(MUTED)
     await expect(getComputedStyle(shop).columnGap).toBe('8px')
     await expect(getComputedStyle(shop).paddingRight).toBe('14px')
   },
@@ -113,7 +118,7 @@ export const Interactive: Story = {
   }),
   play: async ({ canvas, canvasElement, userEvent }) => {
     const hrefs = SIDEBAR_SECTIONS.map((id) => canvas.getByRole('link', { name: SECTIONS[id].label }).getAttribute('href'))
-    await expect(hrefs).toEqual(['/denik', '/trenink', '/statistiky', '/komunita', '/obchod', '/nastaveni'])
+    await expect(hrefs).toEqual(['/denik', '/trenink', '/statistiky', '/komunita', STORE_URL, '/nastaveni'])
 
     await userEvent.click(canvas.getByRole('link', { name: 'Community' }))
     await expect(canvas.getByTestId('active')).toHaveTextContent('community')
@@ -121,9 +126,6 @@ export const Interactive: Story = {
 
     await userEvent.tab()
     await expect(canvas.getByRole('link', { name: 'Obchod' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
-    await expect(canvas.getByTestId('active')).toHaveTextContent('shop')
-    await expectActive(canvasElement, 'Obchod', 'cart')
 
     await userEvent.tab()
     await expect(canvas.getByRole('link', { name: 'Nastavení' })).toHaveFocus()

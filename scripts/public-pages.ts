@@ -144,13 +144,13 @@ function statsMock() {
         <svg class="site-chart" width="278" height="96" viewBox="0 0 278 96" fill="none">
           <defs><linearGradient id="site-chart-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity=".2" /><stop offset="1" stop-opacity="0" /></linearGradient></defs>
           <path class="site-chart__area" d="M${line.replaceAll(' ', ' L')} L${lastX},96 L6,96 Z" />
-          <polyline class="site-chart__line" points="${line}" pathLength="1" />
+          <polyline class="site-chart__line" points="${line}" />
           <circle class="site-chart__dot" cx="${lastX}" cy="${lastY}" r="5" />
         </svg>
       </div>
       <div class="site-mock__card site-mock__split">
         <p><span>Dřep · odhad 1RM</span><strong>82,5&nbsp;kg</strong></p>
-        <span class="site-mini-bars">${[42, 50, 48, 61, 66, 74, 86].map((height, index) => `<span style="--height: ${height}%; --i: ${index}"></span>`).join('')}</span>
+        <span class="site-mini-bars">${[42, 50, 48, 61, 66, 74, 86].map((height) => `<span style="--height: ${height}%"></span>`).join('')}</span>
       </div>
     </div>`
 }
@@ -200,7 +200,7 @@ const heroSlideList: { label: string; photo: string; height: number; focus: stri
     bottom: `<p class="site-float__label">Hmotnost · 8 týdnů</p>
               <p class="site-float__value"><strong>78,4</strong>&nbsp;kg <span class="site-trend">−1,6&nbsp;kg</span></p>
               <svg class="site-float__spark" width="196" height="36" viewBox="0 0 196 36" fill="none">
-                <polyline points="2,6 30,10 58,8 86,18 114,22 142,20 170,30 194,33" pathLength="1" />
+                <polyline points="2,6 30,10 58,8 86,18 114,22 142,20 170,30 194,33" />
               </svg>`,
   },
 ]
@@ -346,7 +346,7 @@ export function renderHome(sessionScript: string, origin?: string) {
         <div class="site-width">
         ${sectionHead('highlights-heading', 'A k tomu', 'Detaily, které šetří čas')}
           <ul class="site-highlights">
-            ${highlights.map(({ icon: name, heading, text }, index) => `<li style="--i: ${index % 4}">
+            ${highlights.map(({ icon: name, heading, text }) => `<li>
               <span class="site-highlights__icon">${icon(name)}</span>
               <h3>${escapeHtml(heading)}</h3>
               <p>${escapeHtml(text)}</p>
@@ -359,7 +359,7 @@ export function renderHome(sessionScript: string, origin?: string) {
         <div class="site-width">
         ${sectionHead('how-heading', 'Jak to funguje', 'Od prvního záznamu k přehledu', 'Účet si vytvoříš zdarma a aplikaci otevřeš v prohlížeči na mobilu i počítači.')}
           <ol class="site-steps">
-            ${steps.map(({ heading, text }, index) => `<li style="--i: ${index}">
+            ${steps.map(({ heading, text }, index) => `<li>
               <span class="site-steps__number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
               <h3>${escapeHtml(heading)}</h3>
               <p>${escapeHtml(text)}</p>

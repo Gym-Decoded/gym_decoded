@@ -4,6 +4,7 @@ import { SECTIONS, type Section } from './sections'
 import AppShell from '../components/app/AppShell.vue'
 import { initSession, loadProfile, useSession } from '../lib/session'
 import { safeRedirect } from '../lib/redirect'
+import { storeUrlFor } from '../lib/config'
 import { updatePageHead } from '../seo/document'
 
 declare module 'vue-router' {
@@ -47,13 +48,6 @@ const appRoutes: RouteRecordRaw[] = [
   { path: paths.addFriend, component: () => import('../views/community/AddFriendView.vue'), meta: { section: 'community', title: 'Přidat přítele' } },
   { path: paths.sharing, component: () => import('../views/community/SharingView.vue'), meta: { section: 'community', title: 'Sdílení s přáteli' } },
   { path: paths.invite, component: () => import('../views/community/InviteView.vue'), meta: { section: 'community', title: 'Pozvánka' } },
-  { path: paths.shop, component: () => import('../views/shop/ShopView.vue'), meta: { section: 'shop', title: 'Obchod' } },
-  { path: paths.collection, component: () => import('../views/shop/CollectionView.vue'), meta: { section: 'shop', title: 'Kolekce' } },
-  { path: paths.product, component: () => import('../views/shop/ProductView.vue'), meta: { section: 'shop', title: 'Produkt' } },
-  { path: paths.cart, component: () => import('../views/shop/CartView.vue'), meta: { section: 'shop', title: 'Košík' } },
-  { path: paths.checkout, component: () => import('../views/shop/CheckoutView.vue'), meta: { section: 'shop', title: 'Objednávka' } },
-  { path: paths.orders, component: () => import('../views/shop/OrdersView.vue'), meta: { section: 'shop', title: 'Moje objednávky' } },
-  { path: paths.orderDetail, component: () => import('../views/shop/OrderDetailView.vue'), meta: { section: 'shop', title: 'Objednávka' } },
   { path: paths.settings, component: () => import('../views/settings/SettingsView.vue'), meta: { section: 'settings', title: 'Nastavení' } },
   { path: paths.profile, component: () => import('../views/settings/ProfileSettingsView.vue'), meta: { section: 'settings', title: 'Profil' } },
   { path: paths.goals, component: () => import('../views/settings/GoalsSettingsView.vue'), meta: { section: 'settings', title: 'Výživové cíle' } },
@@ -75,6 +69,17 @@ const routes: RouteRecordRaw[] = [
   { path: paths.resetPassword, component: () => import('../views/auth/ResetPasswordView.vue'), meta: { public: true, title: 'Nové heslo' } },
   { path: paths.about, component: () => import('../views/AboutView.vue'), meta: { public: true, title: 'O aplikaci a zdroje dat' } },
   { path: paths.onboarding, component: () => import('../views/OnboardingView.vue'), meta: { allowIncomplete: true, title: 'Úvodní nastavení' } },
+  ...[paths.shop, paths.legacyShop].map(
+    (path): RouteRecordRaw => ({
+      path: `/${path}`,
+      component: () => import('../views/NotFoundView.vue'),
+      meta: { public: true, title: 'Obchod' },
+      beforeEnter: (to) => {
+        window.location.replace(storeUrlFor(to.fullPath))
+        return false
+      },
+    }),
+  ),
   { path: '/', component: AppShell, children: appRoutes },
   { path: '/:pathMatch(.*)*', component: () => import('../views/NotFoundView.vue'), meta: { public: true, title: 'Stránka nenalezena' } },
 ]

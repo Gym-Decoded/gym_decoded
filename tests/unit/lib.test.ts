@@ -4,7 +4,7 @@ import { addDays, diffDays, endOfMonth, formatMonthYear, isIsoDate, shiftMonth, 
 import { parseDecimal, plural } from '../../src/lib/format'
 import { recoveryInfo, sortByReadiness } from '../../src/lib/recovery'
 import { averageOfLogged, movingAverage } from '../../src/lib/stats'
-import { canWithdraw, contactErrors } from '../../src/lib/shop'
+import { contactErrors } from '../../src/lib/shop'
 import { errorMessage, unwrap } from '../../src/lib/errors'
 import { useMutation } from '../../src/lib/mutation'
 import { pathWithRedirect, safeRedirect } from '../../src/lib/redirect'
@@ -116,14 +116,6 @@ describe('shop helpers', () => {
     expect(invalid.postal_code).toBeTruthy()
     expect(invalid.email).toBeTruthy()
     expect(invalid.phone).toBeTruthy()
-  })
-
-  it('allows withdrawal until 14 days after delivery', () => {
-    const now = Date.parse('2026-11-20T12:00:00Z')
-    expect(canWithdraw({ status: 'shipped', delivered_at: null }, now)).toBe(true)
-    expect(canWithdraw({ status: 'delivered', delivered_at: '2026-11-10T12:00:00Z' }, now)).toBe(true)
-    expect(canWithdraw({ status: 'delivered', delivered_at: '2026-11-01T12:00:00Z' }, now)).toBe(false)
-    expect(canWithdraw({ status: 'cancelled', delivered_at: null }, now)).toBe(false)
   })
 })
 

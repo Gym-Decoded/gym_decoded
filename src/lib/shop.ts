@@ -1,18 +1,4 @@
-import type { CatalogProduct, OrderPayload } from './api/shop'
 import { isEmail } from './validation'
-
-export function defaultColor(product: CatalogProduct) {
-  return product.colors.find((c) => c.is_default) ?? product.colors[0] ?? null
-}
-
-export const ORDER_STATUS_LABELS: Record<OrderPayload['status'], string> = {
-  received: 'Přijatá',
-  shipped: 'Odeslaná',
-  delivered: 'Doručená',
-  cancelled: 'Zrušená',
-}
-
-export const WITHDRAWAL_DAYS = 14
 
 export interface ContactFields {
   full_name: string
@@ -33,11 +19,4 @@ export function contactErrors(c: ContactFields) {
     city: c.city.trim().length < 2 ? 'Vyplň obec.' : null,
     postal_code: /^\d{3} ?\d{2}$/.test(c.postal_code.trim()) ? null : 'PSČ má 5 číslic.',
   }
-}
-
-/** Withdrawal is open until delivery and 14 days after it; cancelled orders cannot be withdrawn. */
-export function canWithdraw(order: Pick<OrderPayload, 'status' | 'delivered_at'>, now = Date.now()): boolean {
-  if (order.status === 'cancelled') return false
-  if (!order.delivered_at) return true
-  return now - new Date(order.delivered_at).getTime() <= WITHDRAWAL_DAYS * 86_400_000
 }

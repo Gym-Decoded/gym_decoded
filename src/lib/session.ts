@@ -58,6 +58,13 @@ export function initSession(): Promise<void> {
       session.value = next
       if (event === 'SIGNED_OUT' || (previousId && next?.user.id !== previousId)) resetUserState(previousId)
     })
+    // The session cookie is shared with the store; a sign-in or sign-out made there reloads the app with that account.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return
+      void supabase.auth.getSession().then(({ data: current }) => {
+        if ((current.session?.user.id ?? null) !== (session.value?.user.id ?? null)) window.location.reload()
+      })
+    })
   })()
   return initPromise
 }

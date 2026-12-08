@@ -2951,6 +2951,16 @@ export type Database = {
         }[];
       };
       get_shop_status: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_status_history: {
+        Args: { p_days?: number };
+        Returns: {
+          checks: number;
+          component: string;
+          day: string;
+          failures: number;
+          last_checked_at: string;
+        }[];
+      };
       get_weight_series: {
         Args: { p_from?: string; p_to?: string };
         Returns: {
@@ -3143,6 +3153,16 @@ export type Database = {
       };
       preview_my_sharing: { Args: Record<PropertyKey, never>; Returns: Json };
       record_activity: { Args: Record<PropertyKey, never>; Returns: Json };
+      record_status_checks: {
+        Args: {
+          p_checked_at: string;
+          p_results: Json;
+          p_run_id: number;
+          p_source?: string;
+          p_token: string;
+        };
+        Returns: number;
+      };
       redeem_referral_code: { Args: { p_code: string }; Returns: boolean };
       remove_friend: { Args: { p_user_id: string }; Returns: boolean };
       respond_friend_request: {

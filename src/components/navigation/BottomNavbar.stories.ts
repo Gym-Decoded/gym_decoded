@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import BottomNavbar from './BottomNavbar.vue'
 import { BOTTOM_NAV_SECTIONS, SECTIONS } from '../../router/sections'
+import { STORE_URL } from '../../lib/config'
 
 const meta = {
   title: 'Navigation/BottomNavbar',
@@ -92,13 +93,14 @@ export const Community: Story = {
 }
 
 export const Obchod: Story = {
-  args: { modelValue: 'shop' },
+  args: { modelValue: 'diary' },
   play: async ({ canvas, canvasElement }) => {
     const shop = canvas.getByRole('link', { name: 'Obchod' })
-    await expect(shop).toHaveAttribute('aria-current', 'page')
-    await expect(shop.querySelector('[data-icon="cart"]')).toBeInTheDocument()
-    await expect(getComputedStyle(shop).color).toBe(PRIMARY)
-    await expect(canvas.getByRole('link', { name: 'Deník' }).querySelector('[data-icon="house-inactive"]')).toBeInTheDocument()
+    // The shop is the separate store site, so it is a plain link and never the current tab.
+    await expect(shop).toHaveAttribute('href', STORE_URL)
+    await expect(shop).not.toHaveAttribute('aria-current')
+    await expect(shop.querySelector('[data-icon="cart-inactive"]')).toBeInTheDocument()
+    await expect(getComputedStyle(shop).color).toBe(MUTED)
     const order = [...canvasElement.querySelectorAll('[data-tab]')].map((el) => el.getAttribute('data-tab'))
     await expect(order).toEqual(['diary', 'workout', 'shop', 'statistics', 'community'])
   },
@@ -116,7 +118,7 @@ export const Interactive: Story = {
   }),
   play: async ({ canvas, userEvent }) => {
     const order = BOTTOM_NAV_SECTIONS.map((id) => canvas.getByRole('link', { name: SECTIONS[id].label }).getAttribute('href'))
-    await expect(order).toEqual(['/denik', '/trenink', '/obchod', '/statistiky', '/komunita'])
+    await expect(order).toEqual(['/denik', '/trenink', STORE_URL, '/statistiky', '/komunita'])
 
     const stats = canvas.getByRole('link', { name: 'Statistiky' })
     await userEvent.click(stats)

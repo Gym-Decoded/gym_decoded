@@ -33,22 +33,34 @@ const items = SIDEBAR_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
     <p class="desktop-sidebar__note">{{ tagline }}</p>
 
     <nav class="desktop-sidebar__nav" aria-label="Hlavní navigace">
-      <RouterLink v-for="item in items" :key="item.id" v-slot="{ href, navigate }" :to="item.path" custom>
+      <template v-for="item in items" :key="item.id">
         <a
-          :href="href"
-          class="desktop-sidebar__item"
-          :class="[
-            modelValue === item.id ? 'desktop-sidebar__item--active text-body-sm-semibold' : 'text-body-sm',
-            { 'desktop-sidebar__item--compact': item.sidebar.compact },
-          ]"
-          :aria-current="modelValue === item.id ? 'page' : undefined"
+          v-if="item.external"
+          :href="item.path"
+          class="desktop-sidebar__item text-body-sm"
+          :class="{ 'desktop-sidebar__item--compact': item.sidebar.compact }"
           :data-section="item.id"
-          @click="navigate"
         >
-          <AppIcon :name="modelValue === item.id ? item.icon : (item.sidebar.inactiveIcon ?? item.icon)" :width="item.sidebar.iconWidth" />
+          <AppIcon :name="item.sidebar.inactiveIcon ?? item.icon" :width="item.sidebar.iconWidth" />
           <span class="desktop-sidebar__label">{{ item.label }}</span>
         </a>
-      </RouterLink>
+        <RouterLink v-else v-slot="{ href, navigate }" :to="item.path" custom>
+          <a
+            :href="href"
+            class="desktop-sidebar__item"
+            :class="[
+              modelValue === item.id ? 'desktop-sidebar__item--active text-body-sm-semibold' : 'text-body-sm',
+              { 'desktop-sidebar__item--compact': item.sidebar.compact },
+            ]"
+            :aria-current="modelValue === item.id ? 'page' : undefined"
+            :data-section="item.id"
+            @click="navigate"
+          >
+            <AppIcon :name="modelValue === item.id ? item.icon : (item.sidebar.inactiveIcon ?? item.icon)" :width="item.sidebar.iconWidth" />
+            <span class="desktop-sidebar__label">{{ item.label }}</span>
+          </a>
+        </RouterLink>
+      </template>
     </nav>
 
     <p class="desktop-sidebar__note desktop-sidebar__footer">{{ footer }}</p>

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { AppDatabase } from '../types/app-database'
-import { getSessionStorageKey, supabaseKey, supabaseUrl } from './supabase-config'
+import { authStorage, getSessionStorageKey, supabaseKey, supabaseUrl } from './supabase-config'
 
 export { supabaseConfigured } from './supabase-config'
 
@@ -16,7 +16,7 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
 }
 
 export const supabase = createClient<AppDatabase>(supabaseUrl, supabaseKey, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: getSessionStorageKey() },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: getSessionStorageKey(), storage: authStorage },
   global: { fetch: fetchWithTimeout },
 })
 
