@@ -1,7 +1,8 @@
 /**
  * Hero photo switcher on the static home page. Without JavaScript only the first slide is shown; this script
  * reveals the other slides and the controls. Autoplay advances when the active tab's CSS progress animation ends,
- * so pausing it (hover, focus, the pause button) also freezes the progress bar, and reduced motion disables it.
+ * so pausing it (the pause button, keyboard focus inside) also freezes the progress bar, and reduced motion
+ * disables it. Mouse clicks leave focus on the tab, so only keyboard focus (:focus-visible) counts as a pause.
  */
 function initSlides(root: HTMLElement) {
   const slides = [...root.querySelectorAll<HTMLElement>('[data-slide]')]
@@ -13,7 +14,6 @@ function initSlides(root: HTMLElement) {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let index = 0
   let stopped = reducedMotion
-  let hovered = false
   let focused = false
 
   function show(next: number) {
@@ -29,7 +29,7 @@ function initSlides(root: HTMLElement) {
   }
 
   function sync() {
-    root.classList.toggle('is-paused', stopped || hovered || focused)
+    root.classList.toggle('is-paused', stopped || focused)
     toggle!.classList.toggle('is-stopped', stopped)
     toggle!.setAttribute('aria-label', stopped ? 'Spustit prezentaci' : 'Pozastavit prezentaci')
   }
@@ -49,20 +49,12 @@ function initSlides(root: HTMLElement) {
   root.addEventListener('animationend', (event) => {
     if (event.animationName === 'site-progress') show(index + 1)
   })
-  root.addEventListener('pointerenter', (event) => {
-    if (event.pointerType === 'mouse') hovered = true
-    sync()
-  })
-  root.addEventListener('pointerleave', () => {
-    hovered = false
-    sync()
-  })
-  root.addEventListener('focusin', () => {
-    focused = true
+  root.addEventListener('focusin', (event) => {
+    focused = (event.target as Element).matches(':focus-visible')
     sync()
   })
   root.addEventListener('focusout', (event) => {
-    focused = root.contains(event.relatedTarget as Node | null)
+    focused = focused && root.contains(event.relatedTarget as Node | null)
     sync()
   })
 

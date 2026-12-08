@@ -23,7 +23,8 @@ Kong gateway (supabase.gymdecoded.com)
    ├── /realtime/v1  Realtime – nové žádosti o přátelství (postgres_changes s RLS)
    └── /functions/v1 Edge Functions – zatím nenasazené (viz operations.md)
    ▼
-PostgreSQL 17 (jedna databáze): public (API), private (SECURITY DEFINER pomocníci), food_import (surový OFF, neexponovaný)
+PostgreSQL 17 (jedna databáze): public (API), private (SECURITY DEFINER pomocníci), food_import (surový OFF, neexponovaný),
+status (historie status stránky, neexponovaná)
 ```
 
 - Aplikace mluví výhradně se Supabase API přes `@supabase/supabase-js` a publishable klíč. Žádný vlastní backend,
@@ -80,7 +81,7 @@ ze snapshotu. Ověřeno na izolovaném vzorku `supabase/tests/fixtures/off_raw_s
 
 | Role | Účel | Stav |
 | --- | --- | --- |
-| `anon` | nepřihlášený klient: stav obchodu, katalog oblečení, publikované právní dokumenty | aktivní |
+| `anon` | nepřihlášený klient: stav obchodu, katalog oblečení, publikované právní dokumenty, historie status stránky | aktivní |
 | `authenticated` | přihlášený uživatel; RLS = vlastník, přátelé jen přes `get_friends()` / `get_friend_snapshot()` | aktivní |
 | `service_role` | Edge Functions a cron (secret klíč jen na serveru) | aktivní |
 | `gym_auditor` | read-only audit: `default_transaction_read_only`, timeout 30 s, jen katalog a import, žádná osobní data | NOLOGIN – vlastník zapne heslem |

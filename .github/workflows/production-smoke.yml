@@ -1,7 +1,8 @@
 name: Production smoke
 
-# External, read-only check of the deployed API (#37, #49): runs outside the VPS, so a full server outage is noticed.
+# External check of the deployed API (#37, #49): runs outside the VPS, so a full server outage is noticed.
 # Needs repository variables SMOKE_SUPABASE_URL and SMOKE_SUPABASE_KEY (publishable key only).
+# With the secret STATUS_INGEST_TOKEN every run is stored as status page history (record_status_checks).
 on:
   schedule:
     - cron: '*/15 * * * *'
@@ -9,6 +10,12 @@ on:
 
 permissions:
   contents: read
+  # Reads earlier failed runs to backfill outages that could not be stored at the time.
+  actions: read
+
+concurrency:
+  group: production-smoke
+  cancel-in-progress: false
 
 jobs:
   smoke:
@@ -22,10 +29,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
-      - name: Read-only API smoke test
+      # The step name is matched by scripts/smoke-api.mjs (SMOKE_STEP) when backfilling unreachable runs.
+      - name: Production smoke test
         env:
           SMOKE_SUPABASE_URL: ${{ vars.SMOKE_SUPABASE_URL }}
           SMOKE_SUPABASE_KEY: ${{ vars.SMOKE_SUPABASE_KEY }}
+          SMOKE_SITE_URL: ${{ vars.SMOKE_SITE_URL }}
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          STATUS_INGEST_TOKEN: ${{ secrets.STATUS_INGEST_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/smoke-api.mjs

@@ -149,10 +149,14 @@ lze znovu načíst a katalog obnovit importerem (`supabase/scripts/catalog_impor
 
 Ověřeno v repozitáři:
 
-- `.github/workflows/production-smoke.yml` každých 15 minut zvenku (GitHub) kontroluje Auth, veřejné API a odmítnutí
-  neoprávněných zápisů. **[vlastník]** nastavit proměnné `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_KEY` a volitelně tajemství
-  `SMOKE_EMAIL` / `SMOKE_PASSWORD` dedikovaného testovacího účtu (pak se ověří i přihlášení a vyhledání v katalogu).
-  Selhání workflow posílá GitHub notifikaci.
+- `.github/workflows/production-smoke.yml` každých 15 minut zvenku (GitHub) kontroluje veřejný web, Auth, veřejné API
+  a odmítnutí neoprávněných zápisů. **[vlastník]** nastavit proměnné `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_KEY`
+  (volitelně `SMOKE_SITE_URL`) a volitelně tajemství `SMOKE_EMAIL` / `SMOKE_PASSWORD` dedikovaného testovacího účtu
+  (pak se ověří i přihlášení a vyhledání v katalogu). Selhání workflow posílá GitHub notifikaci.
+- S tajemstvím `STATUS_INGEST_TOKEN` ukládá každý běh výsledek po komponentách (`web`, `auth`, `catalog`, `diary`) přes
+  `record_status_checks` do `status.checks` jako historii status stránky. Běh, který server nedosáhl a nic neuložil,
+  doplní další úspěšný běh z historie GitHub Actions jako výpadek (posledních 7 dní). Rotace tokenu: nový náhodný
+  token do tajemství, jeho SHA-256 (hex) do `status.ingest_keys`, starý řádek smazat.
 
 **[vlastník]** Na VPS: node exporter/netdata (CPU, RAM, disk, inody), `pg_stat_activity` (spojení, dotazy > 30 s),
 `pg_stat_statements`, chyby Kongu (5xx), stav `cron.job_run_details`, backlog `private.email_outbox`, úspěch záloh;
@@ -168,11 +172,13 @@ Runbook incidentů:
 | Hledání potravin pomalé | `pg_stat_activity`, `explain` `search_foods` | zrušit dlouhé dotazy, `vacuum analyze public.foods` |
 | Plný disk | `df -h`, `du -sh volumes/*` | promazat staré zálohy/logy, nikdy ne `food_import` bez zálohy |
 
-## 6. Status stránka (#49) **[vlastník]**
+## 6. Status stránka (#49)
 
-Musí běžet mimo VPS (např. GitHub Pages / Upptime nebo hostovaná služba) a brát data z externí kontroly
-(production-smoke). Komponenty: web, přihlášení, katalog/hledání, ukládání deníku a tréninků, AI (až po aktivaci).
-Po zvolení služby nastavit `VITE_STATUS_URL`; aplikace pak odkaz zobrazí v Nastavení, O aplikaci a v chybových stavech.
+Projekt `status_gym_decoded` (statický Vue web) musí běžet mimo VPS. Stav služeb ověřuje živě z prohlížeče
+návštěvníka a historii za 90 dní čte přes `get_status_history` (zapisuje ji production-smoke, viz kap. 5); při
+nedostupném serveru ukáže poslední uloženou historii z prohlížeče. Komponenty: web, přihlášení, katalog/hledání,
+ukládání deníku a tréninků, AI (až po aktivaci). **[vlastník]** Po nasazení nastavit `VITE_STATUS_URL`; aplikace pak
+odkaz zobrazí v Nastavení, O aplikaci a v chybových stavech.
 
 ## 7. Vydání (#40)
 

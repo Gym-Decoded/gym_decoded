@@ -8,7 +8,8 @@ Self-hosted Supabase at <https://supabase.gymdecoded.com> (Postgres 17). Everyth
 
 - **RLS on every table.** Personal data is owner-only (`(select auth.uid()) = user_id`). Friends never read
   tables directly; they go through `get_friends()` / `get_friend_snapshot()`, which return only what the owner shares.
-- **`anon` gets nothing** except the public shop catalogue, nutrient definitions and published legal documents.
+- **`anon` gets nothing** except the public shop catalogue, nutrient definitions, published legal documents and the
+  status page history (`get_status_history`).
 - **Column-level grants** stop clients from writing computed or privileged columns (prices, order status, session state,
   consent flags, streaks). Those change only through RPCs.
 - **`SECURITY DEFINER` code is only in the unexposed `private` schema** and checks `auth.uid()` itself; public RPCs are
@@ -28,7 +29,7 @@ Self-hosted Supabase at <https://supabase.gymdecoded.com> (Postgres 17). Everyth
 | Friends | `friend_requests` (accepted = friendship), `sharing_settings` (weight / energy / macros / streak, enabled for new accounts by default) |
 | Settings | `reminders` (meal, water interval, workout days, daily check – created per user), `push_subscriptions`, `consent_events` + `my_consents`, `legal_documents` + `current_legal_documents` |
 | Shop | `shop_collections`, `shop_products`, `shop_product_colors`, `shop_product_variants` (S–XL / UNI), `shop_catalog` view, `shop_cart_items`, `shipping_addresses`, `shop_orders` + `shop_order_items` + `shop_order_status_history`, `shop_withdrawals` (+ items), `shop_complaints`, `shop_settings`, `shop_shipping_methods`, `shop_payment_methods` |
-| Internal | `private.email_outbox`, `food_import.*` (raw Open Food Facts dump, `import_runs` report, staging – not exposed) |
+| Internal | `private.email_outbox`, `food_import.*` (raw Open Food Facts dump, `import_runs` report, staging – not exposed), `status.checks` + `status.ingest_keys` (status page history – not exposed) |
 
 Roles beyond the Supabase defaults: `gym_auditor` (read-only audit) and `gym_catalog_importer` (catalogue writes only),
 both `NOLOGIN` until the VPS owner sets a password; see [docs/architecture.md](../docs/architecture.md).
@@ -91,6 +92,13 @@ shipping come from the database; rejected with hint `sales_disabled` until `shop
 when the total moved), `shop_orders` history, `get_order(id)`, `submit_withdrawal(order_id, items)` (14 days), `submit_complaint(order_item_id, description, resolution)` (24 months, photos in
 `complaint-photos`). Confirmation e-mails are queued in the outbox and sent by `send-emails`. Admins change
 `shop_orders.status` / tracking, which records history and queues the status e-mail.
+
+**Status page.** `get_status_history(days)` (public) returns daily external check counts per component (`web`, `auth`,
+`catalog`, `diary`, `ai`; Prague days, max 400). `record_status_checks(token, run_id, checked_at, results, source)` is
+called only by the `production-smoke` workflow with the `STATUS_INGEST_TOKEN` secret, whose SHA-256 is in
+`status.ingest_keys`; `source = 'backfill'` stores a run that could not reach the server, unless that run stored
+anything itself. `anon` has no access to `private`, so this SECURITY DEFINER code lives in the unexposed `status` schema.
+Rows older than 400 days are deleted on write.
 
 ## Deployment
 
