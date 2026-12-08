@@ -42,11 +42,16 @@ src/
   main.ts, App.vue  router + configuration error screen
   router/           routes (Czech paths), auth / onboarding guards, page titles
   lib/              session, dates (user time zone), formatting, errors, retries with request ids, stats, recovery
-  lib/api/          typed Supabase calls per area (diary, workouts, social, settings, shop)
-  views/            screens: auth, onboarding, diary, log, workout, stats, community, shop, settings, about
+  lib/api/          typed Supabase calls per area (diary, workouts, social, settings; shop types only)
+  views/            screens: auth, onboarding, diary, log, workout, stats, community, settings, about
   components/app/   AppShell (sidebar / bottom navigation, offline banner, error boundary), fields, dialogs, states
+  utils/            Supabase client; auth-storage.ts keeps the session in cookies shared with the store
 tests/unit, tests/integration, e2e/   see Testing
 ```
+
+The web shop is a separate site, `store.gymdecoded.com` ([`../store_gym_decoded`](../store_gym_decoded)). The app's
+Obchod item links there (`VITE_STORE_URL`), old `/obchod/*` links are forwarded to the same store page, and both sites
+share one sign-in through a cookie on `VITE_AUTH_COOKIE_DOMAIN` (see [docs/architecture.md](docs/architecture.md)).
 
 ## Component library
 
@@ -66,9 +71,7 @@ src/
     logging/       LoggingMenu, LoggingDayPicker, LoggingMealPicker
     workout/       WorkoutCard, WorkoutOverviewMetadata, ExerciseLoadInput, WorkoutRoutineRow, WorkoutSelectionRow,
                    WorkoutExerciseList, WorkoutBodyPartOption, WorkoutBodyPartFilter, WorkoutRecoveryLength, CardioModeToggle
-    shop/          ShopProductIllustration, ShopProductCard, ShopCartItem, ShopPriceSummary,
-                   ShopSizePicker, ShopCollectionHeader, ShopColorChoice, ShopOrderRow,
-                   ContactAddressFields (illustrations in shop.ts; the catalogue lives in the database)
+    settings/      ContactAddressFields (shipping address shared with the store)
     statistics/    StatisticsExerciseRow, StatisticsExerciseTable, StatisticsHistoryRow,
                    StatisticsPagination, StatisticsWeightChart (mobile + desktop), InfoIcon, E1rmHistoryRow,
                    StatisticsDropdown, StatisticsTabs, NutritionLegendRow, NutritionChartSelector
@@ -112,7 +115,7 @@ The Supabase schema (migrations, RLS, RPCs), Edge Functions and the Open Food Fa
   Accessibility checks (`@storybook/addon-a11y`) are reported in the Storybook UI (`a11y.test: 'todo'` in
   `.storybook/preview.ts`; switch to `'error'` to fail tests on violations).
 - **Unit** (`tests/unit`) – dates in the user's time zone, decimal parsing, recovery status, statistics (averages,
-  moving average, Brzycki e1RM), shop validation.
+  moving average, Brzycki e1RM), address validation, the shared sign-in cookie storage.
 - **Integration** (`tests/integration`) – real Supabase API with throw-away accounts: sharing privacy for owner /
   friend / stranger / anonymous (#28), diary, hydration, targets, weight, workouts, e1RM, recovery, reminders in local
   time, consent, export and account deletion, shop orders and the OFF import pipeline on a fixture. Behaviour tests

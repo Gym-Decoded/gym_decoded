@@ -12,6 +12,8 @@ které v repozitáři nejsou; zbytek je ověřený v lokálním/CI prostředí.
 | `VITE_APP_URL` | veřejná adresa aplikace (pozvánky, QR) |
 | `VITE_SITE_URL` | produkční HTTPS adresa webu bez cesty, parametrů a fragmentu. Zapíná indexaci, kanonické URL, sitemapu a náhledy pro sdílení |
 | `VITE_SUPPORT_EMAIL`, `VITE_STATUS_URL` | kontakt podpory a status stránka (zobrazí se v Nastavení a chybových stavech) |
+| `VITE_STORE_URL` | adresa obchodu (`https://store.gymdecoded.com`, výchozí); vede na ni položka Obchod a staré odkazy `/obchod/*` |
+| `VITE_AUTH_COOKIE_DOMAIN` | doména sdíleného přihlášení s obchodem: `gymdecoded.com`. Musí být stejná v aplikaci i obchodě; bez ní (lokálně) je cookie jen pro aktuální host – na `localhost` ji porty sdílejí |
 | `VITE_AUTH_GOOGLE` | `true` až po zapnutí Google v Supabase Auth (#6) |
 | `VITE_AUTH_APPLE` | `true` až po zapnutí Apple v Supabase Auth (#6); do té doby se tlačítko z Figmy nezobrazuje |
 | `VITE_VAPID_PUBLIC_KEY` | až po nasazení `send-reminders` (#43) |

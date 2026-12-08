@@ -13,7 +13,7 @@ deník, katalog potravin, tréninky, komunitu a obchod.
 ### Komponenty a tok požadavků
 
 ```
-Prohlížeč (Vue 3 SPA, statický build)
+Prohlížeč: aplikace (gymdecoded.com) a obchod (store.gymdecoded.com, repozitář store_gym_decoded) – Vue 3 SPA, statické buildy
    │  HTTPS, publishable klíč + JWT uživatele
    ▼
 Kong gateway (supabase.gymdecoded.com)
@@ -29,6 +29,13 @@ status (historie status stránky, neexponovaná)
 
 - Aplikace mluví výhradně se Supabase API přes `@supabase/supabase-js` a publishable klíč. Žádný vlastní backend,
   žádný secret klíč v prohlížeči.
+- Obchod je samostatný web `store.gymdecoded.com`; aplikace na něj jen odkazuje (položka Obchod v navigaci, staré
+  odkazy `/obchod/*` přesměruje na stejnou stránku obchodu). Přihlášení je společné: session neleží v `localStorage`,
+  ale v cookies `sb-<projekt>-auth-token.0..n` na doméně `VITE_AUTH_COOKIE_DOMAIN` (`gymdecoded.com`), rozdělených
+  po ~3 kB ([`src/utils/auth-storage.ts`](../src/utils/auth-storage.ts), stejný soubor je v obchodě). Cookie není
+  HttpOnly (čte ji JS jako dřív `localStorage`), má `SameSite=Lax` a na HTTPS `Secure`. Přihlášení i odhlášení na jednom
+  webu platí pro oba; druhý web se po návratu na kartu přenačte. Starší session z `localStorage` se při prvním
+  načtení přesune do cookie.
 - Všechna pravidla přístupu jsou v databázi (RLS, column grants, RPC). Přímé API požadavky mimo aplikaci tedy platí
   stejná omezení; ověřuje je `tests/integration` (vlastník / přítel / cizí účet / nepřihlášený).
 - Zápisy, které počítá server (nutriční snapshot, e1RM, stav tréninku, energie kardia, cena objednávky), jdou přes RPC; klient může
