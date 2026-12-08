@@ -122,7 +122,7 @@ const emit = defineEmits<{
 
 .community-request-card__button--accept {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .community-request-card__button--decline {

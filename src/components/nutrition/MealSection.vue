@@ -58,32 +58,36 @@ function setRowState(item: MealItem, state: FoodItemState) {
   <section class="meal-section" :class="`meal-section--${meal}`" :aria-labelledby="titleId">
     <div class="meal-section__header">
       <AppIcon :name="config.icon" class="meal-section__icon" />
-      <h3 :id="titleId" class="meal-section__title text-body-md-semibold">{{ heading }}</h3>
-      <p class="meal-section__total text-body-sm-semibold">{{ totalKcal }} kcal</p>
+      <div class="meal-section__heading">
+        <h3 :id="titleId" class="meal-section__title text-body-md-semibold">{{ heading }}</h3>
+        <p class="meal-section__total text-body-xs">{{ totalKcal }} kcal</p>
+      </div>
+      <button
+        type="button"
+        class="meal-section__add pill-button text-body-sm-semibold"
+        :aria-label="`${addLabel}: ${heading}`"
+        @click="emit('add', meal)"
+      >
+        + {{ addLabel }}
+      </button>
     </div>
-    <FoodItemRow
-      v-for="item in items"
-      :key="item.id"
-      :food-name="item.name"
-      :image-url="item.imageUrl"
-      :portion="item.portion"
-      :kcal="item.kcal"
-      :state="rowState(item)"
-      :edit-label="editLabel"
-      :detail-to="item.detailTo"
-      @update:state="setRowState(item, $event)"
-      @delete="emit('delete', item)"
-      @edit="emit('edit', item)"
-    />
-    <p v-if="items.length === 0" class="meal-section__empty text-body-sm">{{ emptyHint ?? config.hint }}</p>
-    <button
-      type="button"
-      class="meal-section__add text-body-sm-semibold"
-      :aria-label="`${addLabel}: ${heading}`"
-      @click="emit('add', meal)"
-    >
-      + {{ addLabel }}
-    </button>
+    <div v-if="items.length" class="meal-section__items">
+      <FoodItemRow
+        v-for="item in items"
+        :key="item.id"
+        :food-name="item.name"
+        :image-url="item.imageUrl"
+        :portion="item.portion"
+        :kcal="item.kcal"
+        :state="rowState(item)"
+        :edit-label="editLabel"
+        :detail-to="item.detailTo"
+        @update:state="setRowState(item, $event)"
+        @delete="emit('delete', item)"
+        @edit="emit('edit', item)"
+      />
+    </div>
+    <p v-else class="meal-section__empty text-body-sm">{{ emptyHint ?? config.hint }}</p>
   </section>
 </template>
 
@@ -91,49 +95,52 @@ function setRowState(item: MealItem, state: FoodItemState) {
 .meal-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 12px;
   width: 100%;
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
-  background: var(--color-neutral-100);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .meal-section__header {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
 .meal-section__icon {
-  color: var(--color-black-900);
+  flex-shrink: 0;
+  color: var(--color-primary-main);
+}
+
+.meal-section__heading {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .meal-section__title {
-  flex: 1 0 0;
-  min-width: 0;
   color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .meal-section__total {
-  flex-shrink: 0;
-  color: var(--color-neutral-900);
+  color: var(--color-neutral-strong);
   white-space: nowrap;
+}
+
+.meal-section__items {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--space-md));
+  border-top: 1px solid var(--color-divider);
 }
 
 .meal-section__empty {
   color: var(--color-neutral-muted);
-}
-
-.meal-section__add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: var(--space-md);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-200);
-  color: var(--color-primary-800);
-  cursor: pointer;
 }
 </style>

@@ -402,9 +402,9 @@ function openActivity(item: ActivityItem) {
         </div>
         <FoodImageCredit v-if="foodImages.data.value?.size" />
 
-        <section class="card" aria-labelledby="water-title">
+        <section class="card diary__water" aria-labelledby="water-title">
           <h2 id="water-title" class="visually-hidden">Pitný režim</h2>
-          <WaterCounter :amount-ml="diary.data.value.water.ml" :goal-ml="diary.data.value.water.target_ml" />
+          <WaterCounter class="diary__water-counter" :amount-ml="diary.data.value.water.ml" :goal-ml="diary.data.value.water.target_ml" />
           <div class="diary__water-buttons" role="group" aria-label="Přidat vodu">
             <AppButton
               v-for="amount in waterAmounts"
@@ -515,13 +515,28 @@ function openActivity(item: ActivityItem) {
   overflow-wrap: anywhere;
 }
 
+/* The counter is the content of the water card here, not a card of its own. */
+.diary__water > .diary__water-counter {
+  padding: 0;
+  box-shadow: none;
+}
+
 .diary__water-buttons {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
+  gap: var(--space-md);
 }
 
 .diary__water-buttons > button {
-  padding-inline: var(--space-xs);
+  min-height: 36px;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-pill);
+  color: var(--color-pill-text);
+}
+
+.diary__water-buttons > button:hover:not(:disabled) {
+  background: var(--color-primary-100);
 }
 </style>

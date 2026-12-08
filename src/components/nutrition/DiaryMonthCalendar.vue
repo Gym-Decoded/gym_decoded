@@ -167,10 +167,10 @@ function pick(day: string) {
 .month-calendar__day--selected,
 .month-calendar__day--selected:hover {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .month-calendar__day--selected::after {
-  background: var(--color-white);
+  background: var(--color-on-primary);
 }
 </style>

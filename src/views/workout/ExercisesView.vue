@@ -148,7 +148,7 @@ const remove = useTargetDialog(async (e: Exercise) => {
             :aria-expanded="menuFor?.id === e.id"
             @click="openMenu(e, $event)"
           >
-            <img :src="ellipsisUrl" width="14" alt="" />
+            <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
           </button>
         </li>
       </ul>

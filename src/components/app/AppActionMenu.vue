@@ -106,7 +106,7 @@ defineExpose({ show, close })
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: var(--color-state-danger-strong);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   cursor: pointer;
 }
 </style>

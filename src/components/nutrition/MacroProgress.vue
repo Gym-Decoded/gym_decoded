@@ -25,8 +25,8 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 <template>
   <div class="macro-progress" :class="[`macro-progress--${macro}`, { 'macro-progress--fill': fill, 'macro-progress--over-goal': overGoal }]">
     <p class="macro-progress__label text-body-sm">{{ title }}</p>
-    <NutrientBar class="macro-progress__bar" :macro="macro" :current="current" :goal="goal" :label="title" />
     <p class="macro-progress__value text-body-sm-semibold">{{ current }} / {{ goal }}{{ unit }}</p>
+    <NutrientBar class="macro-progress__bar" :macro="macro" :current="current" :goal="goal" :label="title" />
   </div>
 </template>
 
@@ -40,15 +40,18 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 }
 
 .macro-progress__label {
-  color: var(--color-neutral-muted);
+  color: var(--color-neutral-strong);
 }
 
 .macro-progress__bar {
   width: 100px;
+  margin-top: 2px;
 }
 
+/* Full-width variant follows the MFP "Today" macro row: left-aligned label, value, then the bar. */
 .macro-progress--fill {
   display: flex;
+  align-items: flex-start;
   width: 100%;
 }
 
@@ -58,6 +61,7 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 
 .macro-progress__value {
   color: var(--color-black-900);
+  font-weight: var(--font-weight-bold);
 }
 
 .macro-progress--over-goal :is(.macro-progress__label, .macro-progress__value) {

@@ -158,7 +158,7 @@ onBeforeUnmount(() => lookupRequest?.abort())
   height: clamp(230px, 54dvh, 460px);
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--color-primary-900);
+  background: var(--color-brand-900);
 }
 
 .barcode__preview video {
@@ -173,7 +173,7 @@ onBeforeUnmount(() => lookupRequest?.abort())
   position: relative;
   width: min(76%, 340px);
   height: 28%;
-  border: 2px solid var(--color-white);
+  border: 2px solid var(--color-on-primary);
   border-radius: var(--radius-md);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 34%);
 }
@@ -187,7 +187,7 @@ onBeforeUnmount(() => lookupRequest?.abort())
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
   background: rgb(0 0 0 / 75%);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   text-align: center;
 }
 

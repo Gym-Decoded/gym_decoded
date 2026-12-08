@@ -84,8 +84,8 @@ export const Default: Story = {
       return { day, water, expanded, meals, macroGroups, consumed, dayLabel, removeItem }
     },
     template: `
-      <div style="display: flex; flex-direction: column; gap: 16px; width: 393px; padding: 32px 16px; border-radius: 64px; background: var(--color-neutral-bar)">
-        <div style="border-radius: 16px; background: var(--color-neutral-100)">
+      <div style="display: flex; flex-direction: column; gap: 16px; width: 393px; padding: 32px 16px; border-radius: 64px; background: var(--color-canvas)">
+        <div style="border-radius: 16px; background: var(--color-surface)">
           <DayNavigator :label="dayLabel" @prev="day--" @next="day++" />
           <div style="display: flex; flex-direction: column; margin-top: 16px; padding: 16px">
             <KcalHeader :consumed="consumed" :goal="2650" />

@@ -53,10 +53,10 @@ function filled(part: number) {
 }
 
 .onboarding-progress--blue {
-  --progress-ink: var(--color-white);
-  --progress-muted: var(--color-white);
+  --progress-ink: var(--color-on-primary);
+  --progress-muted: var(--color-on-primary);
   --progress-track: var(--color-primary-400);
-  --progress-fill: var(--color-white);
+  --progress-fill: var(--color-on-primary);
 }
 
 .onboarding-progress__header {

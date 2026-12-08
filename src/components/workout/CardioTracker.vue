@@ -186,6 +186,10 @@ const status = computed(() => {
   text-align: center;
 }
 
+:root[data-theme='dark'] .cardio-tracker__mode {
+  color: #e9b478;
+}
+
 .cardio-tracker__time {
   font-size: 56px;
   font-weight: var(--font-weight-medium);

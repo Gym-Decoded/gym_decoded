@@ -2,8 +2,10 @@ import { createApp } from 'vue'
 import './styles/index.css'
 import App from './App.vue'
 import { router } from './router'
+import { initTheme } from './lib/theme'
 import { supabaseConfigured } from './utils/supabase'
 
+initTheme()
 const app = createApp(App)
 app.config.errorHandler = (error) => {
   console.error(error)

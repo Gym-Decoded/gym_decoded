@@ -121,7 +121,10 @@ const emit = defineEmits<{
 
 .home-header__title {
   min-width: 0;
-  color: var(--color-primary-900);
+  color: var(--color-black-800);
+  font-size: 28px;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
 }
 
 .home-header__title-text {
@@ -150,8 +153,9 @@ const emit = defineEmits<{
   padding: 0;
   border: 0;
   border-radius: 22px;
-  background: var(--color-white);
-  color: var(--color-primary-900);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-black-800);
   cursor: pointer;
 }
 
@@ -187,7 +191,7 @@ const emit = defineEmits<{
   flex-shrink: 0;
   width: 1px;
   height: 32px;
-  background: var(--color-neutral-200);
+  background: var(--color-neutral-main);
 }
 
 .home-header__streak {

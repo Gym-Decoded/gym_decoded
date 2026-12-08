@@ -33,15 +33,45 @@
   gap: var(--space-md);
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
-  box-shadow: 0 1px 2px rgb(16 24 40 / 6%);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
-@media (min-width: 1024px) {
-  .card {
-    border: 1px solid var(--color-neutral-200);
-    box-shadow: none;
+/* Compact rounded action used in card headers (MFP "Log" button). */
+.pill-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-pill);
+  color: var(--color-pill-text);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pill-button:hover:not(:disabled) {
+  background: var(--color-primary-100);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pill-button {
+    transition: background-color 150ms ease;
   }
+
+  .chip {
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+}
+
+.pill-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .grid-2 {
@@ -112,7 +142,7 @@
 .chip--active {
   border-color: var(--color-primary-main);
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .select {
@@ -159,6 +189,24 @@
 .notice--warning {
   background: #fff4d6;
   color: #5c4300;
+}
+
+:root[data-theme='dark'] .notice {
+  background: #162a4a;
+}
+
+:root[data-theme='dark'] .notice--warning {
+  background: #3a2f12;
+  color: #ffe08a;
+}
+
+:root[data-theme='dark'] .success-text {
+  color: #4ad98f;
+}
+
+/* Single-colour SVG icons rendered as <img> (dark ink); flipped to a light tint of the same hue. */
+:root[data-theme='dark'] .theme-icon {
+  filter: invert(1) hue-rotate(180deg);
 }
 
 .auth-page {

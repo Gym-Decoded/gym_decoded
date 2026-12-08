@@ -31,7 +31,7 @@ export const Denik: Story = {
   args: { modelValue: 'diary' },
   play: async ({ canvas, canvasElement }) => {
     const nav = canvas.getByRole('navigation', { name: 'Hlavní navigace' })
-    await expect(getComputedStyle(nav).backgroundColor).toBe('rgb(248, 249, 252)')
+    await expect(getComputedStyle(nav).backgroundColor).toBe('rgb(255, 255, 255)')
     const diary = canvas.getByRole('link', { name: 'Deník' })
     await expect(diary).toHaveAttribute('aria-current', 'page')
     await expect(diary.querySelector('[data-icon="house"]')).toBeInTheDocument()

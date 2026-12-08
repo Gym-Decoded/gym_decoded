@@ -111,6 +111,11 @@ const summary = computed(() => cardioSummary(targets.value))
   color: #a24a00;
 }
 
+:root[data-theme='dark'] .cardio-plan-item__badge {
+  background: #3a2b1b;
+  color: #e9b478;
+}
+
 .cardio-plan-item__name {
   flex: 1 1 0;
   min-width: 0;

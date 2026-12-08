@@ -17,7 +17,7 @@ withDefaults(
     :aria-label="label"
     :aria-hidden="label ? undefined : 'true'"
   >
-    <img class="info-icon__ring" :src="infoRingUrl" width="18" height="18" alt="" />
+    <img class="info-icon__ring theme-icon" :src="infoRingUrl" width="18" height="18" alt="" />
     <span class="info-icon__glyph text-body-xs-semibold">i</span>
   </span>
 </template>

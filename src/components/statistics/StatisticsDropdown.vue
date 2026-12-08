@@ -96,7 +96,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
       @keydown.up.prevent="open = true"
     >
       <span class="statistics-dropdown__label">{{ selectedLabel }}</span>
-      <img class="statistics-dropdown__chevron" :src="chevronDownUrl" width="20" height="20" alt="" />
+      <img class="statistics-dropdown__chevron theme-icon" :src="chevronDownUrl" width="20" height="20" alt="" />
     </button>
 
     <ul

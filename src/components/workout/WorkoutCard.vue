@@ -97,7 +97,7 @@ const showRecovery = computed(
         aria-haspopup="dialog"
         @click="showActions"
       >
-        <img :src="ellipsisUrl" width="14" alt="" />
+        <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
       </button>
     </div>
     <div class="workout-card__header">
@@ -239,5 +239,21 @@ const showRecovery = computed(
 .workout-card__recovery--ready {
   background: #dff3e6;
   color: #17643b;
+}
+
+/* Muted dark variants of the recovery badges. */
+:root[data-theme='dark'] .workout-card__recovery--resting {
+  background: #3b2227;
+  color: #eda6ad;
+}
+
+:root[data-theme='dark'] .workout-card__recovery--almost {
+  background: #39301a;
+  color: #e3c678;
+}
+
+:root[data-theme='dark'] .workout-card__recovery--ready {
+  background: #1d3328;
+  color: #8ed6ab;
 }
 </style>

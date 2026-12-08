@@ -61,11 +61,11 @@ defineEmits<{ click: [event: MouseEvent] }>()
 
 .app-button--primary {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .app-button--primary:hover:not(:disabled) {
-  background: var(--color-primary-700);
+  background: var(--color-brand-700);
 }
 
 .app-button--secondary {
@@ -76,7 +76,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
 
 .app-button--danger {
   background: var(--color-state-danger-strong);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .app-button--text {

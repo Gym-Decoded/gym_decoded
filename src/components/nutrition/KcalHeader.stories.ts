@@ -29,7 +29,7 @@ export const Default: Story = {
     const progress = canvasElement.querySelector('.kcal-header__progress')
     await expect(dashLength(progress)).toBeCloseTo((1522 / 2650) * 100, 2)
     await expect(getComputedStyle(progress!).stroke).toBe('rgb(1, 102, 237)')
-    await expect(getComputedStyle(canvasElement.querySelector('.kcal-header__track')!).stroke).toBe('rgb(212, 218, 232)')
+    await expect(getComputedStyle(canvasElement.querySelector('.kcal-header__track')!).stroke).toBe('rgb(228, 232, 239)')
   },
 }
 

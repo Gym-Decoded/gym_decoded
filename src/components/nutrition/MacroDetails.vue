@@ -272,8 +272,8 @@ function detailAmount({ current, goal }: MacroDetailItem) {
   width: 20px;
   height: 20px;
   border-radius: 10px;
-  background: var(--color-primary-800);
-  color: var(--color-white);
+  background: var(--color-brand-800);
+  color: var(--color-on-primary);
 }
 
 .macro-details__notice-text {

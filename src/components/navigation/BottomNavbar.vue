@@ -42,26 +42,25 @@ const items = BOTTOM_NAV_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
 <style scoped>
 .bottom-navbar {
   width: 100%;
-  height: 88px;
-  padding: var(--space-lg);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--color-neutral-100);
+  padding: 6px var(--space-sm) calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-surface);
+  box-shadow: 0 -4px 16px rgb(16 24 40 / 4%);
 }
 
 .bottom-navbar__items {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  height: 56px;
 }
 
 .bottom-navbar__item {
   display: flex;
-  flex-shrink: 0;
+  flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  width: 56px;
-  height: 56px;
+  min-width: 0;
+  min-height: 56px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-lg);

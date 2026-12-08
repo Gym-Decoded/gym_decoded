@@ -41,10 +41,11 @@ withDefaults(
 }
 
 .home-login-day__label {
-  color: var(--color-neutral-muted);
+  color: var(--color-neutral-strong);
   white-space: nowrap;
 }
 
+/* MFP-style day circles: filled with a check when logged, an empty outline when missed. */
 .home-login-day__status {
   display: flex;
   align-items: center;
@@ -52,17 +53,22 @@ withDefaults(
   width: 24px;
   height: 24px;
   border-radius: 12px;
-  background: var(--color-primary-100);
-  color: var(--color-primary-main);
+  background: var(--color-primary-main);
+  color: var(--color-on-primary);
 }
 
-.home-login-day--today .home-login-day__status {
-  background: var(--color-primary-main);
-  color: var(--color-white);
+.home-login-day--today .home-login-day__label {
+  color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
 }
 
 .home-login-day--missed .home-login-day__status {
-  background: var(--color-neutral-200);
+  border: 1.5px solid var(--color-neutral-main);
+  background: transparent;
+}
+
+.home-login-day--today.home-login-day--missed .home-login-day__status {
+  border-color: var(--color-black-800);
 }
 
 /* The pill follows the 24 px circle at a constant 4 px offset, so both curves line up. */
@@ -76,16 +82,26 @@ withDefaults(
   inset: -8px 0 -4px;
   z-index: -1;
   border-radius: 16px;
-  background: var(--color-primary-100);
+  background: var(--color-pill);
+  box-shadow: var(--shadow-card);
   content: '';
 }
 
 .home-login-day--selected .home-login-day__label {
-  color: var(--color-primary-main);
-  font-weight: var(--font-weight-medium);
+  color: var(--color-pill-text);
+  font-weight: var(--font-weight-bold);
 }
 
-.home-login-day--selected.home-login-day--missed .home-login-day__status {
-  background: var(--color-white);
+@media (prefers-reduced-motion: no-preference) {
+  .home-login-day--selected::before {
+    animation: home-login-day-pill 180ms ease-out;
+  }
+
+  @keyframes home-login-day-pill {
+    from {
+      opacity: 0;
+      scale: 0.85;
+    }
+  }
 }
 </style>
