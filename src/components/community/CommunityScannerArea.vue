@@ -24,7 +24,7 @@ withDefaults(defineProps<{ label?: string }>(), { label: 'Skener QR kódu' })
   height: 310px;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--color-primary-900);
+  background: var(--color-brand-900);
 }
 
 .community-scanner-area__feed {

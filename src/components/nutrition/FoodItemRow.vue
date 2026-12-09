@@ -141,6 +141,10 @@ function onPointerUp(event: PointerEvent) {
   touch-action: pan-y;
 }
 
+.food-item-row + .food-item-row {
+  border-top: 1px solid var(--color-divider);
+}
+
 .food-item-row--swipe {
   background: var(--color-neutral-200);
 }
@@ -182,6 +186,7 @@ function onPointerUp(event: PointerEvent) {
 
 .food-item-row__kcal {
   flex-shrink: 0;
+  color: var(--color-black-800);
   white-space: nowrap;
 }
 
@@ -223,7 +228,7 @@ function onPointerUp(event: PointerEvent) {
   border: 0;
   border-radius: var(--radius-md);
   background: var(--color-state-danger);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   cursor: pointer;
   overflow-wrap: anywhere;
   text-align: center;
@@ -235,7 +240,7 @@ function onPointerUp(event: PointerEvent) {
 }
 
 .food-item-row__action:focus-visible {
-  outline: 2px solid var(--color-white);
+  outline: 2px solid var(--color-on-primary);
   outline-offset: -4px;
 }
 </style>

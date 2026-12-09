@@ -38,15 +38,15 @@ const overGoal = computed(() => isOverGoalThreshold(props.current, props.goal))
 .nutrient-bar {
   display: flex;
   width: 100%;
-  height: 4px;
-  border-radius: var(--space-xs);
+  height: 6px;
+  border-radius: var(--radius-full);
   background: var(--color-neutral-bar);
   overflow: hidden;
 }
 
 .nutrient-bar__fill {
   height: 100%;
-  border-radius: var(--space-xs);
+  border-radius: var(--radius-full);
   background: var(--nutrient-color);
 }
 

@@ -27,7 +27,7 @@ export const WithActivities: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /^Push den/ }))
     await expect(args.onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }))
     const add = canvas.getByRole('button', { name: '+ Přidat trénink' })
-    await expect(getComputedStyle(add).backgroundColor).toBe('rgb(237, 240, 247)')
+    await expect(getComputedStyle(add).backgroundColor).toBe('rgb(230, 240, 255)')
     await userEvent.click(add)
     await expect(args.onAdd).toHaveBeenCalledOnce()
   },

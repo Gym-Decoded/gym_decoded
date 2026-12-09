@@ -72,6 +72,6 @@ function onKeydown(event: KeyboardEvent) {
 
 .statistics-tabs__tab--active {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 </style>

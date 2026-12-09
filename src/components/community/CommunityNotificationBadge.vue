@@ -26,7 +26,7 @@ withDefaults(
   padding: 0 5px;
   border-radius: var(--radius-full);
   background: var(--color-state-danger-strong);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   white-space: nowrap;
 }
 </style>

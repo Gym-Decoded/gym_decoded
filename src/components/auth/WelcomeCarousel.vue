@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
   background: rgb(28 63 109 / 62%);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
   backdrop-filter: blur(12px);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   font-family: var(--font-family-base);
   line-height: var(--line-height-base);
 }
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
   left: 0;
   width: 132px;
   height: 1px;
-  background: var(--color-white);
+  background: var(--color-on-primary);
 }
 
 .welcome-carousel__bar {

@@ -49,6 +49,9 @@ defineProps<{ title: string; back?: RouteLocationRaw; backLabel?: string }>()
 }
 
 .page-header__title {
+  color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 

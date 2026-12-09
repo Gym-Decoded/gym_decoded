@@ -24,7 +24,7 @@ export const Default: Story = {
     const label = canvas.getByText('Zbývá')
     await expect(value).toHaveClass('text-heading-sm-d')
     await expect(getComputedStyle(value).fontSize).toBe('24px')
-    await expect(getComputedStyle(label).color).toBe('rgb(118, 129, 152)')
+    await expect(getComputedStyle(label).color).toBe('rgb(89, 101, 122)')
   },
 }
 
@@ -41,7 +41,7 @@ export const Large: Story = {
   play: async ({ canvas }) => {
     const value = canvas.getByText('1522')
     await expect(value).toHaveClass('text-heading-md-d')
-    await expect(getComputedStyle(value).fontSize).toBe('36px')
+    await expect(getComputedStyle(value).fontSize).toBe('30px')
     await expect(getComputedStyle(value).color).toBe('rgb(0, 0, 0)')
   },
 }

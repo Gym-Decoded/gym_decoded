@@ -34,12 +34,18 @@ const photo = computed(() =>
   flex: none;
   max-width: 100%;
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--color-on-primary);
   object-fit: cover;
 }
 
 .food-image--placeholder {
   background: var(--color-neutral-200);
   object-fit: scale-down;
+}
+
+/* The placeholder burger is a black SVG; invert it (and a light backdrop) into a dark one. */
+:root[data-theme='dark'] .food-image--placeholder {
+  background: #d3d8e2;
+  filter: invert(1) hue-rotate(180deg);
 }
 </style>

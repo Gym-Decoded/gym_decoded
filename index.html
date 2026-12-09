@@ -5,6 +5,14 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0167ee" />
+    <script>
+      // Applied before first paint to avoid a light flash; kept in sync by src/lib/theme.ts.
+      try {
+        var t = localStorage.getItem('gym-decoded-theme')
+        if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches))
+          document.documentElement.dataset.theme = 'dark'
+      } catch (e) {}
+    </script>
     <title data-seo>Gym Decoded</title>
     <meta data-seo name="robots" content="noindex" />
   </head>

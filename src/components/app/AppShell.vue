@@ -67,7 +67,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'app-shell--statistics': section === 'statistics' }">
+  <div class="app-shell">
     <a href="#main" class="app-shell__skip">Přeskočit na obsah</a>
     <DesktopSidebar :model-value="sidebarSection(section)" :home-to="SECTIONS.diary.path" class="app-shell__sidebar" />
     <div class="app-shell__content">
@@ -97,11 +97,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .app-shell {
   min-height: 100dvh;
-  background: var(--app-shell-background, var(--color-neutral-100));
-}
-
-.app-shell--statistics {
-  --app-shell-background: var(--color-neutral-200);
+  background: linear-gradient(180deg, var(--color-canvas-top) 0, var(--color-canvas) 360px) no-repeat, var(--color-canvas);
 }
 
 .app-shell__skip {
@@ -149,7 +145,7 @@ onBeforeUnmount(() => {
   gap: var(--space-md);
   padding: var(--space-xl);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .app-shell__bottom {
@@ -199,7 +195,6 @@ onBeforeUnmount(() => {
     justify-content: center;
     column-gap: var(--desktop-column-gap);
     align-items: start;
-    background: var(--color-white);
   }
 
   .app-shell__sidebar {
@@ -209,6 +204,7 @@ onBeforeUnmount(() => {
     height: calc(100dvh - 2 * var(--space-xl));
     margin-top: var(--space-xl);
     border-radius: var(--desktop-radius);
+    box-shadow: var(--shadow-card);
   }
 
   .app-shell__bottom {

@@ -47,8 +47,14 @@ const MODES: CardioMode[] = ['stopwatch', 'timer']
   cursor: pointer;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .cardio-mode-toggle__option {
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+}
+
 .cardio-mode-toggle__option--active {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 </style>

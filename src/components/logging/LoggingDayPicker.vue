@@ -34,7 +34,7 @@ defineEmits<{
         <AppIcon name="arrow-sm" />
       </button>
       <button type="button" class="logging-day-picker__date" @click="$emit('today')">
-        <img class="logging-day-picker__calendar" :src="calendarUrl" alt="" width="13" height="14" />
+        <img class="logging-day-picker__calendar theme-icon" :src="calendarUrl" alt="" width="13" height="14" />
         <span class="logging-day-picker__label text-body-sm-semibold">{{ label }}</span>
       </button>
       <button

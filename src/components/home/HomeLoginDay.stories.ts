@@ -20,14 +20,14 @@ const status = (root: HTMLElement) => root.querySelector<HTMLElement>('.home-log
 export const Default: Story = {
   play: async ({ canvas, canvasElement }) => {
     const label = canvas.getByText('Po')
-    await expect(getComputedStyle(label).color).toBe('rgb(118, 129, 152)')
+    await expect(getComputedStyle(label).color).toBe('rgb(89, 101, 122)')
     await expect(canvas.getByText('přihlášeno')).toBeInTheDocument()
     const root = canvasElement.querySelector<HTMLElement>('.home-login-day')!
     await expect(root).not.toHaveAttribute('aria-current')
     await expect(root.getBoundingClientRect().height).toBe(66)
-    await expect(getComputedStyle(status(root)).backgroundColor).toBe('rgb(189, 217, 255)')
+    await expect(getComputedStyle(status(root)).backgroundColor).toBe('rgb(1, 103, 238)')
     const check = root.querySelector<HTMLElement>('[data-icon="check-sm"]')!
-    await expect(getComputedStyle(check).backgroundColor).toBe('rgb(1, 103, 238)')
+    await expect(getComputedStyle(check).backgroundColor).toBe('rgb(255, 255, 255)')
   },
 }
 
@@ -49,6 +49,7 @@ export const NotLoggedIn: Story = {
     await expect(canvas.getByText('bez přihlášení')).toBeInTheDocument()
     const root = canvasElement.querySelector<HTMLElement>('.home-login-day')!
     await expect(root.querySelector('[data-icon="check-sm"]')).toBeNull()
-    await expect(getComputedStyle(status(root)).backgroundColor).toBe('rgb(237, 240, 247)')
+    await expect(getComputedStyle(status(root)).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    await expect(getComputedStyle(status(root)).borderTopColor).toBe('rgb(200, 207, 223)')
   },
 }

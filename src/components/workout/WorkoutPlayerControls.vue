@@ -74,11 +74,11 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
 .player__button--main {
   border-color: transparent;
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .player__button--main:hover:not(:disabled) {
-  background: var(--color-primary-700);
+  background: var(--color-brand-700);
 }
 
 .player__button:disabled {

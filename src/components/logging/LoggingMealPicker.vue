@@ -80,7 +80,7 @@ defineExpose({ focus: () => choices.value?.querySelector('button')?.focus() })
 
 .logging-meal-picker__choice--selected {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .logging-meal-picker__hint {

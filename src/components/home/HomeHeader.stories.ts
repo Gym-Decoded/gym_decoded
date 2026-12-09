@@ -35,8 +35,8 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {
   play: async ({ canvas, canvasElement }) => {
     const heading = canvas.getByRole('heading', { level: 1, name: 'Dnes' })
-    await expect(getComputedStyle(heading).color).toBe('rgb(28, 63, 109)')
-    await expect(getComputedStyle(heading).fontSize).toBe('32px')
+    await expect(getComputedStyle(heading).color).toBe('rgb(26, 26, 26)')
+    await expect(getComputedStyle(heading).fontSize).toBe('28px')
 
     const days = canvas.getByRole('list', { name: 'Přihlášení v týdnu' })
     await expect(days.querySelectorAll('li')).toHaveLength(7)
@@ -48,7 +48,7 @@ export const Default: Story = {
 
     await expect(canvas.getByText('7 dní')).toBeInTheDocument()
     const divider = canvasElement.querySelector<HTMLElement>('.home-header__divider')!
-    await expect(getComputedStyle(divider).backgroundColor).toBe('rgb(237, 240, 247)')
+    await expect(getComputedStyle(divider).backgroundColor).toBe('rgb(200, 207, 223)')
     await expect(divider.getBoundingClientRect().height).toBe(32)
     await expect(canvas.queryByRole('button', { name: 'Zapsat' })).toBeNull()
     const account = canvas.getByRole('button', { name: 'Účet' })
@@ -92,7 +92,7 @@ export const SelectableDays: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await expect(canvas.getByRole('button', { name: 'St 18. 11.' })).toHaveAttribute('aria-pressed', 'true')
     const selected = canvas.getByRole('button', { name: 'St 18. 11.' }).querySelector<HTMLElement>('.home-login-day')!
-    await expect(getComputedStyle(selected, '::before').backgroundColor).toBe('rgb(189, 217, 255)')
+    await expect(getComputedStyle(selected, '::before').backgroundColor).toBe('rgb(230, 240, 255)')
     const monday = canvas.getByRole('button', { name: 'Po 16. 11.' })
     await expect(monday).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(monday)

@@ -26,7 +26,7 @@ function back() {
 <template>
   <header class="auth-header">
     <button type="button" class="auth-header__back" aria-label="Zpět" @click="back">
-      <img v-if="icon === 'chevron'" :src="chevronUrl" width="20" height="20" alt="" />
+      <img v-if="icon === 'chevron'" class="theme-icon" :src="chevronUrl" width="20" height="20" alt="" />
       <AppIcon v-else name="angle-left" />
     </button>
     <h1 class="auth-header__title">{{ title }}</h1>

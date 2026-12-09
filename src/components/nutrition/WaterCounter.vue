@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AppIcon from '../base/AppIcon.vue'
 import { iconUrl } from '../base/icons'
 
 const amountMl = defineModel<number>('amountMl', { required: true })
@@ -46,8 +47,9 @@ function add() {
 <template>
   <section class="water-counter" :class="{ 'water-counter--done': goalReached }" :aria-label="title">
     <div class="water-counter__summary">
+      <AppIcon name="droplet" class="water-counter__icon" :width="14" />
       <h3 class="water-counter__title text-body-md-semibold">{{ title }}</h3>
-      <p class="water-counter__amount text-body-sm-semibold">{{ liters(amountMl) }} / {{ liters(goalMl) }} l</p>
+      <p class="water-counter__amount text-body-md-semibold">{{ liters(amountMl) }} / {{ liters(goalMl) }} l</p>
     </div>
     <div class="water-counter__drops" role="img" :aria-label="`${filledDrops} z ${totalDrops} sklenic`" :style="dropsStyle">
       <span
@@ -79,11 +81,12 @@ function add() {
 .water-counter {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 12px;
   width: 100%;
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
-  background: var(--color-neutral-100);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .water-counter__summary,
@@ -93,16 +96,22 @@ function add() {
   gap: var(--space-md);
 }
 
+.water-counter__icon {
+  color: var(--color-primary-main);
+}
+
 .water-counter__title {
   flex: 1 0 0;
   min-width: 0;
   margin: 0;
   color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
 }
 
 .water-counter__amount {
   flex-shrink: 0;
-  color: var(--color-primary-800);
+  color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -151,12 +160,13 @@ function add() {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 100px;
-  padding: var(--space-md);
+  min-width: 100px;
+  min-height: 36px;
+  padding: 0 14px;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   white-space: nowrap;
   cursor: pointer;
 }

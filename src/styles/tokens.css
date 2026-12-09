@@ -23,6 +23,13 @@
   --color-primary-800: #194a8a;
   --color-primary-900: #1c3f6d;
 
+  /* Fixed shades that do not flip in dark mode: text/icons on blue, deep-blue backgrounds. */
+  --color-on-primary: #ffffff;
+  --color-brand-100: #bdd9ff;
+  --color-brand-700: #1454a9;
+  --color-brand-800: #194a8a;
+  --color-brand-900: #1c3f6d;
+
   /* Nutrient */
   --color-nutrient-kcal: #0166ed;
   --color-nutrient-proteins: #ffb33e;
@@ -33,6 +40,16 @@
   --color-state-danger: #e62d2d;
   --color-state-danger-strong: #bf202e;
   --color-state-success: #17d474;
+
+  /* Surfaces: white cards on a cool grey canvas (MyFitnessPal-style). */
+  --color-canvas: #eef1f6;
+  --color-canvas-top: #dbe3ee;
+  --color-surface: #ffffff;
+  --color-divider: #e8ebf1;
+  --color-ring-track: #e4e8ef;
+  --color-pill: #e6f0ff;
+  --color-pill-text: #1454a9;
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 5%);
 
   /* Desktop */
   --desktop-primary: #0167ee;
@@ -71,6 +88,7 @@
   --font-family-heading: 'Poppins', system-ui, sans-serif;
   --font-weight-regular: 400;
   --font-weight-medium: 600;
+  --font-weight-bold: 700;
   --line-height-base: 1.2;
 
   --font-size-body-xs: 12px;
@@ -83,4 +101,50 @@
   --font-size-heading-mobile-lg: 40px;
   --font-size-heading-desktop-sm: 24px;
   --font-size-heading-desktop-md: 36px;
+}
+
+/* Dark theme: set by src/lib/theme.ts (system preference or the user's choice in Settings). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  background: #0f131a;
+
+  --color-black-900: #ffffff;
+  --color-black-800: #eef1f6;
+  /* "White" is the card surface; text on blue uses --color-on-primary. */
+  --color-white: #1a202b;
+
+  --color-neutral-100: #1f2633;
+  --color-neutral-200: #272f3d;
+  --color-neutral-300: #303949;
+  --color-neutral-bar: #364052;
+  --color-neutral-main: #445064;
+  --color-neutral-muted: #949eb2;
+  --color-neutral-strong: #b0b8c8;
+  --color-neutral-900: #a2aaba;
+
+  --color-primary-100: #1d3a63;
+  --color-primary-400: #4d9bff;
+  --color-primary-700: #8cbcff;
+  --color-primary-800: #a5c9ff;
+  --color-primary-900: #c4dcff;
+
+  --color-nutrient-fats: #b55ad6;
+
+  --color-state-danger: #f0484f;
+  --color-state-danger-strong: #e5484d;
+
+  --color-canvas: #0f131a;
+  --color-canvas-top: #172132;
+  --color-surface: #1a202b;
+  --color-divider: #283040;
+  --color-ring-track: #2b3444;
+  --color-pill: #1b3256;
+  --color-pill-text: #9cc4ff;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+
+  --desktop-primary: #4d9bff;
+  --desktop-muted: #949eb2;
+  --desktop-surface: #1a202b;
+
+  --brand-ink: #eef1f6;
 }

@@ -38,22 +38,26 @@ const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => su
   <section class="activity-section" :aria-labelledby="titleId">
     <div class="activity-section__header">
       <span class="activity-section__icon" aria-hidden="true"><AppIcon name="fire" /></span>
-      <h2 :id="titleId" class="activity-section__title text-body-md-semibold">{{ title }}</h2>
-      <p class="activity-section__total text-body-sm-semibold">{{ totalKcal }} kcal</p>
+      <div class="activity-section__heading">
+        <h2 :id="titleId" class="activity-section__title text-body-md-semibold">{{ title }}</h2>
+        <p class="activity-section__total text-body-xs">{{ totalKcal }} kcal</p>
+      </div>
+      <button type="button" class="activity-section__add pill-button text-body-sm-semibold" @click="emit('add')">+ {{ addLabel }}</button>
     </div>
-    <button v-for="item in items" :key="item.id" type="button" class="activity-section__row" @click="emit('open', item)">
-      <span class="activity-section__details">
-        <span class="activity-section__name text-body-sm-semibold">{{ item.name }}</span>
-        <span class="activity-section__detail text-body-xs">
-          <span v-if="item.badge" class="badge badge--almost">{{ item.badge }}</span>
-          {{ item.detail }}
+    <div v-if="items.length" class="activity-section__items">
+      <button v-for="item in items" :key="item.id" type="button" class="activity-section__row" @click="emit('open', item)">
+        <span class="activity-section__details">
+          <span class="activity-section__name text-body-sm-semibold">{{ item.name }}</span>
+          <span class="activity-section__detail text-body-xs">
+            <span v-if="item.badge" class="badge badge--almost">{{ item.badge }}</span>
+            {{ item.detail }}
+          </span>
         </span>
-      </span>
-      <span v-if="item.kcal != null" class="activity-section__kcal text-body-sm-semibold">{{ Math.round(item.kcal) }} kcal</span>
-      <AppIcon class="activity-section__chevron" name="arrow-sm" />
-    </button>
-    <p v-if="items.length === 0" class="activity-section__empty text-body-sm">{{ emptyHint }}</p>
-    <button type="button" class="activity-section__add text-body-sm-semibold" @click="emit('add')">+ {{ addLabel }}</button>
+        <span v-if="item.kcal != null" class="activity-section__kcal text-body-sm-semibold">{{ Math.round(item.kcal) }} kcal</span>
+        <AppIcon class="activity-section__chevron" name="arrow-sm" />
+      </button>
+    </div>
+    <p v-else class="activity-section__empty text-body-sm">{{ emptyHint }}</p>
     <p v-if="note" class="activity-section__note text-body-xs">{{ note }}</p>
   </section>
 </template>
@@ -62,34 +66,49 @@ const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => su
 .activity-section {
   display: flex;
   flex-direction: column;
-  gap: var(--space-md);
+  gap: 12px;
   width: 100%;
   padding: var(--space-lg);
   border-radius: var(--radius-lg);
-  background: var(--color-neutral-100);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .activity-section__header {
   display: flex;
   align-items: center;
-  gap: var(--space-md);
+  gap: 12px;
 }
 
 .activity-section__icon {
   display: flex;
-  color: var(--color-nutrient-proteins);
+  flex-shrink: 0;
+  color: #f08a00;
+}
+
+.activity-section__heading {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .activity-section__title {
-  flex: 1 0 0;
-  min-width: 0;
   color: var(--color-black-800);
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .activity-section__total {
-  flex-shrink: 0;
-  color: var(--color-neutral-900);
+  color: var(--color-neutral-strong);
   white-space: nowrap;
+}
+
+.activity-section__items {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-divider);
 }
 
 .activity-section__row {
@@ -104,6 +123,11 @@ const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => su
   color: var(--color-black-800);
   text-align: left;
   cursor: pointer;
+}
+
+.activity-section__row + .activity-section__row {
+  border-top: 1px solid var(--color-divider);
+  border-radius: 0;
 }
 
 .activity-section__details {
@@ -144,18 +168,5 @@ const totalKcal = computed(() => Math.round(props.items.reduce((sum, item) => su
 .activity-section__empty,
 .activity-section__note {
   color: var(--color-neutral-muted);
-}
-
-.activity-section__add {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: var(--space-md);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-200);
-  color: var(--color-primary-800);
-  cursor: pointer;
 }
 </style>

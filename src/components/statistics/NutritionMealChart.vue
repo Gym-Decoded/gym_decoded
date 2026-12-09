@@ -96,7 +96,7 @@ const pie = computed(() => `conic-gradient(${slices.value.map((slice) => slice.s
 
 .nutrition-meal-chart__share {
   position: absolute;
-  color: var(--color-white);
+  color: var(--color-on-primary);
   white-space: nowrap;
   transform: translate(-50%, -50%);
 }

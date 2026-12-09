@@ -54,6 +54,6 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
 
 .community-search-tab--active {
   background: var(--color-primary-main);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 </style>

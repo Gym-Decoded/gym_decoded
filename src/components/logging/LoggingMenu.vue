@@ -236,7 +236,7 @@ function onOption(action: OptionAction) {
   width: 40px;
   height: 40px;
   border-radius: 20px;
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .logging-menu__method-label,

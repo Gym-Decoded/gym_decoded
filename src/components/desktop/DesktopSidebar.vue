@@ -76,7 +76,7 @@ const items = SIDEBAR_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
   width: 240px;
   height: 100%;
   padding: 32px 20px 24px;
-  background: var(--desktop-surface);
+  background: var(--color-surface);
 }
 
 .desktop-sidebar__brand {
@@ -121,7 +121,7 @@ const items = SIDEBAR_SECTIONS.map((id) => ({ id, ...SECTIONS[id] }))
 }
 
 .desktop-sidebar__item--active {
-  background: #e0edff;
+  background: var(--color-pill);
   color: var(--desktop-primary);
 }
 

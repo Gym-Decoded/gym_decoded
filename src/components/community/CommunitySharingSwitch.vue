@@ -56,7 +56,7 @@ withDefaults(
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-white);
+  background: var(--color-on-primary);
   transition: transform 0.15s ease;
 }
 

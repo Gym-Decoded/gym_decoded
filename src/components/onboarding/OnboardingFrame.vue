@@ -42,7 +42,7 @@ onMounted(() => {
 
     <div class="onboarding__navigation">
       <button type="button" class="onboarding__back" aria-label="Zpět" :disabled="busy || sliding" @click="emit('back')">
-        <img :src="blue ? lightBackIcon : backIcon" alt="" width="20" height="20" />
+        <img :class="{ 'theme-icon': !blue }" :src="blue ? lightBackIcon : backIcon" alt="" width="20" height="20" />
       </button>
       <slot name="actions" />
     </div>
@@ -70,11 +70,11 @@ onMounted(() => {
 }
 
 .onboarding-frame--blue {
-  --onboarding-muted: var(--color-white);
-  --onboarding-filled: var(--color-white);
-  --onboarding-back: var(--color-primary-700);
-  --onboarding-back-hover: var(--color-primary-800);
-  color: var(--color-white);
+  --onboarding-muted: var(--color-on-primary);
+  --onboarding-filled: var(--color-on-primary);
+  --onboarding-back: var(--color-brand-700);
+  --onboarding-back-hover: var(--color-brand-800);
+  color: var(--color-on-primary);
   background: var(--color-primary-main);
 }
 

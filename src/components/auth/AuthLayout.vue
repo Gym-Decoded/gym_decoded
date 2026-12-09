@@ -52,6 +52,12 @@ withDefaults(
     var(--color-neutral-200);
 }
 
+:root[data-theme='dark'] .auth-layout {
+  background:
+    radial-gradient(120% 50% at 50% -12%, rgb(1 103 238 / 22%), transparent 70%),
+    var(--color-canvas);
+}
+
 .auth-layout__brand {
   display: none;
 }
@@ -110,8 +116,8 @@ withDefaults(
     padding: var(--space-3xl);
     overflow: hidden;
     border-radius: 28px;
-    background: var(--color-primary-900);
-    color: var(--color-white);
+    background: var(--color-brand-900);
+    color: var(--color-on-primary);
   }
 
   .auth-layout__photo {
@@ -155,7 +161,7 @@ withDefaults(
 
   .auth-layout__lead {
     max-width: 36ch;
-    color: var(--color-primary-100);
+    color: var(--color-brand-100);
     font-size: var(--font-size-body-md);
     text-wrap: pretty;
   }
@@ -180,11 +186,11 @@ withDefaults(
     display: flex;
     justify-content: space-between;
     gap: var(--space-md);
-    color: var(--color-primary-100);
+    color: var(--color-brand-100);
   }
 
   .auth-layout__chip-head strong {
-    color: var(--color-white);
+    color: var(--color-on-primary);
     font-weight: var(--font-weight-medium);
     font-variant-numeric: tabular-nums;
   }
@@ -201,13 +207,13 @@ withDefaults(
     width: 57%;
     height: 100%;
     border-radius: inherit;
-    background: var(--color-white);
+    background: var(--color-on-primary);
   }
 
   .auth-layout__chip-macros {
     display: flex;
     gap: var(--space-lg);
-    color: var(--color-white);
+    color: var(--color-on-primary);
     font-variant-numeric: tabular-nums;
   }
 

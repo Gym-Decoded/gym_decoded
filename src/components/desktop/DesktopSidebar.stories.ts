@@ -28,7 +28,7 @@ type Story = StoryObj<typeof meta>
 
 const PRIMARY = 'rgb(1, 103, 238)'
 const MUTED = 'rgb(107, 120, 148)'
-const ACTIVE_BG = 'rgb(224, 237, 255)'
+const ACTIVE_BG = 'rgb(230, 240, 255)'
 
 const expectActive = async (canvasElement: HTMLElement, label: string, icon: string) => {
   const current = canvasElement.querySelectorAll<HTMLElement>('[aria-current="page"]')

@@ -30,7 +30,7 @@ export const Breakfast: Story = {
   args: { meal: 'breakfast', items: breakfastItems },
   play: async ({ canvas, canvasElement, userEvent, args }) => {
     const section = canvas.getByRole('region', { name: 'Snídaně' })
-    await expect(getComputedStyle(section).backgroundColor).toBe('rgb(248, 249, 252)')
+    await expect(getComputedStyle(section).backgroundColor).toBe('rgb(255, 255, 255)')
     await expect(section.querySelector('[data-icon="breakfast-inactive"]')).toBeInTheDocument()
     await expect(canvas.getByText('427 kcal')).toBeInTheDocument()
     await expect(canvas.getByRole('button', { name: /^Ovesná kaše/ })).toBeInTheDocument()
@@ -39,9 +39,9 @@ export const Breakfast: Story = {
     await expect(canvasElement.querySelectorAll('.food-item-row')).toHaveLength(2)
     const add = canvas.getByRole('button', { name: 'Přidat jídlo: Snídaně' })
     await expect(add).toHaveTextContent('+ Přidat jídlo')
-    await expect(getComputedStyle(add).color).toBe('rgb(25, 74, 138)')
-    await expect(getComputedStyle(add).backgroundColor).toBe('rgb(237, 240, 247)')
-    await expect(getComputedStyle(add).borderRadius).toBe('8px')
+    await expect(getComputedStyle(add).color).toBe('rgb(20, 84, 169)')
+    await expect(getComputedStyle(add).backgroundColor).toBe('rgb(230, 240, 255)')
+    await expect(getComputedStyle(add).borderRadius).toBe('999px')
     await userEvent.click(add)
     await expect(args.onAdd).toHaveBeenCalledWith('breakfast')
   },

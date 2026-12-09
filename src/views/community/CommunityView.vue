@@ -122,7 +122,7 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
                 :aria-expanded="menuFor?.user_id === f.user_id"
                 @click="openMenu(f, $event)"
               >
-                <img :src="ellipsisUrl" width="14" alt="" />
+                <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
               </button>
             </template>
           </CommunityFriendCard>

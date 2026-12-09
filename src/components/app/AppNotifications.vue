@@ -122,6 +122,25 @@ function runAction(id: number, action: () => void) {
   --notice-border: #f4d9dd;
 }
 
+:root[data-theme='dark'] .app-notifications__item {
+  --notice-icon: #1d3a63;
+  --notice-surface: #172235;
+  --notice-border: #26385a;
+}
+
+:root[data-theme='dark'] .app-notifications__item--success {
+  --notice-accent: #4ad98f;
+  --notice-icon: #163a29;
+  --notice-surface: #13251d;
+  --notice-border: #1f4031;
+}
+
+:root[data-theme='dark'] .app-notifications__item--danger {
+  --notice-icon: #4a1d22;
+  --notice-surface: #2a171a;
+  --notice-border: #4a2529;
+}
+
 .app-notifications__icon {
   display: grid;
   flex: 0 0 32px;

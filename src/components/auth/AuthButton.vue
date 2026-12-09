@@ -80,11 +80,11 @@ defineEmits<{ click: [event: MouseEvent] }>()
 .auth-button--primary {
   background: var(--color-primary-main);
   box-shadow: 0 10px 24px -12px rgb(1 103 238 / 70%);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .auth-button--inverse {
-  background: var(--color-white);
+  background: var(--color-on-primary);
   color: var(--color-primary-main);
 }
 

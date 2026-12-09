@@ -27,7 +27,7 @@ export const Amount1250: Story = {
   play: async ({ canvas, canvasElement }) => {
     await expect(canvas.getByRole('heading', { name: 'Pitný režim' })).toBeInTheDocument()
     const amount = canvas.getByText('1,25 / 2 l')
-    await expect(getComputedStyle(amount).color).toBe('rgb(25, 74, 138)')
+    await expect(getComputedStyle(amount).color).toBe('rgb(26, 26, 26)')
     await expect(canvas.getByText('1 kapka = 250 ml')).toBeInTheDocument()
     await expect(drops(canvasElement)).toEqual({ filled: 5, empty: 3 })
     await expect(canvas.getByRole('img', { name: '5 z 8 sklenic' })).toBeInTheDocument()
@@ -38,8 +38,8 @@ export const Amount1250: Story = {
     await expect(canvas.queryByRole('button')).toBeNull()
     await expect(canvas.queryByRole('status')).toBeNull()
     const region = canvas.getByRole('region', { name: 'Pitný režim' })
-    await expect(getComputedStyle(region).backgroundColor).toBe('rgb(248, 249, 252)')
-    await expect(Math.round(region.getBoundingClientRect().height)).toBe(104)
+    await expect(getComputedStyle(region).backgroundColor).toBe('rgb(255, 255, 255)')
+    await expect(Math.round(region.getBoundingClientRect().height)).toBe(112)
   },
 }
 

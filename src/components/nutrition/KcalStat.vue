@@ -29,9 +29,15 @@ withDefaults(
 
 .kcal-stat__value {
   color: var(--color-black-900);
+  font-weight: var(--font-weight-bold);
+}
+
+.kcal-stat--md .kcal-stat__value {
+  font-size: 30px;
+  letter-spacing: -0.01em;
 }
 
 .kcal-stat__label {
-  color: var(--color-neutral-muted);
+  color: var(--color-neutral-strong);
 }
 </style>
