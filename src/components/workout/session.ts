@@ -39,7 +39,11 @@ export function useRestTimer(sessionId: () => number | undefined, now: Readonly<
 }
 
 /** What the user did last time in the current exercise, loaded once per session exercise. */
-export function usePreviousPerformance(current: Readonly<Ref<SessionExercise | null>>, exercises: Readonly<Ref<SessionExercise[]>>) {
+export function usePreviousPerformance(
+  current: Readonly<Ref<SessionExercise | null>>,
+  exercises: Readonly<Ref<SessionExercise[]>>,
+  nextSetNumber: Readonly<Ref<number>>,
+) {
   const loaded = ref<Record<number, PreviousPerformance | null>>({})
   watch(
     () => current.value?.id,
@@ -53,7 +57,6 @@ export function usePreviousPerformance(current: Readonly<Ref<SessionExercise | n
     { immediate: true },
   )
   const previous = computed(() => (current.value ? loaded.value[current.value.id] : undefined))
-  const nextSetNumber = computed(() => (current.value?.sets.at(-1)?.set_number ?? 0) + 1)
   const previousSet = computed(() => previous.value?.sets.find((set) => set.set_number === nextSetNumber.value) ?? null)
-  return { previous, nextSetNumber, previousSet }
+  return { previous, previousSet }
 }

@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ExerciseLoadInput from '../../components/workout/ExerciseLoadInput.vue'
 import { restLabel } from '../../components/workout/workout'
 import CardioTracker from '../../components/workout/CardioTracker.vue'
+import { useWorkoutOrder } from '../../components/workout/order'
 import WorkoutPlayerControls from '../../components/workout/WorkoutPlayerControls.vue'
+import WorkoutSessionOrder from '../../components/workout/WorkoutSessionOrder.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
 import { usePersistedRef, usePreviousPerformance, useRestTimer } from '../../components/workout/session'
@@ -30,7 +32,6 @@ import {
   pauseSession,
   resumeSession,
   type CardioEntry,
-  type SessionExercise,
   type SessionPayload,
   type SessionSet,
 } from '../../lib/api/workouts'
@@ -51,14 +52,30 @@ watch(
   () => (loadedAt.value = Date.now()),
 )
 const exercises = computed(() => s.value?.exercises ?? [])
+const order = useWorkoutOrder(exercises, () => s.value?.id)
+const { steps, movable } = order
 const firstOpenIndex = computed(() => {
-  const i = exercises.value.findIndex((e) => !e.completed_at)
-  return i === -1 ? exercises.value.length : i
+  const i = steps.value.findIndex((step) => !step.done)
+  return i === -1 ? steps.value.length : i
 })
 // Stepping back shows an earlier exercise; otherwise the first unfinished one is current (length = all done).
 const viewIndex = ref<number | null>(null)
 const currentIndex = computed(() => Math.min(viewIndex.value ?? firstOpenIndex.value, firstOpenIndex.value))
-const current = computed<SessionExercise | null>(() => exercises.value[currentIndex.value] ?? null)
+const currentStep = computed(() => steps.value[currentIndex.value])
+const current = computed(() => currentStep.value?.exercise ?? null)
+const currentSetNumber = computed(() => currentStep.value?.slot.setNumber)
+const currentSets = computed(() => {
+  const sets = current.value?.sets ?? []
+  return currentSetNumber.value == null ? sets : sets.filter((set) => set.set_number === currentSetNumber.value)
+})
+const nextSetNumber = computed(() => currentSetNumber.value ?? (current.value?.sets.at(-1)?.set_number ?? 0) + 1)
+const canLogSet = computed(() => current.value?.kind === 'strength' &&
+  (currentSetNumber.value == null || (!currentStep.value?.done && !currentStep.value?.skipped && !currentSets.value.length)),
+)
+const canEditOrder = computed(() => current.value?.kind === 'strength' &&
+  new Set(movable.value.map((step) => step.exercise.id)).size > 1,
+)
+const orderOpen = ref(false)
 const elapsed = computed(() => {
   const base = s.value?.elapsed_seconds ?? 0
   return s.value?.status === 'in_progress' ? base + (ticker.now.value - loadedAt.value) / 1000 : base
@@ -66,18 +83,25 @@ const elapsed = computed(() => {
 
 const { remaining: restRemaining, start: startRest, skip: skipRest } = useRestTimer(() => s.value?.id, ticker.now)
 
-const load = ref<number | null>(20)
+const defaultLoad = 20
+const load = ref<number | null>(defaultLoad)
 const reps = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 const pendingSet = ref<{ exerciseId: number; setNumber: number; load: number; reps: number } | null>(null)
 const editingSet = ref<SessionSet | null>(null)
 
+watch(() => currentStep.value?.key, () => { reps.value = '' })
 watch(
-  [() => current.value?.id, () => current.value?.sets.at(-1)?.id],
+  [() => currentStep.value?.key, () => current.value?.sets.length],
   () => {
-    const last = current.value?.sets.at(-1)
+    const sets = current.value?.sets ?? []
+    const last = currentSetNumber.value == null ? sets.at(-1) : sets.reduce<SessionSet | undefined>(
+      (latest, set) => !latest || set.id > latest.id ? set : latest,
+      undefined,
+    )
     if (last) load.value = last.load_kg
+    else if (currentSetNumber.value != null) load.value = defaultLoad
   },
 )
 
@@ -110,7 +134,7 @@ async function recordSet() {
   const ex = current.value
   const r = parseDecimal(reps.value)
   const l = load.value ?? 0
-  if (!ex) return
+  if (!ex || !canLogSet.value || busy.value || pendingSet.value) return
   if (r == null || !Number.isInteger(r) || r < 0 || r > 200) {
     error.value = 'Zadej počet opakování (celé číslo 0–200).'
     return
@@ -135,11 +159,39 @@ async function sendPendingSet() {
     const ex = s.value?.exercises.find((e) => e.id === p.exerciseId)
     await session.reload()
     if (ex && ex.rest_seconds > 0) startRest(ex.rest_seconds)
+    if (steps.value.some((step) => step.exercise.id === p.exerciseId && step.slot.setNumber === p.setNumber)) {
+      viewIndex.value = null
+      await completeSplitIfReady(p.exerciseId)
+    }
   } catch (e) {
-    // The set number keeps the retry idempotent; the value stays visible as "neuloženo".
-    error.value = isNetworkError(e) ? 'Sérii se nepodařilo uložit kvůli připojení.' : errorMessage(e)
+    // The set number keeps logging idempotent. Exercise completion can be retried with Další.
+    error.value = pendingSet.value
+      ? isNetworkError(e) ? 'Sérii se nepodařilo uložit kvůli připojení.' : errorMessage(e)
+      : 'Série je uložená. Dokončení cviku můžeš zopakovat tlačítkem Další cvik.'
   } finally {
     busy.value = false
+  }
+}
+
+async function clearPendingSet() {
+  busy.value = true
+  await session.reload()
+  pendingSet.value = null
+  reps.value = ''
+  error.value = null
+  busy.value = false
+}
+
+async function completeSplitIfReady(id: number) {
+  const exercise = exercises.value.find((entry) => entry.id === id)
+  if (!exercise || !order.readyToComplete(exercise)) return
+  const { completed_at, skipped } = await completeExercise(id, exercise.sets.length === 0)
+  const active = s.value
+  if (active) {
+    session.data.value = {
+      ...active,
+      exercises: active.exercises.map((entry) => entry.id === id ? { ...entry, completed_at, skipped } : entry),
+    }
   }
 }
 
@@ -149,8 +201,20 @@ function goPrevious() {
 
 async function goNext() {
   const ex = current.value
+  const step = currentStep.value
   const index = currentIndex.value
-  if (!ex) return
+  if (!ex || !step || busy.value || pendingSet.value) return
+  const reviewing = index < firstOpenIndex.value
+  if (step.slot.setNumber != null) {
+    if (!step.done) {
+      if (!currentSets.value.length && !step.skipped) order.skip(step)
+      await act(() => completeSplitIfReady(ex.id))
+      if (error.value) return
+      skipRest()
+    }
+    viewIndex.value = reviewing && index + 1 < firstOpenIndex.value ? index + 1 : null
+    return
+  }
   const logged = ex.kind === 'cardio' ? !!ex.cardio : ex.sets.length > 0
   // Moving on finishes the exercise; without anything logged it counts as skipped.
   if (!ex.completed_at || (ex.skipped && logged)) {
@@ -164,7 +228,7 @@ async function goNext() {
   viewIndex.value = next < firstOpenIndex.value ? next : null
 }
 
-const { previous, nextSetNumber, previousSet } = usePreviousPerformance(current, exercises)
+const { previous, previousSet } = usePreviousPerformance(current, exercises, nextSetNumber)
 
 function cardioText(c: CardioEntry): string {
   const parts = [clock(c.duration_seconds)]
@@ -222,6 +286,7 @@ async function end() {
     confirmOpen.value = false
   }
   if (finished.value) {
+    order.clear()
     skipRest()
     const overview = await getWorkoutsOverview().catch(() => [])
     const o = overview.find((w) => w.workout_id === finished.value?.workout_id)
@@ -277,15 +342,18 @@ function finishedSummary(p: SessionPayload): string {
           <p class="text-body-sm" aria-live="off">Čas tréninku {{ clock(elapsed) }}</p>
           <ol class="list-reset row" aria-label="Postup cviků">
             <li
-              v-for="(e, i) in s.exercises"
-              :key="e.id"
+              v-for="(step, i) in steps"
+              :key="step.key"
               class="badge"
-              :class="{ 'badge--almost': i === currentIndex, 'badge--ready': i !== currentIndex && e.completed_at && !e.skipped }"
+              :class="{ 'badge--almost': i === currentIndex, 'badge--ready': i !== currentIndex && step.done && !step.skipped }"
               :aria-current="i === currentIndex ? 'step' : undefined"
             >
-              {{ i + 1 }}. {{ e.name }}<template v-if="e.skipped"> (přeskočeno)</template>
+              {{ i + 1 }}. {{ step.exercise.name }}<template v-if="step.slot.setNumber != null"> · série {{ step.slot.setNumber }}</template><template v-if="step.skipped"> (přeskočeno)</template>
             </li>
           </ol>
+          <div v-if="canEditOrder">
+            <AppButton variant="secondary" :disabled="busy || session.loading.value || !!pendingSet" @click="orderOpen = true">Upravit pořadí</AppButton>
+          </div>
         </section>
 
         <section v-if="restRemaining > 0" class="card rest" aria-live="polite">
@@ -296,9 +364,10 @@ function finishedSummary(p: SessionPayload): string {
 
         <section class="card" :aria-labelledby="current ? 'current-title' : undefined">
           <template v-if="current">
-            <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }}<template v-if="current.kind === 'cardio'"> · kardio</template></p>
+            <p class="muted text-body-xs">{{ steps.length > exercises.length ? 'Blok' : 'Cvik' }} {{ currentIndex + 1 }} z {{ steps.length }}<template v-if="current.kind === 'cardio'"> · kardio</template></p>
             <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
             <p v-if="current.kind === 'cardio'" class="text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
+            <p v-else-if="currentSetNumber != null" class="text-body-sm">Série {{ currentSetNumber }} · pauza {{ restLabel(current.rest_seconds) }}</p>
             <p v-else class="text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ restLabel(current.rest_seconds) }}</p>
             <div v-if="current.exercise_id != null" class="previous text-body-sm">
               <p v-if="previous === null" class="muted">Tento cvik děláš poprvé.</p>
@@ -331,7 +400,7 @@ function finishedSummary(p: SessionPayload): string {
             />
             <template v-else>
               <ul class="list-reset">
-                <li v-for="set in current.sets" :key="set.id" class="list-row text-body-sm">
+                <li v-for="set in currentSets" :key="set.id" class="list-row text-body-sm">
                   <div class="session-set">
                     <span>Série {{ set.set_number }}</span>
                     <strong>{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
@@ -348,10 +417,13 @@ function finishedSummary(p: SessionPayload): string {
                 </li>
                 <li v-if="pendingSet && pendingSet.exerciseId === current.id" class="list-row text-body-sm danger-text">
                   <span>Série {{ pendingSet.setNumber }} – neuloženo</span>
-                  <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
+                  <div class="row">
+                    <button type="button" class="link-button" :disabled="busy" @click="clearPendingSet">Zrušit opakování</button>
+                    <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
+                  </div>
                 </li>
               </ul>
-              <div class="grid-2">
+              <div v-if="canLogSet" class="grid-2">
                 <ExerciseLoadInput v-model="load" label="Zátěž" unit="kg" :step="2.5" :min="0" />
                 <AppField v-model="reps" label="Skutečná opakování" inputmode="numeric" />
               </div>
@@ -360,8 +432,8 @@ function finishedSummary(p: SessionPayload): string {
           <p v-else class="text-body-md-semibold">Všechny cviky jsou hotové.</p>
           <WorkoutPlayerControls
             :paused="s.status === 'paused'"
-            :can-previous="currentIndex > 0"
-            :can-next="!!current"
+            :can-previous="currentIndex > 0 && !pendingSet"
+            :can-next="!!current && !pendingSet"
             :busy="busy"
             @previous="goPrevious"
             @toggle="togglePause"
@@ -369,11 +441,11 @@ function finishedSummary(p: SessionPayload): string {
           />
           <div class="session-actions">
             <AppButton :variant="current ? 'secondary' : 'primary'" block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
-            <AppButton v-if="current && current.kind !== 'cardio'" block :busy="busy" :disabled="s.status === 'paused'" @click="recordSet">
-              Zapsat sérii {{ current.sets.length + 1 }}
+            <AppButton v-if="canLogSet" block :busy="busy" :disabled="s.status === 'paused' || !!pendingSet" @click="recordSet">
+              Zapsat sérii {{ nextSetNumber }}
             </AppButton>
           </div>
-          <p v-if="current && current.kind !== 'cardio'" class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
+          <p v-if="canLogSet" class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
         </section>
 
         <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
@@ -381,6 +453,13 @@ function finishedSummary(p: SessionPayload): string {
     </PageState>
 
     <WorkoutSetEditDialog v-model="editingSet" v-model:busy="busy" @changed="applySetEdit" />
+
+    <WorkoutSessionOrder
+      v-model:open="orderOpen"
+      :steps="movable"
+      @move="(step, direction) => { order.move(step, direction); viewIndex = null }"
+      @split="(step) => { order.split(step); viewIndex = null }"
+    />
 
     <AppDialog
       v-model:open="confirmOpen"
