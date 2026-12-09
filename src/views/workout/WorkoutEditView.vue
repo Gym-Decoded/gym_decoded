@@ -305,22 +305,23 @@ async function submit() {
           <p v-if="planError" class="danger-text text-body-sm" role="alert">{{ planError }}</p>
         </section>
 
-        <div class="form-actions">
+        <div class="editor-footer">
+          <div class="stack-sm">
+            <SaveStatus :state="save.state.value" :error="save.error.value" @retry="autoSave" />
+            <p class="muted text-body-xs">Změny se ukládají automaticky.</p>
+          </div>
           <AppButton type="submit" :busy="save.state.value === 'pending'">Hotovo</AppButton>
         </div>
-        <SaveStatus :state="save.state.value" :error="save.error.value" @retry="autoSave" />
-        <p class="muted text-body-xs">Změny se ukládají automaticky.</p>
       </form>
     </PageState>
 
     <AppDialog v-model:open="pickerOpen" title="Vybrat cviky" size="md">
-      <div class="stack-sm">
-        <WorkoutBodyPartFilter v-model="partFilter" v-model:open="partOpen" label="Partie" :options="partOptions" />
-        <AppField v-model="query" label="Hledat cvik" type="search" />
-        <PageState :loading="pickerLoading && !candidates.length" :error="pickerError" :empty="!pickerLoading && !pickerItems.length" empty-title="Žádný cvik neodpovídá" @retry="loadCandidates">
-          <WorkoutExercisePicker :exercises="pickerItems" :selected-ids="pickedIds" label="Dostupné cviky" @toggle="togglePicked" />
-        </PageState>
-        <details>
+      <div class="stack">
+        <div class="picker-filters">
+          <AppField v-model="query" label="Hledat cvik" type="search" />
+          <WorkoutBodyPartFilter v-model="partFilter" v-model:open="partOpen" label="Partie" :options="partOptions" />
+        </div>
+        <details class="picker-custom">
           <summary class="text-body-sm-semibold">Vytvořit vlastní cvik</summary>
           <div class="stack-sm">
             <AppField v-model="newExercise.name" label="Název cviku" :maxlength="80" />
@@ -334,6 +335,9 @@ async function submit() {
             <AppButton variant="secondary" @click="addCustomExercise">Vytvořit a přidat</AppButton>
           </div>
         </details>
+        <PageState :loading="pickerLoading && !candidates.length" :error="pickerError" :empty="!pickerLoading && !pickerItems.length" empty-title="Žádný cvik neodpovídá" @retry="loadCandidates">
+          <WorkoutExercisePicker :exercises="pickerItems" :selected-ids="pickedIds" label="Dostupné cviky" @toggle="togglePicked" />
+        </PageState>
       </div>
       <template #actions>
         <AppButton variant="secondary" @click="pickerOpen = false">Zavřít výběr</AppButton>
@@ -341,3 +345,49 @@ async function submit() {
     </AppDialog>
   </div>
 </template>
+
+<style scoped>
+.editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md) var(--space-lg);
+  padding-top: var(--space-md);
+}
+
+.editor-footer > .app-button {
+  flex: 1 1 120px;
+  max-width: 240px;
+  margin-inline-start: auto;
+}
+
+.picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-md);
+  align-items: end;
+}
+
+.picker-custom {
+  padding: 0 var(--space-md);
+  border-block: 1px solid var(--color-divider);
+}
+
+.picker-custom > summary {
+  padding-block: 13px;
+  cursor: pointer;
+  color: var(--color-pill-text);
+}
+
+.picker-custom[open] {
+  padding-bottom: var(--space-lg);
+}
+
+@media (width < 480px) {
+  .editor-footer > .app-button {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+</style>

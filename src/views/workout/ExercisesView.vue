@@ -122,37 +122,39 @@ const remove = useTargetDialog(async (e: Exercise) => {
 <template>
   <div class="stack">
     <PageHeader title="Moje cviky" back="/trenink" back-label="Tréninky" />
-    <form class="card" novalidate @submit.prevent="submit">
-      <h2 class="text-body-md-semibold">{{ form.id ? 'Upravit cvik' : 'Nový vlastní cvik' }}</h2>
-      <AppField v-model="form.name" label="Název" :maxlength="80" />
-      <ExerciseKindFields v-model:kind="form.kind" v-model:cardio-type="form.cardioType" v-model:muscle="form.muscle" :groups="groups.data.value ?? []" />
-      <p v-if="formError || save.error.value || toggleArchive.error.value" class="danger-text text-body-sm" role="alert">{{ formError || save.error.value || toggleArchive.error.value }}</p>
-      <div class="form-actions">
-        <AppButton type="submit" :busy="save.busy.value">{{ form.id ? 'Uložit' : 'Přidat cvik' }}</AppButton>
-        <AppButton v-if="form.id" variant="text" @click="reset">Zrušit úpravu</AppButton>
-      </div>
-      <p class="muted text-body-xs">Společný katalog cviků upravit nelze. Archivovaný cvik zmizí z výběru, historie zůstane.</p>
-    </form>
-    <PageState :loading="exercises.loading.value" :error="exercises.error.value" :empty="!exercises.data.value?.length" empty-title="Zatím žádné vlastní cviky" @retry="exercises.reload">
-      <ul class="list-reset card exercise-list">
-        <li v-for="e in exercises.data.value" :key="e.id" class="list-row">
-          <span>
-            <span class="text-body-sm-semibold">{{ e.name }}</span>
-            <span class="muted text-body-xs"> · {{ e.kind === 'cardio' ? (e.cardio_type === 'walk_run' ? 'Kardio · chůze/běh' : 'Kardio') : groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
-          </span>
-          <button
-            type="button"
-            class="exercise-more"
-            :aria-label="`Další možnosti cviku ${e.name}`"
-            aria-haspopup="dialog"
-            :aria-expanded="menuFor?.id === e.id"
-            @click="openMenu(e, $event)"
-          >
-            <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
-          </button>
-        </li>
-      </ul>
-    </PageState>
+    <div class="exercise-layout">
+      <form class="card exercise-form" novalidate @submit.prevent="submit">
+        <h2 class="text-body-md-semibold">{{ form.id ? 'Upravit cvik' : 'Nový vlastní cvik' }}</h2>
+        <AppField v-model="form.name" label="Název" :maxlength="80" />
+        <ExerciseKindFields v-model:kind="form.kind" v-model:cardio-type="form.cardioType" v-model:muscle="form.muscle" :groups="groups.data.value ?? []" />
+        <p v-if="formError || save.error.value || toggleArchive.error.value" class="danger-text text-body-sm" role="alert">{{ formError || save.error.value || toggleArchive.error.value }}</p>
+        <div class="form-actions">
+          <AppButton type="submit" :busy="save.busy.value">{{ form.id ? 'Uložit' : 'Přidat cvik' }}</AppButton>
+          <AppButton v-if="form.id" variant="text" @click="reset">Zrušit úpravu</AppButton>
+        </div>
+        <p class="muted text-body-xs">Společný katalog cviků upravit nelze. Archivovaný cvik zmizí z výběru, historie zůstane.</p>
+      </form>
+      <PageState :loading="exercises.loading.value" :error="exercises.error.value" :empty="!exercises.data.value?.length" empty-title="Zatím žádné vlastní cviky" @retry="exercises.reload">
+        <ul class="list-reset card exercise-list">
+          <li v-for="e in exercises.data.value" :key="e.id" class="list-row">
+            <span class="exercise-list__name">
+              <span class="text-body-sm-semibold">{{ e.name }}</span>
+              <span class="muted text-body-xs">{{ e.kind === 'cardio' ? (e.cardio_type === 'walk_run' ? 'Kardio · chůze/běh' : 'Kardio') : groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
+            </span>
+            <button
+              type="button"
+              class="exercise-more"
+              :aria-label="`Další možnosti cviku ${e.name}`"
+              aria-haspopup="dialog"
+              :aria-expanded="menuFor?.id === e.id"
+              @click="openMenu(e, $event)"
+            >
+              <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
+            </button>
+          </li>
+        </ul>
+      </PageState>
+    </div>
 
     <AppActionMenu
       ref="menu"
@@ -188,8 +190,26 @@ const remove = useTargetDialog(async (e: Exercise) => {
 </template>
 
 <style scoped>
+.exercise-layout {
+  display: grid;
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+.exercise-form {
+  gap: var(--space-lg);
+}
+
 .exercise-list {
+  gap: 0;
+  padding-block: 0;
   padding-inline: var(--space-lg);
+}
+
+.exercise-list__name {
+  display: grid;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
 }
 
 .exercise-more {
@@ -202,5 +222,15 @@ const remove = useTargetDialog(async (e: Exercise) => {
   border-radius: var(--radius-md);
   background: transparent;
   cursor: pointer;
+}
+
+.exercise-more:hover {
+  background: var(--color-neutral-100);
+}
+
+@media (width >= 760px) {
+  .exercise-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 </style>

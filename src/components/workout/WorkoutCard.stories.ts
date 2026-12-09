@@ -86,7 +86,6 @@ export const ToggleFavorite: Story = {
 export const KeyboardOpen: Story = {
   play: async ({ canvas, userEvent, args }) => {
     await userEvent.tab()
-    await userEvent.tab()
     await expect(canvas.getByRole('button', { name: /^Celé tělo A/ })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await expect(args.onOpen).toHaveBeenCalledOnce()

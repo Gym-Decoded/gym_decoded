@@ -17,10 +17,11 @@ function label({ exercise, slot }: WorkoutStep) {
 
 <template>
   <AppDialog v-model:open="open" title="Pořadí zbývajících cviků" size="md">
-    <ol class="list-reset" aria-label="Zbývající cviky">
+    <ol class="list-reset order-list" aria-label="Zbývající cviky">
       <li v-for="(step, index) in steps" :key="step.key" class="order-row">
-        <div>
-          <strong class="text-body-sm-semibold">{{ index + 1 }}. {{ label(step) }}</strong>
+        <span class="order-row__position text-body-xs-semibold" aria-hidden="true">{{ index + 1 }}</span>
+        <div class="order-row__exercise">
+          <strong class="text-body-sm-semibold">{{ label(step) }}</strong>
           <p v-if="step.slot.setNumber == null" class="muted text-body-xs">
             {{ step.exercise.planned_sets }} {{ plural(step.exercise.planned_sets, 'série', 'série', 'sérií') }}
             <template v-if="step.exercise.sets.length"> · zapsáno {{ step.exercise.sets.length }}</template>
@@ -61,15 +62,29 @@ function label({ exercise, slot }: WorkoutStep) {
 </template>
 
 <style scoped>
+.order-list {
+  display: grid;
+  gap: var(--space-md);
+}
+
 .order-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-sm) var(--space-md);
-  padding-block: var(--space-md);
-  border-bottom: 1px solid var(--color-neutral-main);
+  padding: var(--space-md);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
+}
+
+.order-row__position {
+  display: grid;
+  place-items: center;
+  width: var(--space-xl);
+  height: var(--space-xl);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-200);
 }
 
 .order-row__actions {
@@ -80,6 +95,10 @@ function label({ exercise, slot }: WorkoutStep) {
   margin-inline-start: auto;
 }
 
+.order-row__actions :deep(.app-button--text) {
+  color: var(--color-pill-text);
+}
+
 .order-row__move {
   min-width: 44px;
   padding-inline: var(--space-sm);
@@ -88,5 +107,16 @@ function label({ exercise, slot }: WorkoutStep) {
 .order-row__arrows {
   display: flex;
   gap: var(--space-sm);
+}
+
+@media (width < 640px) {
+  .order-row__exercise {
+    grid-column: span 2;
+  }
+
+  .order-row__actions {
+    grid-column: 2 / -1;
+    justify-content: flex-end;
+  }
 }
 </style>

@@ -23,6 +23,7 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
     <button
       type="button"
       class="player__button player__button--main"
+      :class="{ 'player__button--resume': paused }"
       :disabled="busy"
       :aria-label="paused ? 'Pokračovat v tréninku' : 'Pozastavit trénink'"
       @click="emit('toggle')"
@@ -72,12 +73,20 @@ const emit = defineEmits<{ previous: []; toggle: []; next: [] }>()
 }
 
 .player__button--main {
+  background: var(--color-neutral-100);
+}
+
+.player__button:hover:not(:disabled) {
+  background: var(--color-neutral-200);
+}
+
+.player__button--resume {
   border-color: transparent;
   background: var(--color-primary-main);
   color: var(--color-on-primary);
 }
 
-.player__button--main:hover:not(:disabled) {
+.player__button--resume:hover:not(:disabled) {
   background: var(--color-brand-700);
 }
 
