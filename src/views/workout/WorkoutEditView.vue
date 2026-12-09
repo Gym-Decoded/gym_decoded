@@ -86,6 +86,7 @@ const listModel = computed<WorkoutExerciseItem[]>({
       sets: p.sets,
       restSeconds: p.rest_seconds,
       kind: p.kind,
+      muscleGroup: p.muscle_group,
     })),
   // Cardio items are edited in their own card (cardio slot) and removed through it.
   set: (items) => {
@@ -156,11 +157,17 @@ function openPicker() {
 }
 
 const pickerItems = computed<PickerExercise[]>(() =>
-  candidates.value.map((c) => ({
-    id: String(c.id),
-    name: c.name,
-    description: `${c.kind === 'cardio' ? 'Kardio' : groupName(c.muscle_group)}${c.owner_id ? ' · vlastní cvik' : ''}`,
-  })),
+  candidates.value.map((exercise) => {
+    const filter = partCode.value
+    // A result can match the filter through a secondary muscle group.
+    const muscleGroup = filter && exercise.secondary_muscle_groups.includes(filter) ? filter : exercise.muscle_group
+    return {
+      id: String(exercise.id),
+      name: exercise.name,
+      description: `${groupName(muscleGroup)}${exercise.owner_id ? ' · vlastní cvik' : ''}`,
+      muscleGroup,
+    }
+  }),
 )
 const pickedIds = computed(() => new Set([...plannedIds.value].map(String)))
 
@@ -385,6 +392,10 @@ async function submit() {
 }
 
 @media (width < 480px) {
+  .picker-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
   .editor-footer > .app-button {
     flex-basis: 100%;
     max-width: none;

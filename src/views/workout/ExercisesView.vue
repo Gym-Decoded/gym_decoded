@@ -8,6 +8,7 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import ExerciseKindFields, { type CardioTypeValue, type ExerciseKindValue } from '../../components/workout/ExerciseKindFields.vue'
+import WorkoutMuscleIcon from '../../components/workout/WorkoutMuscleIcon.vue'
 import { useSession } from '../../lib/session'
 import { useAction, useLoader, useTargetDialog } from '../../lib/mutation'
 import { createExercise, deleteExercise, getMuscleGroups, listMyExercises, updateExercise, type Exercise } from '../../lib/api/workouts'
@@ -137,6 +138,7 @@ const remove = useTargetDialog(async (e: Exercise) => {
       <PageState :loading="exercises.loading.value" :error="exercises.error.value" :empty="!exercises.data.value?.length" empty-title="Zatím žádné vlastní cviky" @retry="exercises.reload">
         <ul class="list-reset card exercise-list">
           <li v-for="e in exercises.data.value" :key="e.id" class="list-row">
+            <WorkoutMuscleIcon :muscle-group="e.muscle_group" />
             <span class="exercise-list__name">
               <span class="text-body-sm-semibold">{{ e.name }}</span>
               <span class="muted text-body-xs">{{ e.kind === 'cardio' ? (e.cardio_type === 'walk_run' ? 'Kardio · chůze/běh' : 'Kardio') : groupName(e.muscle_group) }}<template v-if="e.archived_at"> · archivováno</template></span>
@@ -208,6 +210,8 @@ const remove = useTargetDialog(async (e: Exercise) => {
 
 .exercise-list__name {
   display: grid;
+  flex: 1;
+  min-width: 0;
   gap: var(--space-sm);
   overflow-wrap: anywhere;
 }

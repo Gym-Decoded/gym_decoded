@@ -31,13 +31,13 @@ defineEmits<{ select: [] }>()
   display: flex;
   align-items: center;
   width: 100%;
-  height: 44px;
-  padding: 0 var(--space-lg);
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-lg);
   border: 0;
   background: var(--color-white);
   color: var(--color-black-800);
   text-align: left;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 

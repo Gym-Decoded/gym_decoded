@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import AppIcon from '../base/AppIcon.vue'
+import WorkoutMuscleIcon from './WorkoutMuscleIcon.vue'
 
 defineProps<{
   name: string
   description: string
+  muscleGroup?: string
 }>()
 
 const selected = defineModel<boolean>('selected', { default: true })
@@ -11,6 +13,7 @@ const selected = defineModel<boolean>('selected', { default: true })
 
 <template>
   <div class="workout-selection-row">
+    <WorkoutMuscleIcon :muscle-group="muscleGroup" />
     <div class="workout-selection-row__text">
       <p class="workout-selection-row__name text-body-md-semibold">{{ name }}</p>
       <p v-if="description" class="workout-selection-row__description text-body-xs">{{ description }}</p>
@@ -31,7 +34,7 @@ const selected = defineModel<boolean>('selected', { default: true })
 <style scoped>
 .workout-selection-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-md);
   width: 100%;
   padding: 10px var(--space-lg) 9px;
@@ -49,6 +52,7 @@ const selected = defineModel<boolean>('selected', { default: true })
 
 .workout-selection-row__name {
   color: var(--color-black-800);
+  overflow-wrap: anywhere;
 }
 
 .workout-selection-row__description {

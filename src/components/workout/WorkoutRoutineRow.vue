@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import AppIcon from '../base/AppIcon.vue'
+import WorkoutMuscleIcon from './WorkoutMuscleIcon.vue'
 import { DEFAULT_SETS_OPTIONS, REST_MAX_SECONDS, restLabel, withValue } from './workout'
 
 const props = withDefaults(
   defineProps<{
     name: string
+    muscleGroup?: string
     /** Read-only overview (Figma list mode "Přehled") – plain values without selects. */
     readonly?: boolean
     setsOptions?: number[]
@@ -36,8 +38,11 @@ function commitRest() {
 </script>
 
 <template>
-  <div class="workout-routine-row">
-    <p class="workout-routine-row__name text-body-md-semibold">{{ name }}</p>
+  <div class="workout-routine-row" :class="{ 'workout-routine-row--readonly': readonly }">
+    <div class="workout-routine-row__name text-body-md-semibold">
+      <WorkoutMuscleIcon class="workout-routine-row__icon" :muscle-group="muscleGroup" />
+      <span>{{ name }}</span>
+    </div>
 
     <template v-if="readonly">
       <p class="workout-routine-row__cell workout-routine-row__cell--sets text-body-md-semibold">
@@ -96,10 +101,21 @@ function commitRest() {
 }
 
 .workout-routine-row__name {
+  display: flex;
   flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-md);
   min-width: 0;
   color: var(--color-black-800);
   overflow-wrap: anywhere;
+}
+
+.workout-routine-row__icon {
+  --workout-muscle-size: var(--space-2xl);
+}
+
+.workout-routine-row__name > span {
+  min-width: 0;
 }
 
 .workout-routine-row__cell {
@@ -208,6 +224,12 @@ function commitRest() {
 .workout-routine-row__remove:focus-visible {
   outline: 2px solid var(--color-primary-400);
   outline-offset: -2px;
+}
+
+@container workout-list (width < 340px) {
+  .workout-routine-row--readonly .workout-routine-row__icon {
+    display: none;
+  }
 }
 
 @container workout-order (width < 360px) {

@@ -4,10 +4,10 @@ import { expect, fn } from 'storybook/test'
 import WorkoutExercisePicker from './WorkoutExercisePicker.vue'
 
 const EXERCISES = [
-  { id: 'squat', name: 'Dřep', description: 'Nohy · vlastní váha' },
-  { id: 'push-up', name: 'Kliky', description: 'Hrudník · vlastní váha' },
-  { id: 'pull-up', name: 'Přítahy', description: 'Záda · hrazda' },
-  { id: 'calf-raise', name: 'Výpony lýtek', description: 'Vlastní cvik · lýtka' },
+  { id: 'squat', name: 'Dřep', description: 'Nohy · vlastní váha', muscleGroup: 'legs' },
+  { id: 'push-up', name: 'Kliky', description: 'Hrudník · vlastní váha', muscleGroup: 'chest' },
+  { id: 'pull-up', name: 'Přítahy', description: 'Záda · hrazda', muscleGroup: 'back' },
+  { id: 'calf-raise', name: 'Výpony lýtek', description: 'Vlastní cvik · lýtka', muscleGroup: 'calves' },
 ]
 
 const meta = {

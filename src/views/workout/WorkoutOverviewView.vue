@@ -47,6 +47,7 @@ const exercises = computed<WorkoutExerciseItem[]>(() =>
     sets: e.sets,
     restSeconds: e.rest_seconds,
     kind: e.kind,
+    muscleGroup: e.muscle_group,
   })),
 )
 const hasCardio = computed(() => plan.value.some((e) => e.kind === 'cardio'))

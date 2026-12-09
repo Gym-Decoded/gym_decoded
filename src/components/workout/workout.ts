@@ -1,6 +1,7 @@
 export interface WorkoutExerciseItem {
   id: string
   name: string
+  muscleGroup?: string
   sets: number
   restSeconds: number
   /** Cardio items are rendered through the list's `cardio` slot, keeping their place in the routine. */
@@ -9,10 +10,10 @@ export interface WorkoutExerciseItem {
 
 /** Illustrative routine from the Figma design. */
 export const SAMPLE_EXERCISES: WorkoutExerciseItem[] = [
-  { id: 'squat', name: 'Dřep', sets: 3, restSeconds: 90 },
-  { id: 'push-up', name: 'Kliky', sets: 3, restSeconds: 90 },
-  { id: 'pull-up', name: 'Přítahy', sets: 3, restSeconds: 90 },
-  { id: 'calf-raise', name: 'Výpony lýtek', sets: 3, restSeconds: 90 },
+  { id: 'squat', name: 'Dřep', muscleGroup: 'legs', sets: 3, restSeconds: 90 },
+  { id: 'push-up', name: 'Kliky', muscleGroup: 'chest', sets: 3, restSeconds: 90 },
+  { id: 'pull-up', name: 'Přítahy', muscleGroup: 'back', sets: 3, restSeconds: 90 },
+  { id: 'calf-raise', name: 'Výpony lýtek', muscleGroup: 'calves', sets: 3, restSeconds: 90 },
 ]
 
 /** Body-part filter options shown in the Figma menu. */
