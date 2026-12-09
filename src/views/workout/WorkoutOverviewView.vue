@@ -47,6 +47,7 @@ const exercises = computed<WorkoutExerciseItem[]>(() =>
     sets: e.sets,
     restSeconds: e.rest_seconds,
     kind: e.kind,
+    muscleGroup: e.muscle_group,
   })),
 )
 const hasCardio = computed(() => plan.value.some((e) => e.kind === 'cardio'))
@@ -122,25 +123,27 @@ const remove = useAction(async () => {
     <PageState :loading="data.loading.value" :error="data.error.value" :empty="!!data.data.value && !data.data.value.workout" empty-title="Trénink neexistuje" @retry="data.reload">
       <template v-if="data.data.value?.workout">
         <PageHeader :title="data.data.value.workout.workout.name" back="/trenink" back-label="Tréninky">
-          <WorkoutOverviewMetadata v-if="summary" :summary="summary" />
+          <WorkoutOverviewMetadata v-if="summary" class="overview-summary" :summary="summary" />
         </PageHeader>
 
         <p v-if="data.data.value.active && data.data.value.active.workout_id !== id" class="notice notice--warning text-body-sm">
           Právě máš rozpracovaný trénink „{{ data.data.value.active.name }}“. Nejdřív ho dokonči nebo ukonči.
         </p>
 
-        <section class="card">
+        <AppButton block :busy="start.busy.value" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start.run()">
+          {{ data.data.value.active?.workout_id === id ? 'Pokračovat v tréninku' : 'Spustit trénink' }}
+        </AppButton>
+
+        <section class="card" aria-labelledby="overview-exercises">
+          <div class="row-between">
+            <h2 id="overview-exercises" class="text-body-md-semibold">Cviky</h2>
+            <AppButton variant="text" :to="`/trenink/${id}/upravit`">Upravit sestavu</AppButton>
+          </div>
           <WorkoutExerciseList :exercises="exercises" mode="overview" label="Cviky, série a pauzy">
             <template #cardio="{ exercise }">
               <CardioPlanItem readonly :name="exercise.name" :targets="cardioTargets(exercise.id)" />
             </template>
           </WorkoutExerciseList>
-          <div class="overview-actions">
-            <AppButton block :busy="start.busy.value" :disabled="!exercises.length || (!!data.data.value.active && data.data.value.active.workout_id !== id)" @click="start.run()">
-              {{ data.data.value.active?.workout_id === id ? 'Pokračovat v tréninku' : 'Spustit trénink' }}
-            </AppButton>
-            <AppButton block variant="secondary" :to="`/trenink/${id}/upravit`">Upravit sestavu</AppButton>
-          </div>
         </section>
 
         <section class="card" aria-labelledby="recovery-title">
@@ -182,6 +185,11 @@ const remove = useAction(async () => {
 </template>
 
 <style scoped>
+.overview-summary {
+  font-size: var(--font-size-body-sm);
+  text-transform: none;
+}
+
 .overview-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -190,5 +198,7 @@ const remove = useAction(async () => {
 
 .overview-actions :deep(.app-button) {
   padding-inline: var(--space-sm);
+  white-space: normal;
+  text-align: center;
 }
 </style>

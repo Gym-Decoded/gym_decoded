@@ -37,15 +37,24 @@ const removeSession = useAction(async () => {
     <PageState :loading="detail.loading.value" :error="detail.error.value" :empty="!detail.loading.value && !detail.error.value && !detail.data.value" empty-title="Trénink nebyl nalezen" @retry="detail.reload">
       <template v-if="detail.data.value">
         <PageHeader :title="detail.data.value.name" back="/trenink/historie" back-label="Historie">
-          <p class="muted text-body-sm">
-            {{ formatDate(detail.data.value.performed_on) }} · {{ duration(detail.data.value.duration_seconds ?? detail.data.value.elapsed_seconds) }}
-            <template v-if="detail.data.value.energy_kcal"> · ~{{ num(detail.data.value.energy_kcal, 0) }} kcal</template>
-            <template v-if="detail.data.value.status === 'aborted'"> · ukončeno předčasně</template>
-          </p>
+          <div class="row">
+            <p class="muted text-body-sm">{{ formatDate(detail.data.value.performed_on) }}</p>
+            <span v-if="detail.data.value.status === 'aborted'" class="badge badge--almost">Ukončeno předčasně</span>
+          </div>
         </PageHeader>
+        <dl class="card detail-metrics">
+          <div>
+            <dt class="muted text-body-xs">Délka tréninku</dt>
+            <dd class="text-heading-xs-m">{{ duration(detail.data.value.duration_seconds ?? detail.data.value.elapsed_seconds) }}</dd>
+          </div>
+          <div v-if="detail.data.value.energy_kcal">
+            <dt class="muted text-body-xs">Energie</dt>
+            <dd class="text-heading-xs-m">~{{ num(detail.data.value.energy_kcal, 0) }} kcal</dd>
+          </div>
+        </dl>
         <section v-for="e in detail.data.value.exercises" :key="e.id" class="card">
           <div class="row-between">
-            <h2 class="text-body-md-semibold">{{ e.name }}</h2>
+            <h2 class="detail-exercise-name text-body-md-semibold">{{ e.name }}</h2>
             <span v-if="e.kind === 'cardio'" class="muted text-body-xs">kardio<template v-if="e.skipped"> · přeskočeno</template></span>
             <span v-else class="muted text-body-xs">plán {{ e.planned_sets }} sérií<template v-if="e.skipped"> · přeskočeno</template></span>
           </div>
@@ -62,7 +71,7 @@ const removeSession = useAction(async () => {
             </dl>
           </template>
           <p v-else-if="!e.sets.length" class="muted text-body-sm">Bez zapsaných sérií.</p>
-          <table v-else class="data-table text-body-sm">
+          <table v-else class="data-table detail-sets text-body-sm">
             <thead>
               <tr><th scope="col">Série</th><th scope="col">Zátěž</th><th scope="col">Opakování</th><th scope="col">e1RM</th><th scope="col"><span class="visually-hidden">Akce</span></th></tr>
             </thead>
@@ -72,7 +81,7 @@ const removeSession = useAction(async () => {
                 <td>{{ num(set.load_kg) }} kg</td>
                 <td>{{ set.reps }}</td>
                 <td>{{ set.e1rm_kg != null ? `${num(set.e1rm_kg)} kg` : '—' }}</td>
-                <td><button type="button" class="chip text-body-xs-semibold" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" :disabled="setBusy || removeSession.busy.value" @click="editing = set">Opravit</button></td>
+                <td><AppButton variant="text" :aria-label="`Opravit sérii ${set.set_number} cviku ${e.name}`" :disabled="setBusy || removeSession.busy.value" @click="editing = set">Opravit</AppButton></td>
               </tr>
             </tbody>
           </table>
@@ -95,6 +104,52 @@ const removeSession = useAction(async () => {
 </template>
 
 <style scoped>
+.detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: var(--space-lg);
+}
+
+.detail-metrics dd {
+  margin: var(--space-sm) 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-exercise-name {
+  overflow-wrap: anywhere;
+}
+
+.detail-sets {
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-sets :is(th, td) {
+  padding-inline: var(--space-sm);
+}
+
+.detail-sets tbody tr:nth-child(odd) {
+  background: var(--color-neutral-100);
+}
+
+.detail-sets :is(th, td):last-child {
+  text-align: end;
+}
+
+.detail-sets :deep(.app-button) {
+  color: var(--color-pill-text);
+}
+
+@media (width < 400px) {
+  .detail-sets {
+    font-size: var(--font-size-body-xs);
+  }
+
+  .detail-sets :deep(.app-button) {
+    padding-inline: var(--space-sm);
+    font-size: var(--font-size-body-xs);
+  }
+}
+
 .cardio-result {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));

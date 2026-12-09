@@ -7,6 +7,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppField from '../../components/app/AppField.vue'
+import AppIcon from '../../components/base/AppIcon.vue'
 import { useLoader, useTargetDialog } from '../../lib/mutation'
 import { useNow } from '../../lib/dates'
 import { duration, num } from '../../lib/format'
@@ -98,10 +99,22 @@ const remove = useTargetDialog(async (w: WorkoutOverview) => {
       </template>
     </PageHeader>
 
-    <section v-if="active.data.value" class="notice row-between" role="status">
-      <span class="text-body-sm">Máš rozpracovaný trénink „{{ active.data.value.name }}“.</span>
+    <section v-if="active.data.value" class="card workout-resume" aria-labelledby="resume-name">
+      <div class="stack-sm">
+        <p class="text-body-xs-semibold workout-resume__label">Rozpracovaný trénink</p>
+        <h2 id="resume-name" class="text-body-lg-semibold">{{ active.data.value.name }}</h2>
+      </div>
       <AppButton to="/trenink/probiha">Pokračovat</AppButton>
     </section>
+
+    <nav class="workout-links" aria-label="Sekce tréninku">
+      <RouterLink to="/trenink/historie" class="workout-link text-body-sm-semibold">
+        Historie tréninků <AppIcon name="arrow-sm" />
+      </RouterLink>
+      <RouterLink to="/trenink/cviky" class="workout-link text-body-sm-semibold">
+        Moje cviky <AppIcon name="arrow-sm" />
+      </RouterLink>
+    </nav>
 
     <p v-if="favoriteError" class="danger-text text-body-sm" role="alert">{{ favoriteError }}</p>
 
@@ -116,7 +129,8 @@ const remove = useTargetDialog(async (w: WorkoutOverview) => {
       <template #empty>
         <AppButton to="/trenink/novy">Sestavit trénink</AppButton>
       </template>
-      <ul class="list-reset grid-2">
+      <h2 class="text-body-md-semibold">Moje sestavy</h2>
+      <ul class="list-reset grid-2 workout-grid" aria-label="Moje sestavy">
         <li v-for="w in sorted" :key="w.workout_id">
           <WorkoutCard
             :title="w.name"
@@ -140,11 +154,6 @@ const remove = useTargetDialog(async (w: WorkoutOverview) => {
         </li>
       </ul>
     </PageState>
-
-    <div class="workout-links">
-      <AppButton variant="secondary" to="/trenink/historie">Historie tréninků</AppButton>
-      <AppButton variant="secondary" to="/trenink/cviky">Moje cviky</AppButton>
-    </div>
 
     <AppDialog v-model:open="rename.open.value" title="Přejmenovat trénink">
       <form class="stack-sm" novalidate @submit.prevent="confirmRename">
@@ -171,15 +180,62 @@ const remove = useTargetDialog(async (w: WorkoutOverview) => {
 </template>
 
 <style scoped>
+.workout-resume {
+  flex-flow: row wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-lg);
+  border: 1px solid var(--color-primary-100);
+  background: var(--color-pill);
+  overflow-wrap: anywhere;
+}
+
+.workout-resume__label {
+  color: var(--color-pill-text);
+}
+
 .workout-links {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-md);
 }
 
-.workout-links > a {
-  padding-inline: var(--space-sm);
-  text-align: center;
-  white-space: normal;
+.workout-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 48px;
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-black-800);
+  text-decoration: none;
+}
+
+.workout-link:hover {
+  background: var(--color-neutral-100);
+}
+
+.workout-link .app-icon {
+  color: var(--color-neutral-strong);
+  transform: rotate(-90deg);
+}
+
+.workout-grid {
+  margin-top: var(--space-md);
+  gap: var(--space-md);
+}
+
+.workout-grid > li {
+  display: flex;
+  min-width: 0;
+}
+
+@media (width < 380px) {
+  .workout-link {
+    padding-inline: var(--space-md);
+  }
 }
 </style>

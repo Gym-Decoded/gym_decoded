@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ExerciseLoadInput from '../../components/workout/ExerciseLoadInput.vue'
 import { restLabel } from '../../components/workout/workout'
 import CardioTracker from '../../components/workout/CardioTracker.vue'
+import { useWorkoutOrder } from '../../components/workout/order'
 import WorkoutPlayerControls from '../../components/workout/WorkoutPlayerControls.vue'
+import WorkoutSessionOrder from '../../components/workout/WorkoutSessionOrder.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
 import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
 import { usePersistedRef, usePreviousPerformance, useRestTimer } from '../../components/workout/session'
@@ -30,7 +32,6 @@ import {
   pauseSession,
   resumeSession,
   type CardioEntry,
-  type SessionExercise,
   type SessionPayload,
   type SessionSet,
 } from '../../lib/api/workouts'
@@ -51,14 +52,44 @@ watch(
   () => (loadedAt.value = Date.now()),
 )
 const exercises = computed(() => s.value?.exercises ?? [])
+const workoutProgress = computed(() => {
+  let planned = 0
+  let logged = 0
+  for (const exercise of exercises.value) {
+    if (exercise.kind === 'cardio') {
+      planned += 1
+      logged += Number(!!exercise.cardio)
+    } else {
+      planned += exercise.planned_sets
+      logged += exercise.sets.filter((set) => set.set_number <= exercise.planned_sets).length
+    }
+  }
+  return { planned, logged }
+})
+const order = useWorkoutOrder(exercises, () => s.value?.id)
+const { steps, movable } = order
 const firstOpenIndex = computed(() => {
-  const i = exercises.value.findIndex((e) => !e.completed_at)
-  return i === -1 ? exercises.value.length : i
+  const i = steps.value.findIndex((step) => !step.done)
+  return i === -1 ? steps.value.length : i
 })
 // Stepping back shows an earlier exercise; otherwise the first unfinished one is current (length = all done).
 const viewIndex = ref<number | null>(null)
 const currentIndex = computed(() => Math.min(viewIndex.value ?? firstOpenIndex.value, firstOpenIndex.value))
-const current = computed<SessionExercise | null>(() => exercises.value[currentIndex.value] ?? null)
+const currentStep = computed(() => steps.value[currentIndex.value])
+const current = computed(() => currentStep.value?.exercise ?? null)
+const currentSetNumber = computed(() => currentStep.value?.slot.setNumber)
+const currentSets = computed(() => {
+  const sets = current.value?.sets ?? []
+  return currentSetNumber.value == null ? sets : sets.filter((set) => set.set_number === currentSetNumber.value)
+})
+const nextSetNumber = computed(() => currentSetNumber.value ?? (current.value?.sets.at(-1)?.set_number ?? 0) + 1)
+const canLogSet = computed(() => current.value?.kind === 'strength' &&
+  (currentSetNumber.value == null || (!currentStep.value?.done && !currentStep.value?.skipped && !currentSets.value.length)),
+)
+const canEditOrder = computed(() => current.value?.kind === 'strength' &&
+  new Set(movable.value.map((step) => step.exercise.id)).size > 1,
+)
+const orderOpen = ref(false)
 const elapsed = computed(() => {
   const base = s.value?.elapsed_seconds ?? 0
   return s.value?.status === 'in_progress' ? base + (ticker.now.value - loadedAt.value) / 1000 : base
@@ -66,18 +97,25 @@ const elapsed = computed(() => {
 
 const { remaining: restRemaining, start: startRest, skip: skipRest } = useRestTimer(() => s.value?.id, ticker.now)
 
-const load = ref<number | null>(20)
+const defaultLoad = 20
+const load = ref<number | null>(defaultLoad)
 const reps = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 const pendingSet = ref<{ exerciseId: number; setNumber: number; load: number; reps: number } | null>(null)
 const editingSet = ref<SessionSet | null>(null)
 
+watch(() => currentStep.value?.key, () => { reps.value = '' })
 watch(
-  [() => current.value?.id, () => current.value?.sets.at(-1)?.id],
+  [() => currentStep.value?.key, () => current.value?.sets.length],
   () => {
-    const last = current.value?.sets.at(-1)
+    const sets = current.value?.sets ?? []
+    const last = currentSetNumber.value == null ? sets.at(-1) : sets.reduce<SessionSet | undefined>(
+      (latest, set) => !latest || set.id > latest.id ? set : latest,
+      undefined,
+    )
     if (last) load.value = last.load_kg
+    else if (currentSetNumber.value != null) load.value = defaultLoad
   },
 )
 
@@ -110,7 +148,7 @@ async function recordSet() {
   const ex = current.value
   const r = parseDecimal(reps.value)
   const l = load.value ?? 0
-  if (!ex) return
+  if (!ex || !canLogSet.value || s.value?.status === 'paused' || busy.value || pendingSet.value) return
   if (r == null || !Number.isInteger(r) || r < 0 || r > 200) {
     error.value = 'Zadej počet opakování (celé číslo 0–200).'
     return
@@ -135,11 +173,39 @@ async function sendPendingSet() {
     const ex = s.value?.exercises.find((e) => e.id === p.exerciseId)
     await session.reload()
     if (ex && ex.rest_seconds > 0) startRest(ex.rest_seconds)
+    if (steps.value.some((step) => step.exercise.id === p.exerciseId && step.slot.setNumber === p.setNumber)) {
+      viewIndex.value = null
+      await completeSplitIfReady(p.exerciseId)
+    }
   } catch (e) {
-    // The set number keeps the retry idempotent; the value stays visible as "neuloženo".
-    error.value = isNetworkError(e) ? 'Sérii se nepodařilo uložit kvůli připojení.' : errorMessage(e)
+    // The set number keeps logging idempotent. Exercise completion can be retried with Další.
+    error.value = pendingSet.value
+      ? isNetworkError(e) ? 'Sérii se nepodařilo uložit kvůli připojení.' : errorMessage(e)
+      : 'Série je uložená. Dokončení cviku můžeš zopakovat tlačítkem Další cvik.'
   } finally {
     busy.value = false
+  }
+}
+
+async function clearPendingSet() {
+  busy.value = true
+  await session.reload()
+  pendingSet.value = null
+  reps.value = ''
+  error.value = null
+  busy.value = false
+}
+
+async function completeSplitIfReady(id: number) {
+  const exercise = exercises.value.find((entry) => entry.id === id)
+  if (!exercise || !order.readyToComplete(exercise)) return
+  const { completed_at, skipped } = await completeExercise(id, exercise.sets.length === 0)
+  const active = s.value
+  if (active) {
+    session.data.value = {
+      ...active,
+      exercises: active.exercises.map((entry) => entry.id === id ? { ...entry, completed_at, skipped } : entry),
+    }
   }
 }
 
@@ -149,8 +215,20 @@ function goPrevious() {
 
 async function goNext() {
   const ex = current.value
+  const step = currentStep.value
   const index = currentIndex.value
-  if (!ex) return
+  if (!ex || !step || busy.value || pendingSet.value) return
+  const reviewing = index < firstOpenIndex.value
+  if (step.slot.setNumber != null) {
+    if (!step.done) {
+      if (!currentSets.value.length && !step.skipped) order.skip(step)
+      await act(() => completeSplitIfReady(ex.id))
+      if (error.value) return
+      skipRest()
+    }
+    viewIndex.value = reviewing && index + 1 < firstOpenIndex.value ? index + 1 : null
+    return
+  }
   const logged = ex.kind === 'cardio' ? !!ex.cardio : ex.sets.length > 0
   // Moving on finishes the exercise; without anything logged it counts as skipped.
   if (!ex.completed_at || (ex.skipped && logged)) {
@@ -164,7 +242,7 @@ async function goNext() {
   viewIndex.value = next < firstOpenIndex.value ? next : null
 }
 
-const { previous, nextSetNumber, previousSet } = usePreviousPerformance(current, exercises)
+const { previous, previousSet } = usePreviousPerformance(current, exercises, nextSetNumber)
 
 function cardioText(c: CardioEntry): string {
   const parts = [clock(c.duration_seconds)]
@@ -222,6 +300,7 @@ async function end() {
     confirmOpen.value = false
   }
   if (finished.value) {
+    order.clear()
     skipRest()
     const overview = await getWorkoutsOverview().catch(() => [])
     const o = overview.find((w) => w.workout_id === finished.value?.workout_id)
@@ -245,7 +324,7 @@ function finishedSummary(p: SessionPayload): string {
 
 <template>
   <div class="stack">
-    <PageHeader title="Průběh tréninku" back="/trenink" back-label="Tréninky" />
+    <PageHeader class="session-header" title="Průběh tréninku" back="/trenink" back-label="Tréninky" />
 
     <section v-if="finished" class="card" role="status">
       <h2 class="text-body-lg-semibold">{{ finished.status === 'completed' ? 'Trénink dokončen' : 'Trénink ukončen předčasně' }}</h2>
@@ -269,37 +348,47 @@ function finishedSummary(p: SessionPayload): string {
     >
       <template #empty><AppButton to="/trenink">Vybrat trénink</AppButton></template>
       <template v-if="s">
-        <section class="card">
-          <div class="row-between">
-            <h2 class="text-body-lg-semibold">{{ s.name }}</h2>
-            <span class="badge" :class="s.status === 'paused' ? 'badge--almost' : 'badge--ready'">{{ s.status === 'paused' ? 'Pozastaveno' : 'Probíhá' }}</span>
+        <section class="card session-summary" aria-labelledby="session-name">
+          <div class="session-summary__header">
+            <div class="stack-sm">
+              <span class="badge" :class="s.status === 'paused' ? 'badge--almost' : 'badge--ready'">{{ s.status === 'paused' ? 'Pozastaveno' : 'Probíhá' }}</span>
+              <h2 id="session-name" class="text-body-lg-semibold">{{ s.name }}</h2>
+            </div>
+            <div class="session-summary__clock">
+              <p class="muted text-body-xs">Čas tréninku</p>
+              <p class="text-heading-sm-m session-time">{{ clock(elapsed) }}</p>
+            </div>
           </div>
-          <p class="text-body-sm" aria-live="off">Čas tréninku {{ clock(elapsed) }}</p>
-          <ol class="list-reset row" aria-label="Postup cviků">
-            <li
-              v-for="(e, i) in s.exercises"
-              :key="e.id"
-              class="badge"
-              :class="{ 'badge--almost': i === currentIndex, 'badge--ready': i !== currentIndex && e.completed_at && !e.skipped }"
-              :aria-current="i === currentIndex ? 'step' : undefined"
-            >
-              {{ i + 1 }}. {{ e.name }}<template v-if="e.skipped"> (přeskočeno)</template>
-            </li>
-          </ol>
+          <progress
+            v-if="workoutProgress.planned"
+            class="session-progress"
+            :max="workoutProgress.planned"
+            :value="workoutProgress.logged"
+            aria-label="Průběh tréninku"
+          />
         </section>
 
-        <section v-if="restRemaining > 0" class="card rest" aria-live="polite">
-          <p class="text-body-sm-semibold">Pauza</p>
-          <p class="rest__time" role="timer">{{ clock(restRemaining) }}</p>
-          <AppButton variant="secondary" @click="skipRest">Přeskočit pauzu</AppButton>
-        </section>
-
-        <section class="card" :aria-labelledby="current ? 'current-title' : undefined">
+        <section class="card session-current" :aria-labelledby="current ? 'current-title' : undefined">
           <template v-if="current">
-            <p class="muted text-body-xs">Cvik {{ currentIndex + 1 }} z {{ s.exercises.length }}<template v-if="current.kind === 'cardio'"> · kardio</template></p>
-            <h2 id="current-title" class="text-heading-xs-m">{{ current.name }}</h2>
-            <p v-if="current.kind === 'cardio'" class="text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
-            <p v-else class="text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ restLabel(current.rest_seconds) }}</p>
+            <header class="session-exercise">
+              <p class="muted text-body-xs-semibold">{{ steps.length > exercises.length ? 'Blok' : 'Cvik' }} {{ currentIndex + 1 }} z {{ steps.length }}<template v-if="current.kind === 'cardio'"> · kardio</template></p>
+              <h2 id="current-title" class="text-heading-sm-m">{{ current.name }}</h2>
+              <p v-if="current.kind === 'cardio'" class="muted text-body-sm">Plán: {{ cardioSummary({ ...current, cardio_mode: current.cardio_mode ?? 'stopwatch' }) }}</p>
+              <p v-else-if="currentSetNumber != null" class="muted text-body-sm">Série {{ currentSetNumber }} · pauza {{ restLabel(current.rest_seconds) }}</p>
+              <p v-else class="muted text-body-sm">Plán: {{ current.planned_sets }} sérií · pauza {{ restLabel(current.rest_seconds) }}</p>
+            </header>
+          </template>
+          <p v-else class="text-body-md-semibold">Všechny cviky jsou hotové.</p>
+
+          <div v-if="restRemaining > 0" class="session-rest">
+            <div class="session-rest__clock">
+              <p class="text-body-sm-semibold">Pauza</p>
+              <p class="text-body-lg-semibold session-time" role="timer">{{ clock(restRemaining) }}</p>
+            </div>
+            <AppButton variant="text" @click="skipRest">Přeskočit pauzu</AppButton>
+          </div>
+
+          <template v-if="current">
             <div v-if="current.exercise_id != null" class="previous text-body-sm">
               <p v-if="previous === null" class="muted">Tento cvik děláš poprvé.</p>
               <p v-else-if="current.kind === 'cardio' && previous?.cardio">
@@ -330,12 +419,10 @@ function finishedSummary(p: SessionPayload): string {
               @save="saveCardio"
             />
             <template v-else>
-              <ul class="list-reset">
-                <li v-for="set in current.sets" :key="set.id" class="list-row text-body-sm">
-                  <div class="session-set">
-                    <span>Série {{ set.set_number }}</span>
-                    <strong>{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
-                  </div>
+              <ul v-if="currentSets.length || (pendingSet && pendingSet.exerciseId === current.id)" class="list-reset session-sets" aria-label="Zapsané série">
+                <li v-for="set in currentSets" :key="set.id" class="session-set text-body-sm">
+                  <span class="muted">Série {{ set.set_number }}</span>
+                  <strong class="session-time">{{ num(set.load_kg, 2) }} kg × {{ set.reps }}</strong>
                   <button
                     type="button"
                     class="chip text-body-xs-semibold"
@@ -348,39 +435,65 @@ function finishedSummary(p: SessionPayload): string {
                 </li>
                 <li v-if="pendingSet && pendingSet.exerciseId === current.id" class="list-row text-body-sm danger-text">
                   <span>Série {{ pendingSet.setNumber }} – neuloženo</span>
-                  <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
+                  <div class="row">
+                    <button type="button" class="link-button" :disabled="busy" @click="clearPendingSet">Zrušit opakování</button>
+                    <button type="button" class="link-button" :disabled="busy" @click="sendPendingSet">Zkusit znovu</button>
+                  </div>
                 </li>
               </ul>
-              <div class="grid-2">
-                <ExerciseLoadInput v-model="load" label="Zátěž" unit="kg" :step="2.5" :min="0" />
-                <AppField v-model="reps" label="Skutečná opakování" inputmode="numeric" />
-              </div>
+              <form v-if="canLogSet" class="session-entry" novalidate @submit.prevent="recordSet">
+                <div class="session-entry__fields">
+                  <ExerciseLoadInput v-model="load" label="Zátěž" unit="kg" :step="2.5" :min="0" />
+                  <AppField v-model="reps" label="Skutečná opakování" inputmode="numeric" />
+                </div>
+                <AppButton type="submit" block :busy="busy" :disabled="s.status === 'paused' || !!pendingSet">
+                  Zapsat sérii {{ nextSetNumber }}
+                </AppButton>
+                <p class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
+              </form>
             </template>
           </template>
-          <p v-else class="text-body-md-semibold">Všechny cviky jsou hotové.</p>
+
+          <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
+        </section>
+
+        <section class="card session-navigation" aria-labelledby="session-navigation-title">
           <WorkoutPlayerControls
             :paused="s.status === 'paused'"
-            :can-previous="currentIndex > 0"
-            :can-next="!!current"
+            :can-previous="currentIndex > 0 && !pendingSet"
+            :can-next="!!current && !pendingSet"
             :busy="busy"
             @previous="goPrevious"
             @toggle="togglePause"
             @next="goNext"
           />
           <div class="session-actions">
-            <AppButton :variant="current ? 'secondary' : 'primary'" block :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
-            <AppButton v-if="current && current.kind !== 'cardio'" block :busy="busy" :disabled="s.status === 'paused'" @click="recordSet">
-              Zapsat sérii {{ current.sets.length + 1 }}
-            </AppButton>
+            <AppButton :variant="current ? 'secondary' : 'primary'" :disabled="busy" @click="confirmOpen = true">Dokončit trénink</AppButton>
+            <AppButton v-if="canEditOrder" variant="secondary" :disabled="busy || session.loading.value || !!pendingSet" @click="orderOpen = true">Upravit pořadí</AppButton>
           </div>
-          <p v-if="current && current.kind !== 'cardio'" class="muted text-body-xs">Vlastní váha: zadej zátěž 0 kg (e1RM se pro takovou sérii nepočítá).</p>
+          <h2 id="session-navigation-title" class="text-body-md-semibold session-navigation__header">Cviky v tréninku</h2>
+          <ol class="list-reset session-queue" aria-label="Postup cviků">
+            <li v-for="(step, i) in steps" :key="step.key" class="session-queue__row" :aria-current="i === currentIndex ? 'step' : undefined">
+              <span class="session-queue__number text-body-xs-semibold" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="session-queue__name text-body-sm-semibold">
+                {{ step.exercise.name }}<template v-if="step.slot.setNumber != null"> · série {{ step.slot.setNumber }}</template>
+              </span>
+              <span v-if="step.skipped" class="muted text-body-xs">Přeskočeno</span>
+              <span v-else-if="step.done" class="muted text-body-xs">Hotovo</span>
+            </li>
+          </ol>
         </section>
-
-        <p v-if="error" class="danger-text text-body-sm" role="alert">{{ error }}</p>
       </template>
     </PageState>
 
     <WorkoutSetEditDialog v-model="editingSet" v-model:busy="busy" @changed="applySetEdit" />
+
+    <WorkoutSessionOrder
+      v-model:open="orderOpen"
+      :steps="movable"
+      @move="(step, direction) => { order.move(step, direction); viewIndex = null }"
+      @split="(step) => { order.split(step); viewIndex = null }"
+    />
 
     <AppDialog
       v-model:open="confirmOpen"
@@ -400,21 +513,136 @@ function finishedSummary(p: SessionPayload): string {
 </template>
 
 <style scoped>
-.session-set {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm) var(--space-md);
+.session-header {
+  margin-bottom: 0;
 }
 
-.session-actions {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
+.session-header :deep(.page-header__back) {
+  color: var(--color-primary-700);
+}
+
+.session-summary,
+.session-current {
+  gap: var(--space-lg);
+}
+
+.session-summary {
   gap: var(--space-md);
 }
 
-.session-actions :deep(.app-button) {
-  padding-inline: var(--space-sm);
+.session-summary__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-lg);
+  overflow-wrap: anywhere;
+}
+
+.session-summary__header .badge {
+  align-self: flex-start;
+}
+
+.session-summary__clock {
+  flex-shrink: 0;
+  text-align: end;
+}
+
+.session-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.session-progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--space-md);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-ring-track);
+}
+
+.session-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.session-progress::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background: var(--color-primary-main);
+}
+
+.session-progress::-moz-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-primary-main);
+}
+
+.session-exercise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  overflow-wrap: anywhere;
+}
+
+.session-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-sm) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--color-pill);
+  color: var(--color-pill-text);
+}
+
+.session-rest__clock {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+}
+
+.session-sets {
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+}
+
+.session-set {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  overflow-wrap: anywhere;
+}
+
+.session-set + .session-set {
+  border-top: 1px solid var(--color-divider);
+}
+
+.session-sets .list-row {
+  padding-inline: var(--space-md);
+}
+
+.session-set .chip {
+  min-height: 44px;
+  padding-inline: var(--space-md);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-pill-text);
+}
+
+.session-entry {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.session-entry__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-md);
 }
 
 .previous {
@@ -429,19 +657,68 @@ function finishedSummary(p: SessionPayload): string {
 }
 
 .previous__link {
-  color: var(--color-primary-main);
+  color: var(--color-pill-text);
   font-weight: var(--font-weight-medium);
   text-underline-offset: 3px;
 }
 
-.rest {
-  align-items: center;
-  text-align: center;
+.session-navigation__header {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--color-divider);
 }
 
-.rest__time {
-  font-size: 48px;
-  font-weight: var(--font-weight-medium);
-  font-variant-numeric: tabular-nums;
+.session-rest :deep(.app-button) {
+  color: var(--color-pill-text);
+}
+
+.session-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.session-actions :deep(.app-button) {
+  padding-inline: var(--space-md);
+  text-align: center;
+  white-space: normal;
+}
+
+.session-queue {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.session-queue__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+}
+
+.session-queue__row[aria-current='step'] {
+  background: var(--color-pill);
+  color: var(--color-pill-text);
+}
+
+.session-queue__number {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--space-xl);
+  height: var(--space-xl);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-200);
+}
+
+.session-queue__row[aria-current='step'] .session-queue__number {
+  background: var(--color-primary-main);
+  color: var(--color-on-primary);
+}
+
+.session-queue__name {
+  flex: 1;
+  overflow-wrap: anywhere;
 }
 </style>

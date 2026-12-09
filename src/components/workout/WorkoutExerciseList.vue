@@ -186,6 +186,7 @@ async function remove(id: string, index: number) {
         <WorkoutRoutineRow
           v-else
           :name="exercise.name"
+          :muscle-group="exercise.muscleGroup"
           :readonly="mode === 'overview'"
           :sets-options="setsOptions"
           :sets="exercise.sets"
@@ -209,6 +210,7 @@ async function remove(id: string, index: number) {
   display: flex;
   flex-direction: column;
   width: 100%;
+  container: workout-list / inline-size;
   border-radius: var(--radius-md);
   background: var(--color-white);
   overflow: hidden;
@@ -266,7 +268,7 @@ async function remove(id: string, index: number) {
 
 .workout-exercise-list--ordered {
   --workout-exercise-grip-size: 44px;
-  container: workout-order / inline-size;
+  container-name: workout-list workout-order;
 }
 
 .workout-exercise-list__grip-column {

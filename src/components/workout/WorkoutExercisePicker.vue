@@ -6,6 +6,7 @@ export interface PickerExercise {
   name: string
   /** Body part and equipment line, e.g. "Nohy · vlastní váha". */
   description: string
+  muscleGroup?: string
 }
 
 defineProps<{
@@ -24,6 +25,7 @@ const emit = defineEmits<{ toggle: [id: string, selected: boolean] }>()
         <WorkoutSelectionRow
           :name="exercise.name"
           :description="exercise.description"
+          :muscle-group="exercise.muscleGroup"
           :selected="selectedIds.has(exercise.id)"
           @update:selected="emit('toggle', exercise.id, $event)"
         />

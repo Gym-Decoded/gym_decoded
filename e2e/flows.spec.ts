@@ -351,6 +351,25 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await page.getByLabel('Název tréninku').fill('Přesun cviků')
     await page.getByRole('button', { name: '+ Přidat cviky' }).click()
     const picker = page.getByRole('dialog', { name: 'Vybrat cviky' })
+    const filter = picker.getByRole('button', { name: /^Partie/ })
+    const filterOptions = picker.getByRole('listbox', { name: 'Partie' })
+    const muscleIcon = (name: string) => picker.getByRole('listitem')
+      .filter({ has: page.getByRole('button', { name: `Vybrat cvik ${name}`, exact: true }) })
+      .locator('svg use')
+    const benchPress = picker.getByRole('button', { name: 'Vybrat cvik Bench press', exact: true })
+    await expect(benchPress).toBeVisible()
+    await filter.click()
+    await filterOptions.getByRole('option', { name: 'Záda', exact: true }).click()
+    await expect(benchPress).toHaveCount(0)
+    for (const name of ['Přítahy', 'Face pull']) {
+      const icon = muscleIcon(name)
+      await expect(icon).toHaveAttribute('href', /#back$/)
+      await expect.poll(() => icon.evaluate((use: SVGUseElement) => use.getBBox().width)).toBeGreaterThan(0)
+    }
+    await filter.click()
+    await filterOptions.getByRole('option', { name: 'Všechny partie', exact: true }).click()
+    await expect(benchPress).toBeVisible()
+    await expect(muscleIcon('Face pull')).toHaveAttribute('href', /#shoulders$/)
     await picker.getByLabel('Hledat cvik').fill('Testovací')
     const select = (name: string) => picker.getByRole('button', { name: `Vybrat cvik ${name}` })
     for (const name of [squat, pushUp, cardio]) {
@@ -416,6 +435,120 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect.poll(savedOrder).toEqual([ids.get(squat), ids.get(cardio), ids.get(pushUp)])
   })
 
+  test('interleaves split sets locally while the workout is running', async ({ page }) => {
+    const user = await readyUser('workout-split-e2e')
+    const first = 'Střídavý dřep'
+    const second = 'Střídavý klik'
+    const cardio = 'Rozcvičení na kole'
+    const exercises = await user.client.from('exercises').insert([
+      { name: first, muscle_group: 'chest', kind: 'strength', cardio_type: null },
+      { name: second, muscle_group: 'chest', kind: 'strength', cardio_type: null },
+      { name: cardio, muscle_group: 'cardio', kind: 'cardio', cardio_type: 'other' },
+    ]).select('id, name')
+    if (exercises.error) throw exercises.error
+    const workout = await user.client.rpc('save_workout', {
+      p_workout_id: null as unknown as number,
+      p_name: 'Střídání cviků',
+      p_exercises: [cardio, first, second].map((name) => ({
+        exercise_id: exercises.data.find((exercise) => exercise.name === name)!.id,
+        sets: 3,
+        rest_seconds: 45,
+      })),
+    })
+    if (workout.error) throw workout.error
+
+    const orderRequests: string[] = []
+    await page.route(/\/rest\/v1\/rpc\/(edit_live_workout_order|get_previous_workout_sets)$/, async (route) => {
+      orderRequests.push(route.request().url())
+      await route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Function not found' } })
+    })
+    await login(page, user, `/trenink/${workout.data}`)
+    await page.getByRole('button', { name: 'Spustit trénink' }).click()
+    const progress = page.getByRole('list', { name: 'Postup cviků' })
+    const workoutProgress = page.getByRole('progressbar', { name: 'Průběh tréninku' })
+    const editOrder = page.getByRole('button', { name: 'Upravit pořadí' })
+    await expect(workoutProgress).toHaveAttribute('max', '7')
+    await expect(workoutProgress).toHaveAttribute('value', '0')
+    await expect(progress.locator('[aria-current="step"]')).toContainText(cardio)
+    await expect(editOrder).toHaveCount(0)
+    const sessionExercises = async () => {
+      const { data, error } = await user.client.from('workout_session_exercises')
+        .select('id, name, position, planned_sets, completed_at').order('position')
+      if (error) throw error
+      return data
+    }
+    const original = await sessionExercises()
+    expect(original.map(({ name }) => name)).toEqual([cardio, first, second])
+    await page.getByRole('button', { name: 'Další cvik' }).click()
+    const finish = page.getByRole('button', { name: 'Dokončit trénink' })
+    await expect(editOrder).toBeVisible()
+    const finishBounds = (await finish.boundingBox())!
+    const orderBounds = (await editOrder.boundingBox())!
+    expect(finishBounds.y).toBe(orderBounds.y)
+    expect(finishBounds.x + finishBounds.width).toBeLessThan(orderBounds.x)
+    await expect(workoutProgress).toHaveAttribute('value', '0')
+    await editOrder.click()
+    const order = page.getByRole('dialog', { name: 'Pořadí zbývajících cviků' })
+    const rows = order.getByRole('listitem')
+    await expect(rows).toHaveCount(2)
+    await expect(order.getByText(cardio)).toHaveCount(0)
+    await order.getByRole('button', { name: `Posunout nahoru: ${second}`, exact: true }).click()
+    await expect(rows.first()).toContainText(second)
+    await order.getByRole('button', { name: `Rozdělit na série: ${second}` }).click()
+    await order.getByRole('button', { name: `Rozdělit na série: ${first}` }).click()
+    await expect(rows).toHaveCount(6)
+
+    const up = (number: number) => order.getByRole('button', { name: `Posunout nahoru: ${first}, série ${number}` })
+    await up(1).click()
+    await expect(rows.nth(2)).toContainText(`${first}, série 1`)
+    await up(1).click()
+    await up(2).click()
+    await expect(rows).toContainText([
+      `${second}, série 1`, `${first}, série 1`, `${second}, série 2`,
+      `${first}, série 2`, `${second}, série 3`, `${first}, série 3`,
+    ])
+    await order.getByRole('button', { name: 'Hotovo' }).click()
+    const originalStrengthRows = original.slice(1)
+    expect((await sessionExercises()).slice(1)).toEqual(originalStrengthRows)
+    await page.reload()
+    let loggedSets = 0
+    const load = page.getByRole('spinbutton', { name: 'Zátěž' })
+    for (const number of [1, 2, 3]) {
+      for (const name of [second, first]) {
+        await expect(progress.locator('[aria-current="step"]')).toContainText(`${name} · série ${number}`)
+        const weight = name === first ? '42.5' : '0'
+        if (number === 1) {
+          await expect(load).toHaveValue('20')
+          await load.fill(weight)
+        } else {
+          await expect(load).toHaveValue(weight)
+        }
+        await page.getByLabel('Skutečná opakování').fill('8')
+        await page.getByRole('button', { name: `Zapsat sérii ${number}` }).click()
+        loggedSets += 1
+        await expect(workoutProgress).toHaveAttribute('value', String(loggedSets))
+      }
+    }
+    await expect(page.getByText('Všechny cviky jsou hotové.')).toBeVisible()
+    await expect(page.getByRole('timer')).toBeVisible()
+    const stored = await sessionExercises()
+    expect(stored.map(({ id }) => id)).toEqual(original.map(({ id }) => id))
+    expect(stored.every(({ completed_at }) => completed_at !== null)).toBe(true)
+    const { data: sets, error: setsError } = await user.client.from('workout_sets')
+      .select('session_exercise_id, set_number, load_kg').order('set_number')
+    if (setsError) throw setsError
+    for (const { id, name } of originalStrengthRows) {
+      expect(sets.filter((set) => set.session_exercise_id === id).map((set) => [set.set_number, set.load_kg]))
+        .toEqual([1, 2, 3].map((number) => [number, name === first ? 42.5 : 0]))
+    }
+    expect(orderRequests).toEqual([])
+    await page.getByRole('button', { name: 'Dokončit trénink' }).click()
+    await page.getByRole('dialog', { name: 'Dokončit trénink?' }).getByRole('button', { name: 'Dokončit', exact: true }).click()
+    await page.getByRole('link', { name: 'Zobrazit detail' }).click()
+    await expect(page.getByRole('heading', { name: first, exact: true })).toHaveCount(1)
+    await expect(page.getByRole('heading', { name: second, exact: true })).toHaveCount(1)
+  })
+
   test('builds a routine, trains it set by set and shows the recovery countdown', async ({ page }) => {
     const user = await readyUser('workout-e2e')
     await login(page, user, '/trenink/novy')
@@ -434,8 +567,12 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     await page.getByRole('button', { name: 'Spustit trénink' }).click()
     await expect(page).toHaveURL(/\/trenink\/probiha/)
+    await expect(page.getByRole('button', { name: 'Upravit pořadí' })).toHaveCount(0)
+    const workoutProgress = page.getByRole('progressbar', { name: 'Průběh tréninku' })
+    await expect(workoutProgress).toHaveAttribute('max', '3')
     await page.getByLabel('Skutečná opakování').fill('8')
     await page.getByRole('button', { name: 'Zapsat sérii 1' }).click()
+    await expect(workoutProgress).toHaveAttribute('value', '1')
     await expect(page.getByRole('button', { name: 'Zapsat sérii 2' })).toBeVisible()
 
     await page.getByLabel('Skutečná opakování').fill('12')
@@ -469,6 +606,13 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await edit.getByRole('button', { name: 'Uložit' }).click()
     await expect(page.getByText('22,75 kg × 10', { exact: true })).toBeVisible()
     await expect(page.getByRole('timer')).toHaveCount(0)
+
+    for (const [set, progress] of [[2, 2], [3, 3], [4, 3]]) {
+      await page.getByLabel('Skutečná opakování').fill('8')
+      await page.getByRole('button', { name: `Zapsat sérii ${set}` }).click()
+      await expect(page.getByRole('button', { name: `Opravit sérii ${set}` })).toBeVisible()
+      await expect(workoutProgress).toHaveAttribute('value', String(progress))
+    }
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
     await page.getByRole('button', { name: /Dokončit/ }).last().click()
@@ -534,6 +678,7 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect(page.getByLabel('Rychlost')).toHaveValue('6')
     await page.getByRole('button', { name: 'Uložit kardio' }).click()
     await expect(page.getByText('Všechny cviky jsou hotové.')).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Průběh tréninku' })).toHaveAttribute('value', '1')
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
     await page.getByRole('button', { name: /Dokončit/ }).last().click()

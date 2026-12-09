@@ -85,25 +85,10 @@ const showRecovery = computed(
 
 <template>
   <article class="workout-card">
-    <div class="workout-card__parameters">
-      <WorkoutOverviewMetadata :summary="summary" />
-      <button
-        ref="more"
-        type="button"
-        class="workout-card__more"
-        :aria-label="`Další možnosti tréninku ${title}`"
-        :aria-controls="actionsId"
-        :aria-expanded="actionsOpen"
-        aria-haspopup="dialog"
-        @click="showActions"
-      >
-        <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
-      </button>
-    </div>
     <div class="workout-card__header">
       <button type="button" class="workout-card__open" @click="$emit('open')">
-        <span class="workout-card__title text-body-md-semibold">{{ title }}</span>
-        <span class="workout-card__meta text-body-xs">{{ meta }}</span>
+        <span class="workout-card__title text-body-lg-semibold">{{ title }}</span>
+        <span class="workout-card__meta text-body-sm">{{ meta }}</span>
       </button>
       <button
         ref="favoriteButton"
@@ -117,7 +102,20 @@ const showRecovery = computed(
       >
         <AppIcon :name="favorite ? 'star' : 'star-inactive'" />
       </button>
+      <button
+        ref="more"
+        type="button"
+        class="workout-card__more"
+        :aria-label="`Další možnosti tréninku ${title}`"
+        :aria-controls="actionsId"
+        :aria-expanded="actionsOpen"
+        aria-haspopup="dialog"
+        @click="showActions"
+      >
+        <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
+      </button>
     </div>
+    <WorkoutOverviewMetadata :summary="summary" />
     <p
       v-if="showRecovery"
       class="workout-card__recovery text-body-xs-semibold"
@@ -139,13 +137,20 @@ const showRecovery = computed(
 
 <style scoped>
 .workout-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
   width: 100%;
   padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
   background: var(--color-white);
+  box-shadow: var(--shadow-card);
+}
+
+.workout-card:hover {
+  border-color: var(--color-neutral-main);
 }
 
 @media (min-width: 1024px) {
@@ -154,22 +159,17 @@ const showRecovery = computed(
   }
 }
 
-.workout-card__header,
-.workout-card__parameters {
+.workout-card__header {
   display: flex;
-  align-items: center;
-  gap: var(--space-md);
-}
-
-.workout-card__parameters {
-  justify-content: space-between;
+  align-items: flex-start;
 }
 
 .workout-card__more {
+  position: relative;
   display: grid;
   flex: 0 0 44px;
   place-items: center;
-  height: 24px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-md);
@@ -182,8 +182,10 @@ const showRecovery = computed(
   flex: 1 1 0;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-md);
+  justify-content: center;
+  gap: var(--space-sm);
   min-width: 0;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -191,15 +193,24 @@ const showRecovery = computed(
   cursor: pointer;
 }
 
+.workout-card__open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  content: '';
+}
+
 .workout-card__title {
   color: var(--color-black-800);
+  overflow-wrap: anywhere;
 }
 
 .workout-card__meta {
-  color: var(--color-neutral-muted);
+  color: var(--color-neutral-strong);
 }
 
 .workout-card__favorite {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -214,12 +225,18 @@ const showRecovery = computed(
   cursor: pointer;
 }
 
+.workout-card__more:hover,
+.workout-card__favorite:hover {
+  background: var(--color-neutral-200);
+}
+
 .workout-card__favorite--on {
   color: var(--color-nutrient-proteins);
 }
 
 .workout-card__recovery {
-  padding: var(--space-md);
+  align-self: flex-start;
+  padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-md);
   background: var(--color-primary-100);
   color: var(--color-primary-800);

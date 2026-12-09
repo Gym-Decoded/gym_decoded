@@ -105,8 +105,8 @@ function move(delta: 1 | -1) {
   align-items: flex-start;
   gap: var(--space-md);
   width: 100%;
-  height: 57px;
-  padding: 9px var(--space-lg) 0;
+  min-height: 57px;
+  padding: var(--space-md) var(--space-lg);
   border: 0;
   background: var(--color-white);
   text-align: left;
@@ -124,7 +124,6 @@ function move(delta: 1 | -1) {
   flex-direction: column;
   gap: 5px;
   min-width: 0;
-  white-space: nowrap;
 }
 
 .workout-body-part-filter__label {
@@ -133,6 +132,7 @@ function move(delta: 1 | -1) {
 
 .workout-body-part-filter__value {
   color: var(--color-black-800);
+  overflow-wrap: anywhere;
 }
 
 .workout-body-part-filter__arrow {
