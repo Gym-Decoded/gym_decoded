@@ -93,7 +93,7 @@ when the total moved), `shop_orders` history, `get_order(id)`, `submit_withdrawa
 `complaint-photos`). Confirmation e-mails are queued in the outbox and sent by `send-emails`. Admins change
 `shop_orders.status` / tracking, which records history and queues the status e-mail.
 
-**Status page.** `get_status_history(days)` (public) returns daily external check counts per component (`web`, `auth`,
+**Status page.** `get_status_history(days)` (public) returns daily external check counts per component (`web`, `store`, `dev`, `auth`,
 `catalog`, `diary`, `ai`; Prague days, max 400). `record_status_checks(token, run_id, checked_at, results, source)` is
 called only by the `production-smoke` workflow with the `STATUS_INGEST_TOKEN` secret, whose SHA-256 is in
 `status.ingest_keys`; `source = 'backfill'` stores a run that could not reach the server, unless that run stored

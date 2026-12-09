@@ -151,11 +151,11 @@ lze znovu načíst a katalog obnovit importerem (`supabase/scripts/catalog_impor
 
 Ověřeno v repozitáři:
 
-- `.github/workflows/production-smoke.yml` každých 15 minut zvenku (GitHub) kontroluje veřejný web, Auth, veřejné API
-  a odmítnutí neoprávněných zápisů. **[vlastník]** nastavit proměnné `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_KEY`
+- `.github/workflows/production-smoke.yml` každých 15 minut zvenku (GitHub) kontroluje veřejný web, obchod a vývojové
+  prostředí přes HTTPS, Auth, veřejné API a odmítnutí neoprávněných zápisů. **[vlastník]** nastavit proměnné `SMOKE_SUPABASE_URL`, `SMOKE_SUPABASE_KEY`
   (volitelně `SMOKE_SITE_URL`) a volitelně tajemství `SMOKE_EMAIL` / `SMOKE_PASSWORD` dedikovaného testovacího účtu
   (pak se ověří i přihlášení a vyhledání v katalogu). Selhání workflow posílá GitHub notifikaci.
-- S tajemstvím `STATUS_INGEST_TOKEN` ukládá každý běh výsledek po komponentách (`web`, `auth`, `catalog`, `diary`) přes
+- S tajemstvím `STATUS_INGEST_TOKEN` ukládá každý běh výsledek po komponentách (`web`, `store`, `dev`, `auth`, `catalog`, `diary`) přes
   `record_status_checks` do `status.checks` jako historii status stránky. Běh, který server nedosáhl a nic neuložil,
   doplní další úspěšný běh z historie GitHub Actions jako výpadek (posledních 7 dní). Rotace tokenu: nový náhodný
   token do tajemství, jeho SHA-256 (hex) do `status.ingest_keys`, starý řádek smazat.
@@ -178,7 +178,7 @@ Runbook incidentů:
 
 Projekt `status_gym_decoded` (statický Vue web) musí běžet mimo VPS. Stav služeb ověřuje živě z prohlížeče
 návštěvníka a historii za 90 dní čte přes `get_status_history` (zapisuje ji production-smoke, viz kap. 5); při
-nedostupném serveru ukáže poslední uloženou historii z prohlížeče. Komponenty: web, přihlášení, katalog/hledání,
+nedostupném serveru ukáže poslední uloženou historii z prohlížeče. Komponenty: web, obchod, vývojové prostředí, přihlášení, katalog/hledání,
 ukládání deníku a tréninků, AI (až po aktivaci). **[vlastník]** Po nasazení nastavit `VITE_STATUS_URL`; aplikace pak
 odkaz zobrazí v Nastavení, O aplikaci a v chybových stavech.
 
