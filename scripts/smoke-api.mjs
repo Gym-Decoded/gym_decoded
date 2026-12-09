@@ -44,10 +44,19 @@ async function check(component, name, run) {
   results.push({ component, name, ok: Boolean(ok), detail, ms: Math.round(performance.now() - started) })
 }
 
-await check('web', 'Public web responds', async () => {
-  const response = await fetch(`${siteUrl}/`, { redirect: 'follow' })
-  return { ok: response.ok, detail: `HTTP ${response.status}` }
-})
+const websiteChecks = [
+  ['web', `${siteUrl}/`],
+  ['store', 'https://store.gymdecoded.com/'],
+  ['dev', 'https://dev.gymdecoded.com/'],
+]
+
+await Promise.all(websiteChecks.map(([component, site]) =>
+  check(component, `${new URL(site).host} responds`, async () => {
+    const response = await fetch(site, { signal: AbortSignal.timeout(10_000) })
+    await response.body?.cancel()
+    return { ok: response.ok, detail: `HTTP ${response.status}` }
+  }),
+))
 
 await check('auth', 'Auth health responds', async () => {
   const response = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key } })
@@ -171,15 +180,17 @@ async function backfill() {
 }
 
 if (token && Number.isSafeInteger(runId) && runId > 0) {
+  let storedCurrentRun = false
   try {
     const stored = await record(runId, startedAt.toISOString(), componentResults(), 'smoke')
     console.log(`Status history: stored ${stored} component results for run ${runId}`)
+    storedCurrentRun = true
   } catch (error) {
     // A run that cannot store its result is backfilled by the next successful run, so it must fail visibly.
     console.error(`Status history not stored: ${error instanceof Error ? error.message : error}`)
     healthy = false
   }
-  if (healthy && process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
+  if (storedCurrentRun && process.env.GITHUB_TOKEN && process.env.GITHUB_REPOSITORY) {
     try {
       console.log(`Status history: backfilled ${await backfill()} results of unreachable runs`)
     } catch (error) {
