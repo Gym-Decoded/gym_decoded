@@ -12,8 +12,8 @@ const props = withDefaults(
     metric?: Metric
     /** Daily records (best set per day for e1RM). Order does not matter. */
     points: ChartPoint[]
-    /** `desktop` uses the desktop surface/radius tokens (Figma 650 px variant). */
-    layout?: 'mobile' | 'desktop'
+    /** The dashboard supplies its own heading and summary. */
+    layout?: 'mobile' | 'desktop' | 'dashboard'
     /** Explicit Y scale; when omitted a "nice" 4-interval scale is derived from the data. */
     yMin?: number
     yMax?: number
@@ -55,8 +55,6 @@ const COPY: Record<Metric, { title: string; axis: string; emptyTitle: string; em
 // Plot geometry mirrors the Figma frame (329 × 215): plot starts at 44 px and is 281 px wide.
 const PLOT_LEFT = (44 / 329) * 100
 const PLOT_WIDTH = (281 / 329) * 100
-const GRID_TOP = 24
-const PLOT_HEIGHT = 138
 const INTERVALS = 4
 const NICE_FACTORS = [1, 2, 2.5, 5]
 
@@ -65,6 +63,7 @@ const EPOCH = '1970-01-01'
 const dayNumber = (iso: string) => diffDays(iso, EPOCH)
 
 const copy = computed(() => COPY[props.metric])
+const dashboard = computed(() => props.layout === 'dashboard')
 
 const sorted = computed(() =>
   props.points
@@ -104,17 +103,18 @@ const yScale = computed(() => {
   return { min, max, step: step > 0 ? step : 1 }
 })
 
-const toTop = (value: number) => {
+const yFraction = (value: number) => {
   const { min, max } = yScale.value
-  return GRID_TOP + (1 - (value - min) / (max - min || 1)) * PLOT_HEIGHT
+  return 1 - (value - min) / (max - min || 1)
 }
+const plotTop = (fraction: number) => `calc(var(--plot-top) + var(--plot-height) * ${fraction})`
 
 const yTicks = computed(() => {
   const { min, max, step } = yScale.value
   const count = Math.max(1, Math.round((max - min) / step)) + 1
   return Array.from({ length: count }, (_, i) => {
     const value = round(max - i * step)
-    return { top: toTop(value), label: hasData.value ? num(value) : '—' }
+    return { fraction: yFraction(value), label: hasData.value ? num(value) : '—' }
   })
 })
 
@@ -152,11 +152,16 @@ const plotted = computed(() =>
     date: p.date,
     value: p.value,
     x: xFraction(p.day) * 100,
-    y: ((toTop(p.value) - GRID_TOP) / PLOT_HEIGHT) * 100,
+    y: yFraction(p.value) * 100,
   })),
 )
 
 const polylinePoints = computed(() => plotted.value.map((p) => `${p.x},${p.y}`).join(' '))
+const areaPoints = computed(() => {
+  const first = plotted.value[0]
+  const last = plotted.value.at(-1)
+  return first && last ? `${first.x},100 ${polylinePoints.value} ${last.x},100` : ''
+})
 
 const latestLabel = computed(() => kg(latest.value?.value))
 
@@ -166,17 +171,21 @@ const ariaLabel = computed(() => {
   return `${copy.value.title} v čase: ${sorted.value.length} záznamů od ${formatDate(first.date)} do ${formatDate(latest.value.date)}, poslední ${latestLabel.value}`
 })
 
-const xLeft = (fraction: number) => `calc(${PLOT_LEFT}% + ${fraction * PLOT_WIDTH}%)`
+const xLeft = (fraction: number) => `calc(var(--plot-left) + var(--plot-width) * ${fraction})`
 
 // Figma places each date in a 42 px box centred under its record, kept inside the chart (first one starts at 37 px).
 const X_LABEL_BOX = 42
 const xLabelLeft = (fraction: number) =>
-  `clamp(calc(${PLOT_LEFT}% - 7px), calc(${xLeft(fraction)} - ${X_LABEL_BOX / 2}px), calc(100% - ${X_LABEL_BOX}px))`
+  `clamp(calc(var(--plot-left) - 7px), calc(${xLeft(fraction)} - ${X_LABEL_BOX / 2}px), calc(100% - ${X_LABEL_BOX}px))`
 </script>
 
 <template>
-  <section class="statistics-weight-chart" :class="`statistics-weight-chart--${layout}`">
-    <header class="statistics-weight-chart__header">
+  <section
+    class="statistics-weight-chart"
+    :class="`statistics-weight-chart--${layout}`"
+    :style="{ '--plot-left-default': `${PLOT_LEFT}%`, '--plot-width-default': `${PLOT_WIDTH}%` }"
+  >
+    <header v-if="!dashboard" class="statistics-weight-chart__header">
       <p class="statistics-weight-chart__title text-body-xs">{{ copy.title }}</p>
       <p class="statistics-weight-chart__latest text-heading-sm-m">{{ latestLabel }}</p>
     </header>
@@ -184,28 +193,29 @@ const xLabelLeft = (fraction: number) =>
     <div class="statistics-weight-chart__plot" role="img" :aria-label="ariaLabel">
       <p class="statistics-weight-chart__axis-unit text-body-xs">{{ copy.axis }}</p>
 
-      <template v-for="tick in yTicks" :key="tick.top">
-        <span class="statistics-weight-chart__y-label text-body-xs" :style="{ top: `${tick.top - 7}px` }">
+      <template v-for="tick in yTicks" :key="tick.fraction">
+        <span class="statistics-weight-chart__y-label text-body-xs" :style="{ top: plotTop(tick.fraction) }">
           {{ tick.label }}
         </span>
         <span
           class="statistics-weight-chart__grid-line"
-          :style="{ top: `${tick.top}px`, left: `${PLOT_LEFT}%`, width: `${PLOT_WIDTH}%` }"
+          :style="{ top: plotTop(tick.fraction) }"
         />
       </template>
 
       <div
         v-if="hasData"
         class="statistics-weight-chart__series"
-        :style="{ left: `${PLOT_LEFT}%`, width: `${PLOT_WIDTH}%`, top: `${GRID_TOP}px`, height: `${PLOT_HEIGHT}px` }"
       >
         <svg class="statistics-weight-chart__line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <polygon v-if="dashboard && plotted.length > 1" :points="areaPoints" />
           <polyline :points="polylinePoints" vector-effect="non-scaling-stroke" />
         </svg>
         <span
           v-for="point in plotted"
           :key="point.date"
           class="statistics-weight-chart__dot"
+          :class="{ 'statistics-weight-chart__dot--latest': dashboard && point.date === latest?.date }"
           :data-value="point.value"
           :style="{ left: `${point.x}%`, top: `${point.y}%` }"
         />
@@ -219,9 +229,9 @@ const xLabelLeft = (fraction: number) =>
       >
         {{ tick.label }}
       </span>
-      <p class="statistics-weight-chart__x-axis text-body-xs">Čas</p>
+      <p v-if="!dashboard" class="statistics-weight-chart__x-axis text-body-xs">Čas</p>
 
-      <div v-if="!hasData" class="statistics-weight-chart__empty text-body-xs" :style="{ left: xLeft(0.5), width: `${PLOT_WIDTH}%` }">
+      <div v-if="!hasData" class="statistics-weight-chart__empty text-body-xs" :style="{ left: xLeft(0.5) }">
         <p>{{ emptyTitle ?? copy.emptyTitle }}</p>
         <p>{{ emptyText ?? copy.emptyText }}</p>
       </div>
@@ -231,6 +241,11 @@ const xLabelLeft = (fraction: number) =>
 
 <style scoped>
 .statistics-weight-chart {
+  --plot-left: var(--plot-left-default);
+  --plot-width: var(--plot-width-default);
+  --plot-top: 24px;
+  --plot-height: 138px;
+
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -243,6 +258,27 @@ const xLabelLeft = (fraction: number) =>
 .statistics-weight-chart--desktop {
   border-radius: var(--desktop-radius);
   background: var(--desktop-surface);
+}
+
+.statistics-weight-chart--dashboard {
+  --plot-left: 42px;
+  --plot-width: calc(100% - var(--plot-left) - 8px);
+  --plot-height: 180px;
+  --chart-line: var(--desktop-primary);
+
+  padding: 0;
+  background: transparent;
+}
+
+@media (width < 600px) {
+  .statistics-weight-chart--dashboard {
+    --plot-height: 150px;
+  }
+}
+
+.statistics-weight-chart--dashboard .statistics-weight-chart__plot {
+  height: calc(var(--plot-height) + 60px);
+  color: var(--color-neutral-strong);
 }
 
 .statistics-weight-chart__header {
@@ -287,16 +323,23 @@ const xLabelLeft = (fraction: number) =>
 .statistics-weight-chart__y-label {
   left: 0;
   width: 37px;
+  transform: translateY(-50%);
 }
 
 .statistics-weight-chart__grid-line {
   position: absolute;
+  left: var(--plot-left);
+  width: var(--plot-width);
   height: 1px;
   background: var(--color-neutral-200);
 }
 
 .statistics-weight-chart__series {
   position: absolute;
+  top: var(--plot-top);
+  left: var(--plot-left);
+  width: var(--plot-width);
+  height: var(--plot-height);
 }
 
 .statistics-weight-chart__line {
@@ -309,10 +352,15 @@ const xLabelLeft = (fraction: number) =>
 
 .statistics-weight-chart__line polyline {
   fill: none;
-  stroke: var(--color-primary-main);
+  stroke: var(--chart-line, var(--color-primary-main));
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.statistics-weight-chart__line polygon {
+  fill: var(--color-primary-400);
+  fill-opacity: 0.1;
 }
 
 .statistics-weight-chart__dot {
@@ -320,12 +368,19 @@ const xLabelLeft = (fraction: number) =>
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--color-primary-main);
+  background: var(--chart-line, var(--color-primary-main));
   transform: translate(-50%, -50%);
 }
 
+.statistics-weight-chart__dot--latest {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-surface);
+  box-shadow: 0 0 0 1px var(--chart-line, var(--color-primary-main));
+}
+
 .statistics-weight-chart__x-label {
-  top: 176px;
+  top: calc(var(--plot-height) + 38px);
   min-width: 42px;
 }
 
@@ -337,7 +392,25 @@ const xLabelLeft = (fraction: number) =>
 
 .statistics-weight-chart__empty {
   top: 80px;
+  width: var(--plot-width);
   transform: translateX(-50%);
   text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statistics-weight-chart__series {
+    animation: weight-series-appear 300ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  @keyframes weight-series-appear {
+    from {
+      clip-path: inset(-8px 90% -8px -8px);
+      opacity: 0.4;
+    }
+
+    to {
+      clip-path: inset(-8px);
+    }
+  }
 }
 </style>

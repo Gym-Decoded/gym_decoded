@@ -55,7 +55,7 @@ export const LastPerformance: Story = {
     await userEvent.click(favorite)
     await expect(favorite).toHaveAttribute('aria-pressed', 'true')
     await expect(favorite).toHaveFocus()
-    await expect(canvas.getAllByRole('rowheader').map((row) => row.textContent?.trim())).toEqual(['Dřep', 'Přítahy', 'Kliky'])
+    await expect(canvas.getAllByRole('rowheader').map((row) => row.innerText.trim())).toEqual(['Dřep', 'Přítahy', 'Kliky'])
     await expect(args.onOpen).toHaveBeenCalledOnce()
   },
 }

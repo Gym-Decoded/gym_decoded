@@ -11,7 +11,7 @@ const TABS: { value: StatisticsTab; label: string }[] = [
 ]
 const VALUES = TABS.map((tab) => tab.value)
 
-withDefaults(defineProps<{ label?: string; presentation?: 'dropdown' | 'tabs' }>(), {
+withDefaults(defineProps<{ label?: string; presentation?: 'dropdown' | 'tabs'; idPrefix?: string }>(), {
   label: 'Statistiky',
   presentation: 'dropdown',
 })
@@ -25,15 +25,24 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <StatisticsDropdown v-if="presentation === 'dropdown'" v-model="active" :label="label" :options="TABS" />
-  <div v-else class="statistics-tabs" role="tablist" :aria-label="label" @keydown="onKeydown">
+  <div
+    v-else
+    class="statistics-tabs"
+    role="tablist"
+    :aria-label="label"
+    :style="{ '--tab-index': VALUES.indexOf(active), '--tab-count': TABS.length }"
+    @keydown="onKeydown"
+  >
     <button
       v-for="tab in TABS"
       :key="tab.value"
+      :id="idPrefix && `${idPrefix}-tab-${tab.value}`"
       type="button"
       role="tab"
       class="statistics-tabs__tab text-body-sm-semibold"
       :class="{ 'statistics-tabs__tab--active': tab.value === active }"
       :aria-selected="tab.value === active"
+      :aria-controls="idPrefix && `${idPrefix}-panel`"
       :tabindex="tab.value === active ? 0 : -1"
       @click="active = tab.value"
     >
@@ -44,14 +53,29 @@ function onKeydown(event: KeyboardEvent) {
 
 <style scoped>
 .statistics-tabs {
+  --tab-gap: var(--space-sm);
+
+  position: relative;
+  isolation: isolate;
   display: flex;
-  gap: var(--space-sm);
+  gap: var(--tab-gap);
   width: 100%;
   height: 44px;
-  padding: var(--space-sm);
+  padding: var(--tab-gap);
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--color-neutral-100);
+}
+
+.statistics-tabs::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--tab-gap) auto var(--tab-gap) var(--tab-gap);
+  width: calc((100% - (var(--tab-count) + 1) * var(--tab-gap)) / var(--tab-count));
+  border-radius: var(--tab-radius, 12px);
+  background: var(--tab-indicator, var(--color-primary-main));
+  transform: translateX(calc(var(--tab-index) * (100% + var(--tab-gap))));
+  content: '';
 }
 
 .statistics-tabs__tab {
@@ -63,15 +87,20 @@ function onKeydown(event: KeyboardEvent) {
   height: 100%;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--tab-radius, 12px);
   background: transparent;
-  color: var(--color-neutral-muted);
+  color: var(--tab-color, var(--color-neutral-muted));
   white-space: nowrap;
   cursor: pointer;
 }
 
 .statistics-tabs__tab--active {
-  background: var(--color-primary-main);
-  color: var(--color-on-primary);
+  color: var(--tab-active-color, var(--color-on-primary));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statistics-tabs::before {
+    transition: transform 230ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
 }
 </style>
