@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="Value extends string">
-import { computed, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import chevronDownUrl from '../../assets/statistics/chevron-down.svg'
 import AppIcon from '../base/AppIcon.vue'
 
@@ -16,6 +16,7 @@ const root = useTemplateRef('root')
 const trigger = useTemplateRef('trigger')
 const menu = useTemplateRef('menu')
 const menuId = useId()
+const isMenuOpen = computed(() => open.value && props.options.length > 0)
 const selectedLabel = computed(() => props.options.find((option) => option.value === selected.value)?.label ?? selected.value)
 
 function items() {
@@ -72,11 +73,14 @@ function syncMenu(isOpen: boolean) {
   document.removeEventListener('pointerdown', onOutsidePointer)
   if (!isOpen) return
   document.addEventListener('pointerdown', onOutsidePointer)
-  focusItem(Math.max(0, props.options.findIndex((option) => option.value === selected.value)))
+  // v-show must make the menu visible before an item can receive focus.
+  void nextTick(() => {
+    if (isMenuOpen.value) focusItem(Math.max(0, props.options.findIndex((option) => option.value === selected.value)))
+  })
 }
 
-onMounted(() => syncMenu(open.value))
-watch(open, syncMenu, { flush: 'post' })
+onMounted(() => syncMenu(isMenuOpen.value))
+watch(isMenuOpen, syncMenu, { flush: 'post' })
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePointer))
 </script>
 
@@ -87,8 +91,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
       type="button"
       class="statistics-dropdown__trigger text-body-sm-semibold"
       :aria-label="embedded ? undefined : `${label}: ${selectedLabel}`"
-      :aria-controls="open && options.length ? menuId : undefined"
-      :aria-expanded="open && options.length > 0"
+      :aria-controls="isMenuOpen ? menuId : undefined"
+      :aria-expanded="isMenuOpen"
       :disabled="options.length === 0"
       aria-haspopup="menu"
       @click="open = !open"
@@ -99,29 +103,34 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
       <img class="statistics-dropdown__chevron theme-icon" :src="chevronDownUrl" width="20" height="20" alt="" />
     </button>
 
-    <ul
-      v-if="open && options.length"
-      :id="menuId"
-      ref="menu"
-      class="statistics-dropdown__menu"
-      role="menu"
-      :aria-label="label"
-      @keydown="onMenuKeydown"
-    >
-      <li v-for="option in options" :key="option.value" role="none">
-        <button
-          type="button"
-          role="menuitemradio"
-          class="statistics-dropdown__option text-body-sm"
-          :aria-checked="option.value === selected"
-          tabindex="-1"
-          @click="choose(option.value)"
-        >
-          <span>{{ option.label }}</span>
-          <AppIcon v-if="!embedded && option.value === selected" name="check-sm" />
-        </button>
-      </li>
-    </ul>
+    <Transition name="statistics-menu">
+      <ul
+        v-if="options.length"
+        v-show="isMenuOpen"
+        :id="menuId"
+        ref="menu"
+        class="statistics-dropdown__menu"
+        role="menu"
+        :aria-label="label"
+        :aria-hidden="isMenuOpen ? undefined : true"
+        :inert="!isMenuOpen"
+        @keydown="onMenuKeydown"
+      >
+        <li v-for="option in options" :key="option.value" role="none">
+          <button
+            type="button"
+            role="menuitemradio"
+            class="statistics-dropdown__option text-body-sm"
+            :aria-checked="option.value === selected"
+            tabindex="-1"
+            @click="choose(option.value)"
+          >
+            <span>{{ option.label }}</span>
+            <AppIcon v-if="!embedded && option.value === selected" name="check-sm" />
+          </button>
+        </li>
+      </ul>
+    </Transition>
   </div>
 </template>
 
@@ -169,6 +178,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
   flex-shrink: 0;
 }
 
+.statistics-dropdown__trigger[aria-expanded='true'] .statistics-dropdown__chevron {
+  transform: rotate(180deg);
+}
+
 .statistics-dropdown__menu {
   position: absolute;
   z-index: 10;
@@ -207,5 +220,27 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onOutsidePoint
 
 .statistics-dropdown__option :deep([data-icon]) {
   color: var(--color-black-900);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .statistics-dropdown__chevron {
+    transition: transform 170ms ease-out;
+  }
+
+  .statistics-menu-enter-active,
+  .statistics-menu-leave-active {
+    transform-origin: top;
+    transition: opacity 170ms ease-out, transform 170ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  .statistics-menu-leave-active {
+    transition-duration: 120ms;
+  }
+
+  .statistics-menu-enter-from,
+  .statistics-menu-leave-to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
 }
 </style>

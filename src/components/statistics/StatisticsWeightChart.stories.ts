@@ -125,8 +125,8 @@ export const ExplicitScale: Story = {
     await expect(texts(canvasElement, '.statistics-weight-chart__y-label')).toEqual(['75', '74', '73', '72', '71', '70'])
     const grid = canvasElement.querySelectorAll<HTMLElement>('.statistics-weight-chart__grid-line')
     await expect(grid).toHaveLength(6)
-    await expect(grid[0]!.style.top).toBe('24px')
-    await expect(grid[5]!.style.top).toBe('162px')
+    await expect(getComputedStyle(grid[0]!).top).toBe('24px')
+    await expect(getComputedStyle(grid[5]!).top).toBe('162px')
   },
 }
 

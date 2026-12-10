@@ -6,7 +6,7 @@ import { MEAL_COLORS, MEALS } from '../../lib/nutrition'
 import NutritionLegendRow from './NutritionLegendRow.vue'
 import type { NutritionStatsDay } from './statistics'
 
-const props = defineProps<{ day: NutritionStatsDay }>()
+const props = withDefaults(defineProps<{ day: NutritionStatsDay; showDate?: boolean }>(), { showDate: true })
 const titleId = useId()
 
 const meals = computed(() => MEALS.map((type) => ({ type, energy: Number(props.day[`${type}_kcal`]), color: MEAL_COLORS[type] })))
@@ -38,7 +38,7 @@ const pie = computed(() => `conic-gradient(${slices.value.map((slice) => slice.s
   <section class="nutrition-meal-chart stack-sm" :aria-labelledby="titleId">
     <header class="nutrition-meal-chart__header">
       <h3 :id="titleId" class="text-body-sm-semibold">Kalorie podle jídel</h3>
-      <time :datetime="day.day" class="nutrition-meal-chart__date text-body-xs">{{ formatDate(day.day) }}</time>
+      <time v-if="showDate" :datetime="day.day" class="nutrition-meal-chart__date text-body-xs">{{ formatDate(day.day) }}</time>
     </header>
     <template v-if="total > 0">
       <div class="nutrition-meal-chart__figure" aria-hidden="true">

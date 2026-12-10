@@ -17,7 +17,7 @@ function setFavorite(id: string, favorite: boolean) {
 
 <template>
   <section class="exercise-statistics" :aria-labelledby="titleId">
-    <h2 :id="titleId" class="exercise-statistics__heading text-body-sm-semibold">Poslední výkon</h2>
+    <h2 :id="titleId" class="exercise-statistics__heading text-heading-xs-m">Poslední výkon</h2>
     <div class="exercise-statistics__surface">
       <table :aria-labelledby="titleId">
         <colgroup>
@@ -28,13 +28,16 @@ function setFavorite(id: string, favorite: boolean) {
         </colgroup>
         <thead class="text-body-xs-semibold">
           <tr>
-            <th scope="col">Cvik</th>
-            <th scope="col">Váha</th>
-            <th scope="col">Opakování</th>
+            <th scope="col">
+              <span class="exercise-statistics__desktop-label">Cvik</span>
+              <span class="exercise-statistics__mobile-label">Cvik a výkon</span>
+            </th>
+            <th scope="col" class="exercise-statistics__weight">Váha</th>
+            <th scope="col" class="exercise-statistics__reps">Opakování</th>
             <th scope="col" aria-label="Oblíbené"></th>
           </tr>
         </thead>
-        <tbody>
+        <TransitionGroup tag="tbody" name="exercise-statistics-row">
           <StatisticsExerciseRow
             v-for="exercise in orderedExercises"
             :key="exercise.id"
@@ -46,10 +49,10 @@ function setFavorite(id: string, favorite: boolean) {
             @update:favorite="setFavorite(exercise.id, $event)"
             @open="emit('open', exercise)"
           />
-          <tr v-if="!orderedExercises.length">
+          <tr v-if="!orderedExercises.length" key="empty">
             <td colspan="4" class="exercise-statistics__empty text-body-sm">Zatím žádné zaznamenané cviky</td>
           </tr>
-        </tbody>
+        </TransitionGroup>
       </table>
     </div>
   </section>
@@ -57,14 +60,14 @@ function setFavorite(id: string, favorite: boolean) {
 
 <style scoped>
 .exercise-statistics__heading {
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-lg);
   color: var(--color-black-800);
 }
 
 .exercise-statistics__surface {
   overflow: hidden;
   border-radius: var(--radius-md);
-  background: var(--color-white);
+  background: var(--color-surface);
 }
 
 .exercise-statistics table {
@@ -74,32 +77,55 @@ function setFavorite(id: string, favorite: boolean) {
 }
 
 .exercise-statistics__weight {
-  width: 72px;
+  width: 18%;
 }
 
 .exercise-statistics__reps {
-  width: 84px;
+  width: 20%;
 }
 
 .exercise-statistics__favorite {
-  width: 68px;
+  width: 48px;
 }
 
 .exercise-statistics thead th {
   height: 42px;
-  padding: 0 0 0 var(--space-md);
-  border-bottom: 1px solid var(--color-neutral-main);
-  color: var(--color-primary-800);
+  padding: 0 var(--space-sm);
+  border-bottom: 1px solid var(--color-divider);
+  background: var(--color-neutral-100);
+  color: var(--color-neutral-strong);
   font: inherit;
   text-align: left;
 }
 
 .exercise-statistics thead th:first-child {
-  padding-left: var(--space-lg);
+  padding-left: var(--space-md);
 }
 
 .exercise-statistics__empty {
   padding: var(--space-lg);
   color: var(--color-neutral-900);
+}
+
+.exercise-statistics__mobile-label {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .exercise-statistics-row-move {
+    transition: transform 200ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+}
+
+@media (width < 560px) {
+  .exercise-statistics__weight,
+  .exercise-statistics__reps,
+  .exercise-statistics__desktop-label {
+    display: none;
+  }
+
+  .exercise-statistics__mobile-label {
+    display: inline;
+  }
 }
 </style>

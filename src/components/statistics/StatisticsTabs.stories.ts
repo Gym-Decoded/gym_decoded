@@ -25,12 +25,19 @@ const MUTED = 'rgb(118, 129, 152)'
 const WHITE = 'rgb(255, 255, 255)'
 
 async function expectActive(tabs: HTMLElement[], activeIndex: number) {
+  const tablist = tabs[0]!.parentElement!
+  const indicator = getComputedStyle(tablist, '::before')
+  const active = tabs[activeIndex]!
+  const indicatorLeft = parseFloat(indicator.left) + new DOMMatrix(indicator.transform).m41
+  await expect(indicator.backgroundColor).toBe(ACTIVE_BG)
+  await expect(indicatorLeft).toBeCloseTo(active.offsetLeft, 0)
+  await expect(parseFloat(indicator.width)).toBeCloseTo(active.offsetWidth, 0)
+
   for (const [i, tab] of tabs.entries()) {
     const active = i === activeIndex
     await expect(tab).toHaveAttribute('aria-selected', String(active))
     await expect(tab).toHaveAttribute('tabindex', active ? '0' : '-1')
     await expect(getComputedStyle(tab).color).toBe(active ? WHITE : MUTED)
-    await expect(getComputedStyle(tab).backgroundColor).toBe(active ? ACTIVE_BG : 'rgba(0, 0, 0, 0)')
   }
 }
 
@@ -76,7 +83,7 @@ export const MobileDropdown: Story = {
     await expect(trigger.getBoundingClientRect().height).toBe(44)
     await userEvent.click(trigger)
     const menu = canvas.getByRole('menu', { name: 'Statistiky' })
-    await expect(menu.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom).toBe(4)
+    await waitFor(() => expect(menu.getBoundingClientRect().top - trigger.getBoundingClientRect().bottom).toBe(4))
     const exercises = canvas.getByRole('menuitemradio', { name: 'Cviky' })
     await expect(exercises).toHaveAttribute('aria-checked', 'true')
     await expect(exercises.querySelector('[data-icon="check-sm"]')).toBeInTheDocument()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, useId } from 'vue'
 import { formatDate, formatDayMonth } from '../../lib/dates'
 import { num, plural } from '../../lib/format'
 import { averageOfLogged } from '../../lib/stats'
@@ -7,9 +7,13 @@ import { MACRO_COLORS, macroCalories } from '../../lib/nutrition'
 import NutritionChartSelector from './NutritionChartSelector.vue'
 import type { NutritionStatsDay } from './statistics'
 
-const props = defineProps<{ days: NutritionStatsDay[] }>()
+const props = defineProps<{
+  days: NutritionStatsDay[]
+  embedded?: boolean
+  selectedDay: string | null
+}>()
+const emit = defineEmits<{ 'update:selectedDay': [day: string | null] }>()
 const metric = defineModel<string>({ default: 'Energie z makroživin' })
-const selectedDay = ref<string | null>(null)
 const titleId = useId()
 
 type Metric = {
@@ -55,7 +59,7 @@ const maximum = computed(() => {
   return Math.ceil(largest / magnitude) * magnitude
 })
 const ticks = [1, 2 / 3, 1 / 3, 0]
-const selected = computed(() => series.value.find((row) => row.day === selectedDay.value))
+const selected = computed(() => series.value.find((row) => row.day === props.selectedDay))
 const average = computed(() => averageOfLogged(series.value))
 const loggedDays = computed(() => series.value.filter((row) => row.value != null).length)
 
@@ -65,8 +69,8 @@ function amount(value: number | null): string {
 </script>
 
 <template>
-  <section class="stack-sm" :aria-labelledby="titleId">
-    <h2 :id="titleId" class="text-body-md-semibold">Týdenní přehled</h2>
+  <section class="nutrition-week stack-sm" :class="{ 'nutrition-week--embedded': embedded }" :aria-labelledby="embedded ? undefined : titleId">
+    <h2 v-if="!embedded" :id="titleId" class="text-body-md-semibold">Týdenní přehled</h2>
     <div class="nutrition-week-chart stack-sm">
       <NutritionChartSelector v-model="metric" />
       <p class="nutrition-week-chart__unit text-body-xs">{{ unit }} za den</p>
@@ -84,9 +88,9 @@ function amount(value: number | null): string {
             class="nutrition-week-chart__column"
             :aria-label="`${formatDate(row.day)} · ${amount(row.value)}`"
             :aria-pressed="selectedDay === row.day"
-            @click="selectedDay = selectedDay === row.day ? null : row.day"
+            @click="emit('update:selectedDay', selectedDay === row.day ? null : row.day)"
           >
-            <span v-if="row.value !== null" class="nutrition-week-chart__stack" aria-hidden="true">
+            <span v-if="row.value !== null" :key="metric" class="nutrition-week-chart__stack" aria-hidden="true">
               <span
                 v-for="segment in row.segments"
                 :key="segment.color"
@@ -118,6 +122,20 @@ function amount(value: number | null): string {
   border-radius: var(--radius-lg);
   background: var(--color-neutral-100);
   container-type: inline-size;
+}
+
+.nutrition-week--embedded {
+  gap: var(--space-lg);
+}
+
+.nutrition-week--embedded .nutrition-week-chart {
+  padding: var(--space-md) var(--space-md) 0;
+  background: var(--color-neutral-100);
+}
+
+.nutrition-week--embedded .nutrition-week-chart__unit,
+.nutrition-week--embedded .nutrition-week-chart__plot {
+  color: var(--color-neutral-strong);
 }
 
 .nutrition-week-chart__unit,
@@ -205,5 +223,27 @@ function amount(value: number | null): string {
   font-size: clamp(10px, 4cqi, 12px);
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nutrition-week-chart__column {
+    transition: background-color 160ms ease-out;
+  }
+
+  .nutrition-week-chart__stack {
+    transform-origin: bottom;
+    animation: nutrition-bars-appear 280ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  .nutrition-week-chart__bar {
+    transition: height 220ms ease-out;
+  }
+
+  @keyframes nutrition-bars-appear {
+    from {
+      scale: 1 0.15;
+      opacity: 0.4;
+    }
+  }
 }
 </style>
