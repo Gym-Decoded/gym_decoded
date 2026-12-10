@@ -328,6 +328,7 @@ export type Database = {
           portion_label: string | null;
           protein_g: number | null;
           quantity: number;
+          recipe_photo_data: string | null;
           salt_g: number | null;
           saturated_fat_g: number | null;
           servings: number;
@@ -361,6 +362,7 @@ export type Database = {
           portion_label?: string | null;
           protein_g?: never;
           quantity?: number;
+          recipe_photo_data?: string | null;
           salt_g?: never;
           saturated_fat_g?: never;
           servings?: number;
@@ -393,6 +395,7 @@ export type Database = {
           portion_label?: string | null;
           protein_g?: never;
           quantity?: number;
+          recipe_photo_data?: string | null;
           salt_g?: never;
           saturated_fat_g?: never;
           servings?: number;
@@ -1046,6 +1049,60 @@ export type Database = {
           },
         ];
       };
+      recipes: {
+        Row: {
+          client_request_id: string;
+          created_at: string;
+          id: number;
+          ingredients: NonNullable<Json>;
+          instructions: string | null;
+          name: string;
+          nutrients_per_serving: Json | null;
+          photo_data: string | null;
+          servings: number;
+          source_url: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          client_request_id: string;
+          created_at?: string;
+          id?: never;
+          ingredients: NonNullable<Json>;
+          instructions?: string | null;
+          name: string;
+          nutrients_per_serving?: never;
+          photo_data?: string | null;
+          servings: number;
+          source_url?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          client_request_id?: string;
+          created_at?: string;
+          id?: never;
+          ingredients?: NonNullable<Json>;
+          instructions?: string | null;
+          name?: string;
+          nutrients_per_serving?: never;
+          photo_data?: string | null;
+          servings?: number;
+          source_url?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "recipes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       referral_codes: {
         Row: {
           active: boolean;
@@ -1199,6 +1256,7 @@ export type Database = {
       };
       saved_meals: {
         Row: {
+          client_request_id: string | null;
           created_at: string;
           id: number;
           last_logged_at: string | null;
@@ -1208,6 +1266,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          client_request_id?: string | null;
           created_at?: string;
           id?: never;
           last_logged_at?: string | null;
@@ -1216,6 +1275,7 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          client_request_id?: string | null;
           created_at?: string;
           id?: never;
           last_logged_at?: string | null;
@@ -2776,6 +2836,15 @@ export type Database = {
         };
         Returns: Json;
       };
+      copy_previous_diary_meal: {
+        Args: {
+          p_client_request_id: string;
+          p_day: string;
+          p_meal: Database["public"]["Enums"]["meal_type"];
+          p_name: string;
+        };
+        Returns: number;
+      };
       delete_my_account: { Args: { p_confirmation: string }; Returns: Json };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       finish_workout_session: {
@@ -3103,8 +3172,28 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      log_food_batch: {
+        Args: {
+          p_client_request_id: string;
+          p_day: string;
+          p_items: Json;
+          p_meal: Database["public"]["Enums"]["meal_type"];
+        };
+        Returns: number[];
+      };
+      log_recipe: {
+        Args: {
+          p_client_request_id: string;
+          p_day: string;
+          p_meal: Database["public"]["Enums"]["meal_type"];
+          p_recipe_id: number;
+          p_servings: number;
+        };
+        Returns: number;
+      };
       log_saved_meal: {
         Args: {
+          p_client_request_id?: string;
           p_days?: string[];
           p_meal: Database["public"]["Enums"]["meal_type"];
           p_saved_meal_id: number;
@@ -3183,6 +3272,16 @@ export type Database = {
         };
       };
       resume_workout_session: { Args: { p_session_id: number }; Returns: Json };
+      save_diary_meal: {
+        Args: {
+          p_client_request_id: string;
+          p_day: string;
+          p_entry_ids: number[];
+          p_meal: Database["public"]["Enums"]["meal_type"];
+          p_name: string;
+        };
+        Returns: number;
+      };
       save_profile: { Args: { p_details?: Json; p_profile?: Json }; Returns: Json };
       save_workout: {
         Args: {
@@ -3334,6 +3433,15 @@ export type Database = {
         Returns: Json;
       };
       suggest_nutrition_targets: { Args: Record<PropertyKey, never>; Returns: Json };
+      update_quick_nutrition_entry: {
+        Args: {
+          p_day: string;
+          p_entry_id: number;
+          p_meal: Database["public"]["Enums"]["meal_type"];
+          p_nutrients: Json;
+        };
+        Returns: number;
+      };
     };
     Enums: {
       activity_level: "sedentary" | "light" | "active" | "very_active";
@@ -3350,7 +3458,15 @@ export type Database = {
       food_kind: "food" | "drink";
       food_source: "off" | "system" | "user";
       friend_request_status: "pending" | "accepted" | "declined" | "cancelled";
-      log_source: "manual" | "barcode" | "voice" | "photo" | "saved_meal" | "custom_meal";
+      log_source:
+        | "manual"
+        | "barcode"
+        | "voice"
+        | "photo"
+        | "saved_meal"
+        | "custom_meal"
+        | "quick_add"
+        | "recipe";
       meal_planning_frequency: "never" | "rarely" | "sometimes" | "often" | "always";
       meal_type: "breakfast" | "lunch" | "dinner" | "snack";
       portion_kind: "package" | "serving" | "piece" | "custom";
@@ -3502,7 +3618,16 @@ export const Constants = {
       food_kind: ["food", "drink"],
       food_source: ["off", "system", "user"],
       friend_request_status: ["pending", "accepted", "declined", "cancelled"],
-      log_source: ["manual", "barcode", "voice", "photo", "saved_meal", "custom_meal"],
+      log_source: [
+        "manual",
+        "barcode",
+        "voice",
+        "photo",
+        "saved_meal",
+        "custom_meal",
+        "quick_add",
+        "recipe",
+      ],
       meal_planning_frequency: ["never", "rarely", "sometimes", "often", "always"],
       meal_type: ["breakfast", "lunch", "dinner", "snack"],
       portion_kind: ["package", "serving", "piece", "custom"],

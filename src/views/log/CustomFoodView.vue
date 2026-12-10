@@ -7,19 +7,22 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import SaveStatus from '../../components/app/SaveStatus.vue'
+import AppIcon from '../../components/base/AppIcon.vue'
 import { useSession } from '../../lib/session'
 import { useLoader, useMutation } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
 import { readUserItem, writeUserItem } from '../../lib/storage'
 import { logRoute, useLoggingContext } from '../../lib/logging-route'
+import { showNotification } from '../../lib/notifications'
 import { KEY_NUTRIENTS } from '../../lib/nutrition'
 import { createCustomFood, deleteCustomFood, getFood, getNutrients, updateCustomFood, type CustomFoodInput, type FoodKind } from '../../lib/api/diary'
 
 const route = useRoute()
 const router = useRouter()
 const { userId } = useSession()
-const loggingContext = useLoggingContext()
+const { day, meal } = useLoggingContext()
+const mealsRoute = computed(() => logRoute('/zapis/moje-jidla', day.value, meal.value))
 
 const editId = computed(() => (route.params.id ? Number(route.params.id) : null))
 const primaryCodes = new Set<string>(KEY_NUTRIENTS.map((field) => field.code))
@@ -39,7 +42,7 @@ const form = reactive<Form>({
   brand: '',
   kind: 'food',
   base_unit: 'g',
-  barcode: typeof route.query.kod === 'string' ? route.query.kod : '',
+  barcode: '',
   values: Object.fromEntries(KEY_NUTRIENTS.map((f) => [f.code, ''])),
 })
 const loading = ref(false)
@@ -73,6 +76,7 @@ const draftKey = 'custom-food-new'
 if (!editId.value) {
   const saved = readUserItem<Form>(userId.value ?? undefined, draftKey)
   if (saved && !form.name) Object.assign(form, saved)
+  if (typeof route.query.kod === 'string') form.barcode = route.query.kod
 }
 
 async function load() {
@@ -153,10 +157,12 @@ async function submit() {
     }
     return
   }
+  const owner = userId.value
   const food = await save.run(payload())
-  if (!food) return
-  writeUserItem(userId.value ?? undefined, draftKey, null)
-  await router.push(logRoute(`/zapis/potravina/${food.id}`, loggingContext.day.value, loggingContext.meal.value))
+  if (!food || owner !== userId.value) return
+  if (!editId.value) writeUserItem(owner ?? undefined, draftKey, null)
+  showNotification({ tone: 'success', title: 'Jídlo uloženo', detail: food.name })
+  await router.push(mealsRoute.value)
 }
 
 async function remove() {
@@ -165,7 +171,7 @@ async function remove() {
   try {
     await deleteCustomFood(editId.value)
     confirmDelete.value = false
-    await router.push('/zapis/jidlo')
+    await router.push(mealsRoute.value)
   } catch (e) {
     deleteError.value = errorMessage(e)
   }
@@ -173,68 +179,71 @@ async function remove() {
 </script>
 
 <template>
-  <div class="stack">
-    <PageHeader :title="editId ? 'Upravit vlastní potravinu' : 'Vlastní potravina'" back="/zapis/jidlo" back-label="Hledání" />
+  <div class="food-editor stack">
+    <PageHeader :title="editId ? 'Upravit jídlo' : 'Nové jídlo'" :back="mealsRoute" back-label="Moje jídla" />
     <PageState :loading="loading" :error="loadError" @retry="load">
-      <form class="card" novalidate @submit.prevent="submit" @input="persistDraft">
-        <AppField v-model="form.name" label="Název" required :maxlength="200" :error="submitted ? errors.name : null" />
-        <AppField v-model="form.brand" label="Značka (nepovinné)" :maxlength="120" />
-        <div class="row">
-          <button type="button" class="chip" :aria-pressed="form.kind === 'food'" @click="(form.kind = 'food'), (form.base_unit = 'g')">Jídlo</button>
-          <button type="button" class="chip" :aria-pressed="form.kind === 'drink'" @click="form.kind = 'drink'">Nápoj</button>
-        </div>
-        <label class="stack-sm">
-          <span class="text-body-sm-semibold">Hodnoty jsou uvedené na</span>
-          <select v-model="form.base_unit" class="select">
-            <option value="g">100 g</option>
-            <option value="ml">100 ml</option>
-          </select>
-        </label>
-        <AppField v-model="form.barcode" label="Čárový kód (nepovinné)" inputmode="numeric" :error="submitted ? errors.barcode : null" />
-        <fieldset class="grid-2 nutrients">
-          <legend class="text-body-sm-semibold">Nutriční hodnoty na 100 {{ form.base_unit }}</legend>
-          <AppField
-            v-for="f in KEY_NUTRIENTS"
-            :key="f.code"
-            v-model="form.values[f.code]"
-            :label="f.label"
-            inputmode="decimal"
-            :suffix="f.unit"
-            :required="isRequired(f.code)"
-            :error="submitted ? errors[f.code] : null"
-          />
-        </fieldset>
-        <details ref="extraSection" @toggle="loadExtraFields">
-          <summary class="text-body-sm-semibold">Další živiny (nepovinné)</summary>
-          <div class="stack-sm extra-nutrients">
-            <p v-if="definitions.loading.value" class="muted text-body-xs" role="status">Načítám živiny…</p>
-            <template v-else-if="definitions.error.value">
-              <p class="danger-text text-body-xs" role="alert">{{ definitions.error.value }}</p>
-              <AppButton variant="secondary" @click="definitions.reload">Načíst znovu</AppButton>
-            </template>
-            <template v-else>
-              <AppField v-model="nutrientQuery" label="Hledat živinu" type="search" placeholder="Např. vitamin C, železo nebo škrob" @keydown.enter.prevent />
-              <p v-if="nutrientQuery.trim() && !visibleExtraFields.length" class="muted text-body-xs">Žádná odpovídající živina.</p>
-              <div v-if="visibleExtraFields.length" class="grid-2">
-                <AppField
-                  v-for="field in visibleExtraFields"
-                  :key="field.code"
-                  v-model="form.values[field.code]"
-                  :label="field.name_cs"
-                  :suffix="field.unit"
-                  inputmode="decimal"
-                  :error="submitted ? errors[field.code] : null"
-                />
-              </div>
-            </template>
+      <form class="stack" novalidate @submit.prevent="submit" @input="persistDraft">
+        <section class="card food-details" aria-label="Údaje o jídle">
+          <div class="food-kind" role="group" aria-label="Typ potraviny">
+            <button type="button" class="chip" :aria-pressed="form.kind === 'food'" @click="(form.kind = 'food'), (form.base_unit = 'g')">Jídlo</button>
+            <button type="button" class="chip" :aria-pressed="form.kind === 'drink'" @click="form.kind = 'drink'">Nápoj</button>
           </div>
-        </details>
-        <p class="muted text-body-xs">Prázdné pole znamená „neuvedeno“, nikoli nulu. Potravina je soukromá a vidíš ji jen ty.</p>
-        <div class="form-actions">
-          <AppButton type="submit" :busy="save.state.value === 'pending'">{{ editId ? 'Uložit změny' : 'Uložit a pokračovat k zápisu' }}</AppButton>
-          <AppButton v-if="editId" variant="secondary" @click="confirmDelete = true">Smazat potravinu</AppButton>
+          <AppField v-model="form.name" label="Název" required :maxlength="200" :error="submitted ? errors.name : null" />
+          <div class="food-fields">
+            <AppField v-model="form.brand" label="Značka (nepovinné)" :maxlength="120" />
+            <AppField v-model="form.barcode" label="Čárový kód (nepovinné)" inputmode="numeric" :error="submitted ? errors.barcode : null" />
+          </div>
+        </section>
+        <section class="card food-details" aria-labelledby="food-nutrition-title">
+          <h2 id="food-nutrition-title" class="text-body-lg-semibold">Nutriční hodnoty na 100 {{ form.base_unit }}</h2>
+          <AppField v-model="form.base_unit" label="Hodnoty jsou uvedené na" :select-options="[{ value: 'g', label: '100 g' }, { value: 'ml', label: '100 ml' }]" />
+          <div class="food-fields">
+            <AppField
+              v-for="f in KEY_NUTRIENTS"
+              :key="f.code"
+              v-model="form.values[f.code]"
+              :label="f.label"
+              inputmode="decimal"
+              :suffix="f.unit"
+              :required="isRequired(f.code)"
+              :error="submitted ? errors[f.code] : null"
+            />
+          </div>
+          <details ref="extraSection" class="food-extra" @toggle="loadExtraFields">
+            <summary class="text-body-sm-semibold">
+              Další živiny (nepovinné)
+              <AppIcon name="angle-right" :width="8" />
+            </summary>
+            <div class="stack-sm extra-nutrients">
+              <p v-if="definitions.loading.value" class="muted text-body-xs" role="status">Načítám živiny…</p>
+              <template v-else-if="definitions.error.value">
+                <p class="danger-text text-body-xs" role="alert">{{ definitions.error.value }}</p>
+                <AppButton variant="secondary" @click="definitions.reload">Načíst znovu</AppButton>
+              </template>
+              <template v-else>
+                <AppField v-model="nutrientQuery" label="Hledat živinu" type="search" placeholder="Např. vitamin C, železo nebo škrob" @keydown.enter.prevent />
+                <p v-if="nutrientQuery.trim() && !visibleExtraFields.length" class="muted text-body-xs">Žádná odpovídající živina.</p>
+                <div v-if="visibleExtraFields.length" class="food-fields">
+                  <AppField
+                    v-for="field in visibleExtraFields"
+                    :key="field.code"
+                    v-model="form.values[field.code]"
+                    :label="field.name_cs"
+                    :suffix="field.unit"
+                    inputmode="decimal"
+                    :error="submitted ? errors[field.code] : null"
+                  />
+                </div>
+              </template>
+            </div>
+          </details>
+          <p class="muted text-body-xs">Prázdné pole znamená „neuvedeno“, nikoli nulu. Potravina je soukromá a vidíš ji jen ty.</p>
+        </section>
+        <div class="stack-sm">
+          <AppButton block type="submit" :busy="save.state.value === 'pending'">{{ editId ? 'Uložit změny' : 'Uložit jídlo' }}</AppButton>
+          <AppButton v-if="editId" variant="text" class="food-delete" @click="confirmDelete = true">Smazat potravinu</AppButton>
+          <SaveStatus :state="save.state.value" :error="save.error.value" @retry="submit" />
         </div>
-        <SaveStatus :state="save.state.value" :error="save.error.value" @retry="submit" />
       </form>
     </PageState>
     <AppDialog v-model:open="confirmDelete" title="Smazat potravinu?" description="Dříve zapsané záznamy v deníku zůstanou beze změny.">
@@ -248,21 +257,83 @@ async function remove() {
 </template>
 
 <style scoped>
-.nutrients {
-  margin: 0;
-  padding: 0;
-  border: 0;
+.food-editor > :deep(.page-header) {
+  margin-bottom: 0;
 }
 
-.nutrients legend {
-  margin-bottom: var(--space-md);
+.food-details {
+  gap: var(--space-lg);
+}
+
+.food-kind,
+.food-fields {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.food-kind {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.food-kind button {
+  min-height: 44px;
+  border-radius: var(--radius-md);
+}
+
+.food-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  align-items: start;
+}
+
+.food-extra {
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
 }
 
 summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.food-extra[open] summary > :deep(.app-icon) {
+  transform: rotate(90deg);
+}
+
 .extra-nutrients {
-  margin-top: var(--space-md);
+  padding: var(--space-md) var(--space-lg) var(--space-lg);
+}
+
+.food-delete {
+  align-self: center;
+  color: var(--color-state-danger-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  summary > :deep(.app-icon) {
+    transition: transform 160ms ease;
+  }
+
+  .food-extra[open] .extra-nutrients {
+    animation: food-nutrients-open 160ms ease-out both;
+  }
+
+  @keyframes food-nutrients-open {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 }
 </style>

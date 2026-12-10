@@ -29,7 +29,8 @@ const emit = defineEmits<{
   voiceLog: [meal: MealType | null]
   scanFood: [meal: MealType | null]
   logWeight: []
-  createFood: []
+  openSavedMeals: []
+  logCalories: []
   startWorkout: []
 }>()
 
@@ -37,7 +38,7 @@ const meal = defineModel<MealType | null>('meal', { default: null })
 const mealPicker = useTemplateRef('mealPicker')
 
 type MethodAction = 'scanBarcode' | 'voiceLog' | 'scanFood'
-type OptionAction = 'logWeight' | 'createFood' | 'startWorkout'
+type OptionAction = 'logWeight' | 'openSavedMeals' | 'logCalories' | 'startWorkout'
 interface Option {
   action: OptionAction
   label: string
@@ -54,10 +55,13 @@ const methods: { action: 'logFood' | MethodAction; label: string; icon: IconName
   { action: 'scanFood', label: 'Skenovat jídlo', icon: 'burger', color: 'var(--color-nutrient-proteins)' },
 ]
 
-const options: Option[] = [{ action: 'logWeight', label: 'Váha', icon: 'scale', color: 'var(--color-nutrient-carbs)' }]
+const options: Option[] = [
+  { action: 'logCalories', label: 'Přidat kalorie', icon: 'fire', color: 'var(--color-primary-main)' },
+  { action: 'openSavedMeals', label: 'Moje jídla', icon: 'star', color: 'var(--color-nutrient-proteins)' },
+]
 
 const moreOptions: Option[] = [
-  { action: 'createFood', label: 'Vytvořit vlastní potravinu', icon: 'plus', color: 'var(--color-primary-main)' },
+  { action: 'logWeight', label: 'Váha', icon: 'scale', color: 'var(--color-nutrient-carbs)' },
   { action: 'startWorkout', label: 'Spustit silový trénink', icon: 'dumbbell', color: 'var(--color-nutrient-fats)', iconWidth: 28 },
 ]
 
@@ -78,7 +82,8 @@ function onMethod(action: 'logFood' | MethodAction) {
 
 function onOption(action: OptionAction) {
   if (action === 'logWeight') emit('logWeight')
-  else if (action === 'createFood') emit('createFood')
+  else if (action === 'openSavedMeals') emit('openSavedMeals')
+  else if (action === 'logCalories') emit('logCalories')
   else emit('startWorkout')
 }
 </script>

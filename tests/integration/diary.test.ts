@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createDiaryApi } from '../../src/lib/api/diary'
+import { createRecipesApi, type RecipeInput } from '../../src/lib/api/recipes'
 import { createUser, deleteUser, must, sql, type TestUser } from './env'
 
 // #11, #12, #13, #15, #16, #17, #22, #31 against the persisted data model.
@@ -45,6 +46,60 @@ describe('diary, hydration, weight and targets', () => {
     expect(d.totals.energy_kcal).toBeCloseTo((food.kcal * 300) / 100, 0)
   })
 
+  it('stores private recipe snapshots and logs fractional portions without changing diary history', async () => {
+    const recipes = createRecipesApi(user.client)
+    const other = createRecipesApi(stranger.client)
+    const otherDiary = createDiaryApi(stranger.client)
+    const request = randomUUID()
+    const input: RecipeInput = {
+      name: 'Snídaňová miska', servings: 2, source_url: null, instructions: null,
+      ingredients: [
+        { food_id: food.id, name: 'Vločky', unit: 'g', quantity: 150, nutrients: { 'energy-kcal': 400, proteins: 10, fat: 5 } },
+        { food_id: juice.id, name: 'Džus', unit: 'ml', quantity: 200, nutrients: { 'energy-kcal': 50, proteins: 1 } },
+      ],
+    }
+    const [saved, retry] = await Promise.all([recipes.saveRecipe(request, null, input), recipes.saveRecipe(request, null, input)])
+    expect(retry).toEqual(saved)
+    expect((await recipes.getRecipe(saved.id))?.nutrients_per_serving).toEqual({ 'energy-kcal': 350, proteins: 8.5 })
+    expect((await recipes.getRecipe(saved.id))?.photo_data).toBeNull()
+    const photo = 'data:image/webp;base64,UklGRg=='
+    await recipes.saveRecipe(randomUUID(), saved.id, { ...input, photo_data: photo })
+    expect((await recipes.listRecipes()).rows).toMatchObject([{ id: saved.id, photo_data: photo }])
+    expect((await other.listRecipes()).rows).toEqual([])
+    expect(await other.getRecipe(saved.id)).toBeNull()
+    await expect(recipes.saveRecipe(randomUUID(), saved.id, { ...input, photo_data: 'data:image/webp;base64,' + 'A'.repeat(54616) }))
+      .rejects.toMatchObject({ code: '23514' })
+    await expect(other.logRecipe(randomUUID(), saved.id, '2026-10-25', 'breakfast', 1)).rejects.toMatchObject({ code: 'P0002' })
+
+    const logRequest = randomUUID()
+    const [entryId, sameEntry] = await Promise.all([
+      recipes.logRecipe(logRequest, saved.id, '2026-10-25', 'breakfast', 1.5),
+      recipes.logRecipe(logRequest, saved.id, '2026-10-25', 'breakfast', 1.5),
+    ])
+    expect(sameEntry).toBe(entryId)
+    expect(await api.getEntry(entryId)).toMatchObject({
+      nutrients: { 'energy-kcal': 525, proteins: 12.75 },
+      recipe_photo_data: photo,
+    })
+    expect(await api.getRecipeEntryPhotos('2026-10-25')).toEqual(new Map([[entryId, photo]]))
+    expect(await otherDiary.getRecipeEntryPhotos('2026-10-25')).toEqual(new Map())
+    await recipes.saveRecipe(randomUUID(), saved.id, { ...input, servings: 4 })
+    expect(await recipes.getRecipe(saved.id)).toMatchObject({
+      nutrients_per_serving: { 'energy-kcal': 175, proteins: 4.25 },
+      photo_data: photo,
+    })
+    const exported = must(await user.client.rpc('export_my_data'))
+    expect(exported).toMatchObject({ recipes: [{ id: saved.id, servings: 4 }] })
+    await recipes.deleteRecipe(saved.id)
+    expect((await api.getDiaryDay('2026-10-25')).totals.energy_kcal).toBe(525)
+    await api.copyPreviousDiaryMeal(randomUUID(), '2026-10-26', 'breakfast', 'Včerejší snídaně')
+    const [group] = (await api.getDiaryDay('2026-10-26')).meals.breakfast.items
+    expect(group).toMatchObject({ type: 'group', energy_kcal: 525, entries: [{ source: 'recipe', servings: 1.5 }] })
+    expect([...(await api.getRecipeEntryPhotos('2026-10-26')).values()]).toEqual([photo])
+    await api.updateEntry(entryId, { servings: 2 })
+    expect(await api.getEntry(entryId)).toMatchObject({ energy_kcal: 700, recipe_photo_data: photo })
+  })
+
   it('returns the stored entry to a retry sent while the first request still runs', async () => {
     const requestId = randomUUID()
     const input = { foodId: food.id, meal: 'dinner' as const, quantity: 80, servings: 1, portionId: null, days: ['2026-11-21'] }
@@ -57,6 +112,91 @@ describe('diary, hydration, weight and targets', () => {
     const days = ['2026-11-19', '2026-11-20']
     const rows = await api.logFood(randomUUID(), { foodId: food.id, meal: 'snack', quantity: 50, servings: 1, portionId: null, days })
     expect(rows.map((r) => r.logged_on).sort()).toEqual(days)
+  })
+
+  it('stores calorie-only entries without a catalogue food and lets only their owner edit the nutrition', async () => {
+    const sourceDay = '2026-10-19'
+    const nextDay = '2026-10-20'
+    const requestId = randomUUID()
+    const add = () => api.logQuickNutrition(requestId, sourceDay, 'breakfast', { 'energy-kcal': 240 })
+    const [first, retry] = await Promise.all([add(), add()])
+    expect(retry.id).toBe(first.id)
+    const initial = await api.getDiaryDay(sourceDay)
+    expect(initial.meals.breakfast.items).toMatchObject([{ id: first.id, source: 'quick_add', food_id: null, complete: false }])
+    expect(initial.totals).toMatchObject({ energy_kcal: 240, nutrients: { 'energy-kcal': 240 } })
+    expect(initial.totals.nutrients).not.toHaveProperty('proteins')
+
+    const macros = { 'energy-kcal': 275, proteins: 12.5, carbohydrates: 28, fat: 0 }
+    await expect(createDiaryApi(stranger.client).updateQuickNutrition(first.id, sourceDay, 'breakfast', macros))
+      .rejects.toMatchObject({ code: 'P0002' })
+    const [regular] = await api.logFood(randomUUID(), {
+      foodId: food.id, meal: 'breakfast', quantity: 75, servings: 1, portionId: null, days: [sourceDay],
+    })
+    await expect(api.updateQuickNutrition(regular!.id, sourceDay, 'breakfast', macros)).rejects.toMatchObject({ code: 'P0002' })
+    expect(await api.updateQuickNutrition(first.id, sourceDay, 'breakfast', macros)).toBe(first.id)
+
+    await api.copyPreviousDiaryMeal(randomUUID(), nextDay, 'breakfast', 'Snídaně z předchozího dne')
+    const copied = (await api.getDiaryDay(nextDay)).meals.breakfast.items
+    expect(copied).toMatchObject([{ type: 'group', entries: [
+      { source: 'quick_add', energy_kcal: 275, protein_g: 12.5, carbs_g: 28, fat_g: 0, complete: true },
+      { food_id: food.id, amount: 75 },
+    ] }])
+  })
+
+  it('writes a batch all at once and retries it without creating duplicate entries', async () => {
+    const targetDay = '2026-10-22'
+    const items = [
+      { foodId: food.id, quantity: 80, servings: 2 },
+      { foodId: food.id, quantity: 120, servings: 1.5 },
+    ]
+    await expect(api.logFoodBatch(randomUUID(), targetDay, 'lunch', [items[0]!, { ...items[1]!, foodId: -1 }]))
+      .rejects.toMatchObject({ code: 'P0002' })
+    expect((await api.getDiaryDay(targetDay)).meals.lunch.items).toEqual([])
+
+    const requestId = randomUUID()
+    const add = () => api.logFoodBatch(requestId, targetDay, 'lunch', items)
+    const [ids, retry] = await Promise.all([add(), add()])
+    expect(retry).toEqual(ids)
+    expect(new Set(ids).size).toBe(2)
+    expect((await api.getDiaryDay(targetDay)).meals.lunch.items).toMatchObject([
+      { type: 'entry', id: ids[0], amount: 160 },
+      { type: 'entry', id: ids[1], amount: 180 },
+    ])
+  })
+
+  it('saves selected entries as a private template and logs or copies a meal once per request', async () => {
+    const sourceDay = '2026-10-13'
+    const targetDay = '2026-10-14'
+    const [entry] = await api.logFood(randomUUID(), {
+      foodId: food.id, meal: 'lunch', quantity: 75, servings: 2, portionId: null, days: [sourceDay],
+    })
+    await api.logWater(randomUUID(), { day: sourceDay, meal: 'lunch', quantity: 250 })
+
+    await expect(api.saveDiaryMeal(randomUUID(), 'Chybné jídlo', sourceDay, 'lunch', [entry!.id, -1]))
+      .rejects.toMatchObject({ hint: 'saved_meal_entries_unavailable' })
+    expect(await api.listSavedMeals()).toEqual([])
+
+    const saveRequest = randomUUID()
+    const save = () => api.saveDiaryMeal(saveRequest, 'Oběd', sourceDay, 'lunch', [entry!.id])
+    const [id, retryId] = await Promise.all([save(), save()])
+    expect(retryId).toBe(id)
+    expect(await api.listSavedMeals()).toMatchObject([{ id, name: 'Oběd', saved_meal_items: [{}] }])
+    const strangerApi = createDiaryApi(stranger.client)
+    expect(await strangerApi.listSavedMeals()).toEqual([])
+    await expect(strangerApi.logSavedMeal(randomUUID(), id, targetDay, 'dinner')).rejects.toMatchObject({ code: 'P0002' })
+
+    const logRequest = randomUUID()
+    const logged = await api.logSavedMeal(logRequest, id, targetDay, 'dinner')
+    expect(await api.logSavedMeal(logRequest, id, targetDay, 'dinner')).toEqual(logged)
+    const copyRequest = randomUUID()
+    const copied = await api.copyPreviousDiaryMeal(copyRequest, targetDay, 'lunch', 'Oběd z předchozího dne')
+    expect(await api.copyPreviousDiaryMeal(copyRequest, targetDay, 'lunch', 'Oběd z předchozího dne')).toBe(copied)
+
+    const target = await api.getDiaryDay(targetDay)
+    expect(target.meals.dinner.items).toMatchObject([{ type: 'group', name: 'Oběd', entries: [{ amount: 150 }] }])
+    expect(target.meals.lunch.items).toMatchObject([{ type: 'group', id: copied, entries: [{ amount: 150 }, { amount: 250 }] }])
+    expect(target.water.ml).toBe(250)
+    expect((await api.getDiaryDay(sourceDay)).meals.lunch.items).toHaveLength(2)
   })
 
   it('edits amount and meal but never the server-computed nutrient snapshot', async () => {

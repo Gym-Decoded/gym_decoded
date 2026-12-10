@@ -1,6 +1,162 @@
 import { expect, login, readyUser, sql, test } from './helpers'
 
 test.describe('diary flows persist after reload (#11, #12, #15, #16)', () => {
+  test('logs just calories and adds optional macros when editing the entry', async ({ page }) => {
+    const user = await readyUser('quick-nutrition-e2e')
+    const day = '2026-01-21'
+    await login(page, user, `/denik?den=${day}`)
+    const lunch = page.getByRole('region', { name: 'Oběd' })
+    await lunch.getByRole('button', { name: 'Přidat jídlo: Oběd' }).click()
+    await page.getByRole('button', { name: 'Přidat kalorie' }).click()
+    await page.getByRole('textbox', { name: 'Energie' }).fill('500')
+    await page.route('**/rest/v1/food_log_entries?select=id', (route) => route.fulfill({
+      status: 400,
+      json: { code: '22P02', message: 'invalid input value for enum log_source: "quick_add"' },
+    }), { times: 1 })
+    await page.getByRole('button', { name: 'Zapsat kalorie' }).click()
+    await expect(page.getByText('Rychlý zápis zatím není na tomto serveru dostupný.')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Energie' })).toHaveValue('500')
+    await page.getByRole('button', { name: 'Zkusit znovu' }).click()
+    await expect(page).toHaveURL(`/denik?den=${day}`)
+
+    const entry = lunch.getByRole('button', { name: /^Rychlý zápis/ })
+    await expect(entry).toContainText('500 kcal')
+    await page.reload()
+    await entry.click()
+    await lunch.getByRole('button', { name: 'Upravit Rychlý zápis' }).click()
+    await expect(page.getByRole('textbox', { name: /Bílkoviny/ })).toHaveValue('')
+    await page.getByRole('textbox', { name: /Bílkoviny/ }).fill('15,5')
+    await page.getByRole('textbox', { name: 'Energie' }).fill('265')
+    await page.getByRole('button', { name: 'Uložit změny' }).click()
+    await expect(entry).toContainText('265 kcal')
+    const rows = await sql<{ protein_g: string; food_id: string | null }>(
+      'select protein_g, food_id from public.food_log_entries where user_id = $1', [user.id],
+    )
+    expect(rows).toHaveLength(1)
+    expect(Number(rows[0]!.protein_g)).toBe(15.5)
+    expect(rows[0]!.food_id).toBeNull()
+  })
+
+  test('keeps a selection across searches, edits its portions and logs separate entries', async ({ page }) => {
+    const user = await readyUser('batch-food-e2e')
+    const day = '2026-01-21'
+    const { error } = await user.client.from('foods').insert([
+      { name: 'Testovací granola', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 400 } },
+      { name: 'Testovací kefír', kind: 'drink', base_unit: 'ml', nutrients: { 'energy-kcal': 55 } },
+    ])
+    expect(error).toBeNull()
+    await login(page, user, `/zapis/jidlo?den=${day}&cast=breakfast`)
+    await page.getByRole('button', { name: 'Vybrat více' }).click()
+    await page.getByRole('searchbox').fill('Testovací granola')
+    await page.getByRole('button', { name: /Testovací granola/ }).click()
+    await page.getByRole('searchbox').fill('Testovací kefír')
+    await page.getByRole('button', { name: /Testovací kefír/ }).click()
+    await page.getByRole('button', { name: 'Zkontrolovat výběr (2)' }).click()
+    const review = page.getByRole('dialog', { name: 'Vybrané potraviny' })
+    await review.getByRole('group', { name: 'Testovací granola' }).getByRole('textbox', { name: 'Množství jedné porce' }).fill('45,5')
+    await review.getByRole('group', { name: 'Testovací kefír' }).getByRole('textbox', { name: 'Počet porcí' }).fill('2')
+    await review.getByRole('button', { name: 'Zapsat vybrané' }).click()
+
+    await expect(page).toHaveURL(`/denik?den=${day}`)
+    await page.reload()
+    const breakfast = page.getByRole('region', { name: 'Snídaně' })
+    await expect(breakfast.getByRole('button', { name: /Testovací granola/ })).toContainText('45,5 g')
+    await expect(breakfast.getByRole('button', { name: /Testovací kefír/ })).toContainText('200 ml')
+  })
+
+  test('repeats a meal from the previous day without showing saved templates', async ({ page }) => {
+    const user = await readyUser('saved-meal-e2e')
+    const sourceDay = '2026-01-21'
+    const targetDay = '2026-01-22'
+    const foodPhoto = 'https://images.openfoodfacts.org/images/products/test-previous-meal.png'
+    await page.route(foodPhoto, (request) => request.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKZ0AAAAASUVORK5CYII=', 'base64'),
+    }))
+    const { data: foods, error: foodError } = await user.client.from('foods').insert([
+      { name: 'Testovací kaše', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 150 }, image_url: foodPhoto },
+      { name: 'Testovací jablko', kind: 'food', base_unit: 'g', nutrients: { 'energy-kcal': 45 } },
+    ]).select('id')
+    expect(foodError).toBeNull()
+    const entryIds: number[] = []
+    for (const food of foods!) {
+      const { data: entries, error } = await user.client.rpc('log_food', { p_food_id: food.id, p_meal: 'breakfast', p_quantity: 80, p_days: [sourceDay] })
+      expect(error).toBeNull()
+      entryIds.push(entries![0]!.id)
+    }
+    const { error: saveError } = await user.client.rpc('save_diary_meal', {
+      p_name: 'Moje kaše', p_day: sourceDay, p_meal: 'breakfast', p_entry_ids: entryIds.slice(0, 1),
+      p_client_request_id: crypto.randomUUID(),
+    })
+    expect(saveError).toBeNull()
+
+    await login(page, user, `/denik?den=${sourceDay}`)
+    await page.getByRole('region', { name: 'Snídaně' }).getByRole('button', { name: 'Přidat jídlo: Snídaně' }).click()
+    await expect(page.getByRole('button', { name: 'Vytvořit vlastní potravinu' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Moje jídla' }).click()
+    await expect(page.getByRole('link', { name: 'Nové jídlo' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Vlastní jídla a nápoje' }).getByRole('link', { name: 'Testovací jablko', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Uložená jídla' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Zapsat Moje kaše' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Uložit jídlo z deníku' })).toHaveCount(0)
+
+    await page.goto(`/zapis/jidlo?den=${targetDay}&cast=breakfast`)
+    await page.getByRole('link', { name: 'Moje jídla' }).click()
+    const library = page.getByRole('navigation', { name: 'Moje jídla a recepty' })
+    const previous = page.getByRole('region', { name: 'Zopakovat jídlo z předchozího dne' })
+    await previous.getByRole('button', { name: 'Oběd' }).click()
+    await expect(previous.getByText('Žádný záznam · Oběd')).toBeVisible()
+    await library.getByRole('link', { name: 'Moje recepty' }).click()
+    await expect(page).toHaveURL(`/zapis/recepty?den=${targetDay}&cast=lunch`)
+    await expect(library.getByRole('link', { name: 'Moje recepty' })).toHaveAttribute('aria-current', 'page')
+    await library.getByRole('link', { name: 'Moje jídla' }).click()
+    await expect(previous.getByRole('button', { name: 'Oběd' })).toHaveAttribute('aria-pressed', 'true')
+    await previous.getByRole('button', { name: 'Snídaně' }).click()
+    const foodImage = previous.getByRole('listitem').filter({ hasText: 'Testovací kaše' }).locator('img')
+    await expect(foodImage).toHaveAttribute('src', foodPhoto)
+    await expect.poll(() => foodImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(previous.getByRole('listitem').filter({ hasText: 'Testovací jablko' }).locator('img')).toHaveClass(/food-image--placeholder/)
+    await previous.getByRole('button', { name: 'Zkopírovat do deníku' }).click()
+    await expect(page).toHaveURL(`/denik?den=${targetDay}`)
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Snídaně' }).getByText('2 položky')).toBeVisible()
+  })
+
+  test('creates, edits and logs custom food from My Meals', async ({ page }) => {
+    const user = await readyUser('my-food-e2e')
+    const day = '2026-01-22'
+    const foodName = 'Moje domácí granola s oříšky'
+    const editedName = 'Moje domácí granola s mandlemi'
+    const mealsUrl = `/zapis/moje-jidla?den=${day}&cast=lunch`
+    await login(page, user, `/zapis/jidlo?den=${day}&cast=lunch`)
+    await page.getByRole('searchbox', { name: 'Hledat jídlo nebo pití' }).fill(foodName)
+    await page.getByRole('link', { name: 'Otevřít Moje jídla' }).click()
+    await page.getByRole('link', { name: 'Nové jídlo' }).click()
+    const name = page.getByRole('textbox', { name: 'Název', exact: true })
+    await expect(name).toHaveValue(foodName)
+    await page.getByText('Další živiny (nepovinné)').click()
+    await expect(page.getByRole('searchbox', { name: 'Hledat živinu' })).toBeVisible()
+    await page.getByText('Další živiny (nepovinné)').click()
+    await page.getByRole('textbox', { name: 'Energie' }).fill('420')
+    await page.getByRole('button', { name: 'Uložit jídlo' }).click()
+    await expect(page).toHaveURL(mealsUrl)
+
+    const ownFoods = page.getByRole('region', { name: 'Vlastní jídla a nápoje' })
+    await page.reload()
+    await ownFoods.getByRole('link', { name: `Upravit ${foodName}` }).click()
+    await name.fill(editedName)
+    await page.getByRole('button', { name: 'Uložit změny' }).click()
+    await expect(page).toHaveURL(mealsUrl)
+    const item = ownFoods.getByRole('link', { name: editedName, exact: true })
+    await item.click()
+    await page.getByRole('link', { name: 'Moje jídla' }).click()
+    await expect(page).toHaveURL(mealsUrl)
+    await item.click()
+    await page.getByRole('button', { name: 'Přidat do deníku' }).click()
+    await expect(page).toHaveURL(`/denik?den=${day}`)
+    await expect(page.getByRole('region', { name: 'Oběd' }).getByRole('button', { name: new RegExp(editedName) })).toContainText('420 kcal')
+  })
+
   test('logs a catalogue food and a drink that counts as water', async ({ page }) => {
     const [food] = await sql<{ name: string }>(
       `select name from public.foods where source = 'off' and kind = 'food' and retired_at is null and char_length(name) between 6 and 40 order by id limit 1`,

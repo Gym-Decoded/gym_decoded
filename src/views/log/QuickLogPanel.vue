@@ -39,11 +39,12 @@ function go(path: string, extra: Record<string, string | undefined> = {}) {
       @next-day="emit('update:day', addDays(day, 1))"
       @today="emit('update:day', today())"
       @log-food="go('/zapis/jidlo')"
+      @open-saved-meals="go('/zapis/moje-jidla')"
+      @log-calories="go('/zapis/kalorie')"
       @scan-barcode="go('/zapis/kod')"
       @voice-log="go('/zapis/ai', { rezim: 'hlas' })"
       @scan-food="go('/zapis/ai', { rezim: 'foto' })"
       @log-weight="go('/zapis/vaha')"
-      @create-food="go('/zapis/vlastni-potravina')"
       @start-workout="router.push('/trenink')"
     />
   </div>

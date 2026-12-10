@@ -1,4 +1,5 @@
-import type { Database } from '../types/database'
+import type { Database, Json } from '../types/database'
+import { parseDecimal } from './format'
 
 export type MealType = Database['public']['Enums']['meal_type']
 
@@ -56,6 +57,30 @@ export const KEY_NUTRIENTS = [
   { code: 'fiber', label: 'Vláknina', unit: 'g', target: 'fiber_g' },
   { code: 'salt', label: 'Sůl', unit: 'g', target: 'salt_g' },
 ] as const
+
+export const QUICK_NUTRIENT_FIELDS = KEY_NUTRIENTS.filter(({ code }) =>
+  ['energy-kcal', 'proteins', 'carbohydrates', 'fat'].includes(code),
+)
+
+export function quickNutritionDraft(nutrients?: Json): Record<string, string> {
+  const values = nutrients && typeof nutrients === 'object' && !Array.isArray(nutrients) ? nutrients : {}
+  return Object.fromEntries(QUICK_NUTRIENT_FIELDS.map(({ code }) => {
+    const value = values[code]
+    return [code, typeof value === 'number' ? String(value).replace('.', ',') : '']
+  }))
+}
+
+export function parseQuickNutrition(draft: Record<string, string>): Record<string, number> | null {
+  const values: Record<string, number> = {}
+  for (const { code } of QUICK_NUTRIENT_FIELDS) {
+    const text = draft[code]?.trim() ?? ''
+    if (!text && code !== 'energy-kcal') continue
+    const value = parseDecimal(text)
+    if (value == null || value < 0) return null
+    values[code] = value
+  }
+  return values
+}
 
 export function macroCalories(grams: Record<'protein_g' | 'carbs_g' | 'fat_g', number>): Record<Macro, number> {
   return {
