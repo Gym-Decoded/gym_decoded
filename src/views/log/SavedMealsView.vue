@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppButton from '../../components/app/AppButton.vue'
-import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppIcon from '../../components/base/AppIcon.vue'
-import FoodLibraryNav from '../../components/logging/FoodLibraryNav.vue'
 import LoggingMealPicker from '../../components/logging/LoggingMealPicker.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
@@ -22,8 +20,8 @@ import { useSession } from '../../lib/session'
 const route = useRoute()
 const router = useRouter()
 const { today, userId } = useSession()
-const { day, meal: requestedMeal } = useLoggingContext()
-const meal = ref<MealType | null>(requestedMeal.value)
+const { day } = useLoggingContext()
+const meal = defineModel<MealType | null>('meal', { required: true })
 const previousDay = computed(() => addDays(day.value, -1))
 const foods = useLoader(() => listMyFoods(userId.value!))
 const ownFoods = computed(() => (foods.data.value ?? []).map((food) => ({
@@ -49,7 +47,6 @@ function previousEntryPhoto(entry: DiaryEntryItem) {
   return entry.food_id == null ? previousRecipePhotos.data.value?.get(entry.id) : previousFoodImages.data.value?.get(entry.food_id)
 }
 
-watch(requestedMeal, (value) => { meal.value = value })
 watch(previousDay, previous.reload, { immediate: true })
 watch(previousEntries, () => {
   void previousFoodImages.reload()
@@ -74,12 +71,7 @@ async function copyToDiary() {
 </script>
 
 <template>
-  <div class="meals-page stack">
-    <PageHeader title="Moje jídla" :back="diaryRoute(day, today())" back-label="Deník">
-      <p class="muted text-body-sm">{{ day === today() ? 'Dnes' : formatDate(day) }}</p>
-    </PageHeader>
-
-    <FoodLibraryNav :day="day" :meal="meal" />
+  <div class="stack">
     <AppButton block :to="newFoodRoute"><AppIcon name="plus-16" /> Nové jídlo</AppButton>
 
     <div class="meals-sections">
@@ -142,10 +134,6 @@ async function copyToDiary() {
 <style scoped>
 .meals-page {
   container-type: inline-size;
-}
-
-.meals-page > :deep(.page-header) {
-  margin-bottom: 0;
 }
 
 .meals-sections {

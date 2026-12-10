@@ -37,8 +37,10 @@ const HINT_MESSAGES: Record<string, string> = {
   previous_diary_meal_empty: 'V této části předchozího dne už nejsou žádné položky ke kopírování.',
   unsupported_url: 'Vlož HTTPS odkaz na konkrétní recept z podporovaného webu.',
   page_unavailable: 'Stránku se nepodařilo načíst. Zkontroluj odkaz a zkus to znovu.',
+  page_blocked: 'Prohlížeč stránku přímo nenačetl. Recept můžeš načíst z uloženého souboru HTML.',
   page_too_large: 'Stránka je pro načtení příliš velká.',
   recipe_missing: 'Na této stránce se nepodařilo najít název a seznam surovin.',
+  recipe_too_many_ingredients: 'Recept obsahuje víc než 50 surovin.',
 }
 
 export function isNetworkError(error: unknown): boolean {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
@@ -10,14 +10,16 @@ import AppIcon from '../../components/base/AppIcon.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import FoodImageCredit from '../../components/nutrition/FoodImageCredit.vue'
 import { getFoodImages, searchFoods } from '../../lib/api/diary'
-import { deleteRecipe, getRecipe, importRecipe, saveRecipe, type RecipeFood } from '../../lib/api/recipes'
+import { deleteRecipe, getRecipe, saveRecipe, type RecipeFood } from '../../lib/api/recipes'
 import { num } from '../../lib/format'
 import { logRoute, useLoggingContext } from '../../lib/logging-route'
 import { useAction, useLoader, useMutation } from '../../lib/mutation'
 import { showNotification } from '../../lib/notifications'
 import { QUICK_NUTRIENT_FIELDS } from '../../lib/nutrition'
+import { matchRecipeIngredients } from '../../lib/recipe-ingredient-matching'
+import { fetchRecipePage, parseRecipePage, readRecipeFile, recipePageUrl } from '../../lib/recipe-page'
 import { prepareRecipePhoto } from '../../lib/recipe-photo'
-import { importedIngredient, MAX_RECIPE_INGREDIENTS, numericNutrients, recipeAmount, recipeNutrients, type RecipeIngredient } from '../../lib/recipes'
+import { MAX_RECIPE_INGREDIENTS, numericNutrients, recipeAmount, recipeNutrients, type ImportedRecipe, type RecipeIngredient } from '../../lib/recipes'
 import { useSession } from '../../lib/session'
 
 interface DraftIngredient {
@@ -26,6 +28,7 @@ interface DraftIngredient {
   quantity: string
   sourceText?: string
   sourceUnit?: 'g' | 'ml'
+  sourceQuantity?: string
   query?: string
 }
 
@@ -160,7 +163,7 @@ function selectFood(food: RecipeFood) {
   const row = activeIngredient.value
   if (row) {
     const unit = row.food?.base_unit ?? row.sourceUnit
-    if (unit && unit !== food.base_unit) row.quantity = ''
+    if (unit && unit !== food.base_unit) row.quantity = row.sourceUnit === food.base_unit ? row.sourceQuantity ?? '' : ''
     row.food = snapshot
   } else if (draft.value.length < MAX_RECIPE_INGREDIENTS) {
     draft.value.push({ key: ++nextKey, food: snapshot, quantity: '100' })
@@ -174,20 +177,93 @@ function removeIngredient(key: number) {
 }
 
 const url = ref('')
-const importer = useAction(async () => {
-  const page = await importRecipe(url.value.trim())
-  if (!showImport.value) return
+const recipeHtml = ref('')
+const recipeFile = useTemplateRef<HTMLInputElement>('recipeFile')
+const pastedIngredients = ref('')
+const pastedLines = computed(() => pastedIngredients.value.split(/\r?\n/)
+  .map((line) => line.trim().replace(/^(?:[•●▪]\s*|[-*]\s+)/u, '').trim().slice(0, 300))
+  .filter(Boolean))
+const pasteLimit = computed(() => MAX_RECIPE_INGREDIENTS - draft.value.length)
+const recipeLink = computed(() => recipePageUrl(url.value)?.href)
+let importRequest: AbortController | undefined
+watch([id, showImport], () => importRequest?.abort())
+onScopeDispose(() => importRequest?.abort())
+
+function importedRow({ food, query, quantity, sourceText, unit }: Awaited<ReturnType<typeof matchRecipeIngredients>>[number]): DraftIngredient {
+  return {
+    key: ++nextKey,
+    food: food && { ...food, nutrients: numericNutrients(food.nutrients) },
+    quantity: food && food.base_unit !== unit ? '' : quantity,
+    query, sourceText, sourceUnit: unit, sourceQuantity: quantity,
+  }
+}
+
+const paster = useAction(async (lines: string[]) => {
+  const request = importRequest = new AbortController()
+  const matched = await matchRecipeIngredients(lines, request.signal)
+  if (request.signal.aborted) return
+  if (!draft.value.length && recipeLink.value) sourceUrl.value = recipeLink.value
+  draft.value.push(...matched.map(importedRow))
+  pastedIngredients.value = ''
+  importer.error.value = null
+  cancelSelection()
+}, 'Suroviny ze seznamu se nepodařilo přidat.')
+
+function addPastedIngredients() {
+  if (busy.value || !pastedLines.value.length || pastedLines.value.length > pasteLimit.value) return
+  void paster.run(pastedLines.value)
+}
+
+async function fillImportedRecipe(page: ImportedRecipe, signal: AbortSignal) {
+  if (signal.aborted) return
+  const matched = await matchRecipeIngredients(page.ingredients, signal)
+  if (signal.aborted) return
   name.value = page.name
   servings.value = page.servings === null ? '' : String(page.servings)
   sourceUrl.value = page.sourceUrl
-  instructions.value = ''
-  draft.value = page.ingredients.map((sourceText) => {
-    const ingredient = importedIngredient(sourceText)
-    return { key: ++nextKey, food: null, quantity: ingredient.quantity, sourceText, sourceUnit: ingredient.unit, query: ingredient.query }
-  })
+  instructions.value = page.instructions
+  draft.value = matched.map(importedRow)
+  recipeHtml.value = ''
+  pastedIngredients.value = ''
   cancelSelection()
-}, 'Import receptu se nepodařil. Zkus to znovu nebo přidej suroviny ručně.')
+}
 
+const importer = useAction(async () => {
+  const { signal } = importRequest = new AbortController()
+  await fillImportedRecipe(await fetchRecipePage(url.value, signal), signal)
+  htmlImporter.error.value = null
+}, 'Import receptu se nepodařil. Zkus vložit nebo nahrát jeho HTML.')
+
+const htmlImporter = useAction(async (input: string | File) => {
+  const { signal } = importRequest = new AbortController()
+  const page = typeof input === 'string' ? parseRecipePage(input) : await readRecipeFile(input)
+  await fillImportedRecipe(page, signal)
+  importer.error.value = null
+}, 'Recept se z HTML nepodařilo načíst.')
+
+function importRecipeFile(event: Event) {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file && !busy.value) void htmlImporter.run(file)
+}
+
+function importPastedLink(event: ClipboardEvent) {
+  if (busy.value || draft.value.length) return
+  const link = event.clipboardData?.getData('text/plain').trim()
+  if (!link || !recipePageUrl(link)) return
+  event.preventDefault()
+  url.value = link
+  void importer.run()
+}
+
+function ingredientIssue(row: DraftIngredient) {
+  if (!row.sourceText) return ''
+  if (!row.food) return 'Přiřaď potravinu z katalogu.'
+  return recipeAmount(row.quantity, 100000) === null ? `Doplň množství v ${row.food.base_unit}.` : ''
+}
+
+const needsReview = computed(() => draft.value.some(ingredientIssue))
 const servingCount = computed(() => {
   const value = Number(servings.value)
   return /^\d+$/.test(servings.value.trim()) && value >= 1 && value <= 1000 ? value : null
@@ -207,10 +283,12 @@ const remover = useAction(async () => {
   showNotification({ tone: 'success', title: 'Recept smazán' })
   await router.push(back.value)
 }, 'Recept se nepodařilo smazat.')
-const busy = computed(() => writer.state.value === 'pending' || remover.busy.value || importer.busy.value || preparingPhoto.value)
+const busy = computed(() => writer.state.value === 'pending' || remover.busy.value || importer.busy.value ||
+  htmlImporter.busy.value || paster.busy.value || preparingPhoto.value)
+const instructionError = computed(() => instructions.value.trim().length > 2000 ? 'Zkrať postup na nejvýše 2 000 znaků.' : undefined)
 
 async function save() {
-  if (busy.value || !ready.value || !name.value.trim()) return
+  if (busy.value || !ready.value || !name.value.trim() || instructionError.value) return
   const owner = userId.value
   const saved = await writer.run(id.value, {
     name: name.value.trim(), servings: servingCount.value!, ingredients: ingredients.value,
@@ -230,10 +308,37 @@ async function save() {
     <section v-if="showImport" class="card stack-sm" aria-labelledby="recipe-import-title">
       <h2 id="recipe-import-title" class="text-body-md-semibold">Import z odkazu</h2>
       <form class="stack-sm" @submit.prevent="importer.run()">
-        <AppField v-model="url" label="Odkaz na recept" type="url" :maxlength="2048" required :disabled="busy"
-          hint="Podporované weby jsou Toprecepty.cz, Apetit Online, Allrecipes a Good Food." />
+        <AppField v-model="url" label="Odkaz na recept" inputmode="url" :maxlength="2048" required :disabled="busy" @paste="importPastedLink" />
         <p v-if="importer.error.value" class="notice notice--error text-body-sm" role="alert">{{ importer.error.value }}</p>
-        <AppButton block type="submit" variant="secondary" :busy="importer.busy.value" :disabled="busy || !url.trim()">Načíst suroviny</AppButton>
+        <AppButton block type="submit" variant="secondary" :busy="importer.busy.value" :disabled="busy || !url.trim()">Načíst recept</AppButton>
+      </form>
+      <details class="stack-sm" :open="Boolean(importer.error.value)">
+        <summary class="text-body-sm-semibold">Vložit nebo nahrát HTML</summary>
+        <div class="stack-sm">
+          <p v-if="recipeLink" class="text-body-sm"><a :href="recipeLink" target="_blank" rel="noopener noreferrer">Otevřít recept na webu ↗</a></p>
+          <p class="text-body-sm">V otevřeném receptu stiskni Ctrl+S (na Macu ⌘+S) a ulož stránku jako HTML. Pak vyber uložený soubor.</p>
+          <input ref="recipeFile" type="file" accept=".html,.htm,.txt,text/html,text/plain" hidden :disabled="busy" @change="importRecipeFile" />
+          <AppButton block variant="secondary" :disabled="busy" :busy="htmlImporter.busy.value && !recipeHtml.trim()" @click="recipeFile?.click()">
+            Nahrát soubor s HTML
+          </AppButton>
+        </div>
+        <form class="stack-sm" @submit.prevent="htmlImporter.run(recipeHtml)">
+          <AppField v-model="recipeHtml" label="HTML receptu" multiline :disabled="busy"
+            hint="Sem můžeš vložit zkopírovaný zdrojový kód." />
+          <AppButton v-if="recipeHtml.trim()" block type="submit" variant="secondary" :busy="htmlImporter.busy.value" :disabled="busy">
+            Načíst vložené HTML
+          </AppButton>
+        </form>
+        <p v-if="htmlImporter.error.value" class="notice notice--error text-body-sm" role="alert">{{ htmlImporter.error.value }}</p>
+      </details>
+      <form v-if="importer.error.value && pasteLimit > 0" class="stack-sm" @submit.prevent="addPastedIngredients">
+        <AppField v-model="pastedIngredients" label="Zkopírované suroviny" multiline :disabled="busy"
+          hint="Vlož každou surovinu na samostatný řádek."
+          :error="pastedLines.length > pasteLimit ? `Můžeš přidat nejvýše ${pasteLimit} dalších surovin.` : undefined" />
+        <p v-if="paster.error.value" class="notice notice--error text-body-sm" role="alert">{{ paster.error.value }}</p>
+        <AppButton block type="submit" variant="secondary" :busy="paster.busy.value" :disabled="busy || !pastedLines.length || pastedLines.length > pasteLimit">
+          Přidat suroviny ze seznamu
+        </AppButton>
       </form>
     </section>
 
@@ -266,7 +371,7 @@ async function save() {
 
         <section class="card recipe-section" aria-labelledby="recipe-ingredients-title">
           <h2 id="recipe-ingredients-title" class="text-body-lg-semibold">Suroviny</h2>
-          <p v-if="draft.some((row) => !row.food)" class="muted text-body-sm">Přiřaď potraviny z katalogu a zkontroluj množství v g nebo ml.</p>
+          <p v-if="needsReview" class="muted text-body-sm" role="status">Doplň suroviny označené vykřičníkem.</p>
           <TransitionGroup tag="ul" role="list" name="recipe-ingredient" class="list-reset ingredient-list" :class="{ 'ingredient-list--empty': !draft.length }">
             <li v-for="(row, index) in draft" :key="row.key" class="ingredient">
               <div class="ingredient-summary">
@@ -274,11 +379,14 @@ async function save() {
                 <div class="ingredient-name">
                   <span class="text-body-sm-semibold">{{ row.food?.name ?? row.sourceText }}</span>
                   <p v-if="row.food && row.sourceText" class="muted text-body-xs">{{ row.sourceText }}</p>
+                  <p v-if="ingredientIssue(row)" class="ingredient-issue text-body-xs">
+                    <span class="ingredient-warning" aria-hidden="true">!</span> {{ ingredientIssue(row) }}
+                  </p>
                 </div>
               </div>
               <AppField v-if="row.food" v-model="row.quantity" class="ingredient-quantity" :label="`Množství (${row.food.base_unit}) – ${index + 1}`"
                 inputmode="decimal" :suffix="row.food.base_unit" :disabled="busy" required
-                :error="recipeAmount(row.quantity, 100000) === null ? 'Zadej kladné množství (nejvýše dvě desetinná místa).' : undefined" />
+                :error="(row.quantity || !row.sourceText) && recipeAmount(row.quantity, 100000) === null ? 'Zadej kladné množství (nejvýše dvě desetinná místa).' : undefined" />
               <div class="ingredient-actions">
                 <AppButton variant="text" :disabled="busy" :aria-label="`${row.food ? 'Změnit' : 'Přiřadit'} surovinu ${index + 1}`" @click="chooseIngredient(row)">
                   {{ row.food ? 'Změnit' : 'Přiřadit potravinu' }}
@@ -327,12 +435,13 @@ async function save() {
         </section>
 
         <div class="card recipe-section">
-          <AppField v-model="instructions" label="Postup (volitelně)" placeholder="Jak se recept připravuje?" multiline :maxlength="2000" :disabled="busy" />
+          <AppField v-model="instructions" label="Postup (volitelně)" placeholder="Jak se recept připravuje?" multiline :maxlength="2000" :disabled="busy"
+            :error="instructionError" />
         </div>
 
         <div class="stack-sm">
           <p v-if="writer.error.value" class="notice notice--error text-body-sm" role="alert">{{ writer.error.value }}</p>
-          <AppButton block type="submit" :disabled="busy || !ready || !name.trim()" :busy="writer.state.value === 'pending'">Uložit recept</AppButton>
+          <AppButton block type="submit" :disabled="busy || !ready || !name.trim() || Boolean(instructionError)" :busy="writer.state.value === 'pending'">Uložit recept</AppButton>
           <AppButton v-if="id" variant="text" class="recipe-delete" :disabled="busy" @click="confirmDelete = true">Smazat recept</AppButton>
         </div>
       </form>
@@ -457,6 +566,25 @@ async function save() {
 
 .ingredient-summary > .ingredient-name {
   flex: 1;
+}
+
+.ingredient-issue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-state-danger-strong);
+}
+
+.ingredient-warning {
+  display: grid;
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .ingredient-actions {

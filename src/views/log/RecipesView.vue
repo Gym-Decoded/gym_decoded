@@ -4,14 +4,12 @@ import { useRouter } from 'vue-router'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppField from '../../components/app/AppField.vue'
-import PageHeader from '../../components/app/PageHeader.vue'
 import PageState from '../../components/app/PageState.vue'
 import AppIcon from '../../components/base/AppIcon.vue'
-import FoodLibraryNav from '../../components/logging/FoodLibraryNav.vue'
 import LoggingMealPicker from '../../components/logging/LoggingMealPicker.vue'
 import FoodImage from '../../components/nutrition/FoodImage.vue'
 import { listRecipes, logRecipe, RECIPE_PAGE } from '../../lib/api/recipes'
-import { formatDate, isIsoDate } from '../../lib/dates'
+import { isIsoDate } from '../../lib/dates'
 import { num } from '../../lib/format'
 import { diaryRoute, logRoute, useLoggingContext } from '../../lib/logging-route'
 import { useLoader, useMutation } from '../../lib/mutation'
@@ -60,11 +58,6 @@ async function submit() {
 
 <template>
   <div class="recipes-page stack">
-    <PageHeader title="Moje recepty" :back="diaryRoute(day, today())" back-label="Deník">
-      <p class="muted text-body-sm">{{ day === today() ? 'Dnes' : formatDate(day) }}</p>
-    </PageHeader>
-
-    <FoodLibraryNav :day="day" :meal="requestedMeal" />
     <div class="stack-sm">
       <AppButton block :to="logRoute('/zapis/recepty/novy', day, requestedMeal)"><AppIcon name="plus-16" /> Nový recept</AppButton>
       <AppButton block variant="secondary" :to="logRoute('/zapis/recepty/novy', day, requestedMeal, { import: '1' })">Importovat z odkazu</AppButton>
@@ -119,10 +112,6 @@ async function submit() {
 <style scoped>
 .recipes-page {
   container-type: inline-size;
-}
-
-.recipes-page > :deep(.page-header) {
-  margin-bottom: 0;
 }
 
 .recipe-list {

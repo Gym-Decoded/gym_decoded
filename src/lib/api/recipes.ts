@@ -1,9 +1,8 @@
-import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase, type Client } from '../../utils/supabase'
 import type { Tables } from '../../types/database'
 import { unwrap } from '../errors'
 import type { MealType } from '../nutrition'
-import type { ImportedRecipe, RecipeIngredient } from '../recipes'
+import type { RecipeIngredient } from '../recipes'
 import { insertOnce } from './writes'
 
 export type RecipeFood = Pick<Tables<'foods'>, 'id' | 'name' | 'brand' | 'base_unit' | 'nutrients' | 'image_url'>
@@ -47,19 +46,8 @@ export function createRecipesApi(client: Client) {
     }))
   }
 
-  async function importRecipe(url: string): Promise<ImportedRecipe> {
-    const result = await client.functions.invoke<ImportedRecipe>('import-recipe', { body: { url } })
-    if (result.error instanceof FunctionsHttpError) {
-      const body = await result.error.context.json().catch(() => null)
-      const hint = typeof body?.error === 'string' ? body.error : undefined
-      throw { hint, status: result.error.context.status }
-    }
-    if (result.error || !result.data) throw result.error ?? new Error('Empty recipe import')
-    return result.data
-  }
-
-  return { listRecipes, getRecipe, saveRecipe, deleteRecipe, logRecipe, importRecipe }
+  return { listRecipes, getRecipe, saveRecipe, deleteRecipe, logRecipe }
 }
 
 export const RECIPE_PAGE = 24
-export const { listRecipes, getRecipe, saveRecipe, deleteRecipe, logRecipe, importRecipe } = createRecipesApi(supabase)
+export const { listRecipes, getRecipe, saveRecipe, deleteRecipe, logRecipe } = createRecipesApi(supabase)
