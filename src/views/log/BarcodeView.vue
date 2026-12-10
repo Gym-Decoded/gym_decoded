@@ -135,8 +135,8 @@ onBeforeUnmount(() => lookupRequest?.abort())
     <div class="row">
       <AppButton :variant="camera === 'off' && !matches.length ? 'primary' : 'secondary'" :to="searchPath">Hledat podle názvu</AppButton>
       <AppButton v-if="camera === 'off' && !lookupBusy" variant="secondary" @click="startCamera">Skenovat znovu</AppButton>
-      <AppButton v-if="scannedCode && !lookupBusy && !lookupError && !matches.length" variant="text" :to="logRoute('/zapis/vlastni-potravina', day, meal, { kod: scannedCode })">
-        Vytvořit vlastní potravinu
+      <AppButton v-if="scannedCode && !lookupBusy && !lookupError && !matches.length" variant="text" :to="logRoute('/zapis/moje-jidla', day, meal, { kod: scannedCode })">
+        Otevřít Moje jídla
       </AppButton>
     </div>
 

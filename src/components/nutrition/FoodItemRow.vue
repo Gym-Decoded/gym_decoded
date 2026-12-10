@@ -89,7 +89,7 @@ function onPointerUp(event: PointerEvent) {
       <FoodImage :src="imageUrl" :size="40" />
       <span class="food-item-row__details">
         <span class="food-item-row__name text-body-sm-semibold">{{ foodName }}</span>
-        <span class="food-item-row__portion text-body-xs">{{ portion }}</span>
+        <span v-if="portion" class="food-item-row__portion text-body-xs">{{ portion }}</span>
       </span>
       <span class="food-item-row__kcal text-body-sm-semibold">{{ kcal }} kcal</span>
     </button>

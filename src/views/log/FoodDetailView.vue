@@ -27,6 +27,7 @@ const scannedCode = computed(() => typeof route.query.kod === 'string' && /^\d{6
 const context = useLoggingContext()
 const day = ref(context.day.value)
 const meal = ref<MealType | null>(context.meal.value)
+const fromMyMeals = computed(() => route.query.odkud === 'moje-jidla')
 const extraDays = ref(0)
 
 const food = useLoader(() => getFood(foodId.value))
@@ -153,7 +154,8 @@ const commonsPhoto = computed(() => {
   <div class="stack">
     <PageState :loading="food.loading.value" :error="food.error.value" :empty="!food.loading.value && !food.error.value && !food.data.value" empty-title="Potravina nebyla nalezena" @retry="food.reload">
       <template v-if="food.data.value">
-        <PageHeader :title="food.data.value.name" :back="logRoute('/zapis/jidlo', day, meal)" back-label="Hledání">
+        <PageHeader :title="food.data.value.name" :back="logRoute(fromMyMeals ? '/zapis/moje-jidla' : '/zapis/jidlo', day, meal)"
+          :back-label="fromMyMeals ? 'Moje jídla' : 'Hledání'">
           <template #leading>
             <FoodImage :src="food.data.value.image_url" :alt="`Fotografie: ${food.data.value.name}`" :size="88" />
           </template>

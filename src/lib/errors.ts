@@ -33,6 +33,14 @@ const HINT_MESSAGES: Record<string, string> = {
   unavailable: 'Některé zboží už není dostupné. Uprav prosím košík.',
   reauthenticate: 'Pro tuto akci se prosím znovu přihlas heslem.',
   storage_not_empty: 'Nepodařilo se smazat všechny soubory účtu. Zkus to prosím znovu.',
+  saved_meal_entries_unavailable: 'Některé z vybraných potravin už nejsou dostupné. Zkus načíst deník znovu.',
+  previous_diary_meal_empty: 'V této části předchozího dne už nejsou žádné položky ke kopírování.',
+  unsupported_url: 'Vlož HTTPS odkaz na konkrétní recept z podporovaného webu.',
+  page_unavailable: 'Stránku se nepodařilo načíst. Zkontroluj odkaz a zkus to znovu.',
+  page_blocked: 'Prohlížeč stránku přímo nenačetl. Recept můžeš načíst z uloženého souboru HTML.',
+  page_too_large: 'Stránka je pro načtení příliš velká.',
+  recipe_missing: 'Na této stránce se nepodařilo najít název a seznam surovin.',
+  recipe_too_many_ingredients: 'Recept obsahuje víc než 50 surovin.',
 }
 
 export function isNetworkError(error: unknown): boolean {
@@ -58,6 +66,9 @@ export function errorMessage(error: unknown, fallback = 'Něco se nepovedlo. Zku
   if (e.status === 429 || e.code === 'PT429') return 'Příliš mnoho požadavků. Zkus to za chvíli.'
   if (e.code === '42501' || e.status === 401 || e.status === 403) return 'K této akci nemáš oprávnění nebo vypršelo přihlášení.'
   if (e.code === '23505') return 'Tento záznam už existuje.'
+  if (e.code === '22P02' && message === 'invalid input value for enum log_source: "quick_add"') {
+    return 'Rychlý zápis zatím není na tomto serveru dostupný.'
+  }
   if (e.code === '23514' || e.code === '22023' || e.code === '22P02' || e.code === '22003') return 'Zadané hodnoty nejsou platné.'
   if (e.code === 'P0002' || e.code === 'PGRST116') return 'Záznam nebyl nalezen.'
   if (e.code === '57014') return 'Server odpovídá pomalu. Zkus to prosím znovu.'

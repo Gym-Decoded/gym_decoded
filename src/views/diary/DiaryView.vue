@@ -24,6 +24,7 @@ import { useLoader, useMutation } from '../../lib/mutation'
 import { dismissNotification, showNotification } from '../../lib/notifications'
 import { addDays, endOfMonth, isIsoDate, relativeDayLabel, startOfMonth, startOfWeek, weekdayShort, formatLongDate } from '../../lib/dates'
 import { duration, num, nutrientAmount } from '../../lib/format'
+import { recipePortions } from '../../lib/recipes'
 import { KEY_NUTRIENTS, MACROS, MEALS, type MealType } from '../../lib/nutrition'
 import { logRoute } from '../../lib/logging-route'
 import {
@@ -31,8 +32,10 @@ import {
   getDiaryDay,
   getFoodImages,
   getNutrients,
+  getRecipeEntryPhotos,
   logWater,
   type DiaryGroupItem,
+  type DiaryEntryItem,
   type DiaryItem,
   type LogWaterInput,
 } from '../../lib/api/diary'
@@ -127,17 +130,24 @@ function itemKey(item: DiaryItem) {
 }
 
 const allItems = computed<DiaryItem[]>(() => MEALS.flatMap((m) => diary.data.value?.meals[m]?.items ?? []))
-const foodImages = useLoader(() =>
-  getFoodImages(allItems.value.flatMap((item) => item.type === 'entry' ? [item.food_id] : item.entries.map((entry) => entry.food_id))),
-)
-watch(allItems, () => void foodImages.reload())
+const diaryEntries = computed(() => allItems.value.flatMap((item) => item.type === 'entry' ? [item] : item.entries))
+const foodImages = useLoader(() => getFoodImages(diaryEntries.value.map((entry) => entry.food_id)))
+const recipePhotos = useLoader(() => diary.data.value && diaryEntries.value.some((entry) => entry.source === 'recipe')
+  ? getRecipeEntryPhotos(diary.data.value.day)
+  : Promise.resolve(null))
+watch(diaryEntries, () => {
+  void foodImages.reload()
+  void recipePhotos.reload()
+})
 
-function foodImage(foodId: number | null) {
-  return foodId == null ? null : foodImages.data.value?.get(foodId)
+function entryPhoto(entry: DiaryEntryItem) {
+  return entry.food_id == null ? recipePhotos.data.value?.get(entry.id) : foodImages.data.value?.get(entry.food_id)
 }
 
 function describe(item: DiaryItem): string {
   if (item.type === 'group') return `${item.entries.length} ${item.entries.length === 1 ? 'položka' : item.entries.length < 5 ? 'položky' : 'položek'}`
+  if (item.source === 'quick_add') return item.complete ? '' : 'Neúplné údaje'
+  if (item.source === 'recipe') return `${recipePortions(item.servings)}${item.complete ? '' : ' · neúplné údaje'}`
   const amount = `${num(item.amount)} ${item.base_unit}`
   const portion = item.portion_label ? `${item.servings !== 1 ? `${num(item.servings)} × ` : ''}${item.portion_label} · ${amount}` : amount
   return item.complete ? portion : `${portion} · neúplné údaje`
@@ -151,7 +161,7 @@ function mealItems(meal: MealType): MealItem[] {
     .map((item) => ({
       id: itemKey(item),
       name: item.name,
-      imageUrl: item.type === 'entry' ? foodImage(item.food_id) : null,
+      imageUrl: item.type === 'entry' ? entryPhoto(item) : null,
       portion: describe(item),
       kcal: Math.round(item.energy_kcal),
       detailTo: item.type === 'entry' && item.food_id != null ? logRoute(`/zapis/potravina/${item.food_id}`, data.day, meal, {
@@ -426,10 +436,10 @@ function openActivity(item: ActivityItem) {
       <ul v-if="groupDialog" class="list-reset">
         <li v-for="e in groupDialog.entries" :key="e.id" class="list-row">
           <RouterLink :to="`/zapis/zaznam/${e.id}`" class="diary__group-food">
-            <FoodImage :src="foodImage(e.food_id)" :size="40" />
+            <FoodImage :src="entryPhoto(e)" :size="40" />
             <span>{{ e.name }}</span>
           </RouterLink>
-          <span class="text-body-sm">{{ num(e.amount) }} {{ e.base_unit }} · {{ Math.round(e.energy_kcal) }} kcal</span>
+          <span class="text-body-sm"><template v-if="e.source !== 'quick_add'">{{ e.source === 'recipe' ? recipePortions(e.servings) : `${num(e.amount)} ${e.base_unit}` }} · </template>{{ Math.round(e.energy_kcal) }} kcal</span>
         </li>
       </ul>
     </AppDialog>

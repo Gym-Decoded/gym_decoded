@@ -107,6 +107,12 @@ export interface LogWaterInput {
   quantity: number
 }
 
+export interface BatchFoodInput {
+  foodId: number
+  quantity: number
+  servings: number
+}
+
 // Custom foods (#13)
 export interface CustomFoodInput {
   name: string
@@ -179,12 +185,43 @@ export function createDiaryApi(client: Client) {
     return images
   }
 
+  async function getRecipeEntryPhotos(day: string) {
+    const rows = unwrap(await client.from('food_log_entries').select('id, recipe_photo_data')
+      .eq('logged_on', day).eq('source', 'recipe').not('recipe_photo_data', 'is', null))
+    return new Map(rows.map(({ id, recipe_photo_data }) => [id, recipe_photo_data]))
+  }
+
   async function getNutrients(): Promise<Nutrient[]> {
     return unwrap(await client.from('nutrients').select('*').order('sort'))
   }
 
   async function getFrequentFoods(kind: FoodKind | null) {
     return unwrap(await client.rpc('get_frequent_foods', { p_kind: kind ?? undefined, p_limit: 8 }))
+  }
+
+  async function listSavedMeals() {
+    return unwrap(await client.from('saved_meals')
+      .select('id, name, saved_meal_items(id)')
+      .order('last_logged_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: false }))
+  }
+
+  async function saveDiaryMeal(requestId: string, name: string, day: string, meal: MealType, entryIds: number[]) {
+    return unwrap(await client.rpc('save_diary_meal', {
+      p_name: name, p_day: day, p_meal: meal, p_entry_ids: entryIds, p_client_request_id: requestId,
+    }))
+  }
+
+  async function logSavedMeal(requestId: string, id: number, day: string, meal: MealType) {
+    return unwrap(await client.rpc('log_saved_meal', {
+      p_saved_meal_id: id, p_days: [day], p_meal: meal, p_client_request_id: requestId,
+    }))
+  }
+
+  async function copyPreviousDiaryMeal(requestId: string, day: string, meal: MealType, name: string) {
+    return unwrap(await client.rpc('copy_previous_diary_meal', {
+      p_day: day, p_meal: meal, p_name: name, p_client_request_id: requestId,
+    }))
   }
 
   async function logFood(requestId: string, input: LogFoodInput) {
@@ -200,6 +237,28 @@ export function createDiaryApi(client: Client) {
         p_client_request_id: requestId,
       }),
     )
+  }
+
+  async function logFoodBatch(requestId: string, day: string, meal: MealType, items: BatchFoodInput[]) {
+    return unwrap(await client.rpc('log_food_batch', {
+      p_day: day, p_meal: meal, p_items: items.map(({ foodId, quantity, servings }) => ({ food_id: foodId, quantity, servings })),
+      p_client_request_id: requestId,
+    }))
+  }
+
+  async function logQuickNutrition(requestId: string, day: string, meal: MealType, nutrients: Record<string, number>) {
+    return insertOnce<{ id: number }>(
+      client.from('food_log_entries').insert({
+        logged_on: day, meal, nutrients, name: 'Rychlý zápis', source: 'quick_add', quantity: 1, client_request_id: requestId,
+      }).select('id').single(),
+      () => client.from('food_log_entries').select('id').eq('client_request_id', requestId).eq('logged_on', day).single(),
+    )
+  }
+
+  async function updateQuickNutrition(id: number, day: string, meal: MealType, nutrients: Record<string, number>) {
+    return unwrap(await client.rpc('update_quick_nutrition_entry', {
+      p_entry_id: id, p_day: day, p_meal: meal, p_nutrients: nutrients,
+    }))
   }
 
   async function logWater(requestId: string, input: LogWaterInput) {
@@ -310,9 +369,17 @@ export function createDiaryApi(client: Client) {
     searchFoodsByBarcode,
     getFood,
     getFoodImages,
+    getRecipeEntryPhotos,
     getNutrients,
     getFrequentFoods,
+    listSavedMeals,
+    saveDiaryMeal,
+    logSavedMeal,
+    copyPreviousDiaryMeal,
     logFood,
+    logFoodBatch,
+    logQuickNutrition,
+    updateQuickNutrition,
     logWater,
     getEntry,
     updateEntry,
@@ -341,9 +408,17 @@ export const {
   searchFoodsByBarcode,
   getFood,
   getFoodImages,
+  getRecipeEntryPhotos,
   getNutrients,
   getFrequentFoods,
+  listSavedMeals,
+  saveDiaryMeal,
+  logSavedMeal,
+  copyPreviousDiaryMeal,
   logFood,
+  logFoodBatch,
+  logQuickNutrition,
+  updateQuickNutrition,
   logWater,
   getEntry,
   updateEntry,

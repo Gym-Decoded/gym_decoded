@@ -5,10 +5,13 @@ import { iconUrl } from '../base/icons'
 const props = defineProps<{ src?: string | null; alt?: string; size: number }>()
 const placeholder = iconUrl('burger-inactive')
 const failed = ref<string | null>(null)
-const photo = computed(() =>
-  props.src?.match(/^https:\/\/(?:images\.openfoodfacts\.org\/|(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/)/)
-    && props.src !== failed.value ? props.src : null,
-)
+const photo = computed(() => {
+  const src = props.src
+  if (!src || src === failed.value) return null
+  const catalogPhoto = /^https:\/\/(?:images\.openfoodfacts\.org\/|(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/)/.test(src)
+  const recipePhoto = src.length <= 54639 && /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)
+  return catalogPhoto || recipePhoto ? src : null
+})
 </script>
 
 <template>

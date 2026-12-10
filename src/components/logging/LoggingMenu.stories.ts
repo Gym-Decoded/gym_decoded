@@ -23,7 +23,7 @@ const meta = {
     onVoiceLog: fn(),
     onScanFood: fn(),
     onLogWeight: fn(),
-    onCreateFood: fn(),
+    onOpenSavedMeals: fn(),
     onStartWorkout: fn(),
     'onUpdate:meal': fn(),
   },
@@ -56,7 +56,10 @@ export const Default: Story = {
       await expect(getComputedStyle(iconEl.parentElement as HTMLElement).backgroundColor).toBe(color)
       await expect(getComputedStyle(iconEl).backgroundColor).toBe('rgb(255, 255, 255)')
     }
-    const optionIcons: [string, string, string][] = [['Váha', 'scale', 'rgb(43, 187, 176)']]
+    const optionIcons: [string, string, string][] = [
+      ['Moje jídla', 'star', 'rgb(255, 179, 62)'],
+      ['Váha', 'scale', 'rgb(43, 187, 176)'],
+    ]
     await expect(canvas.queryByRole('button', { name: 'Voda' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'Cvičení' })).toBeNull()
     for (const [name, icon, color] of optionIcons) {
@@ -89,11 +92,13 @@ export const ActionEvents: Story = {
     await expect(args.onVoiceLog).toHaveBeenCalledWith('lunch')
     await userEvent.click(canvas.getByRole('button', { name: 'Skenovat jídlo' }))
     await expect(args.onScanFood).toHaveBeenCalledWith('lunch')
-    await userEvent.click(canvas.getByRole('button', { name: 'Váha' }))
+    const weight = canvas.getByRole('button', { name: 'Váha' })
+    await expect(canvas.queryByRole('button', { name: 'Vytvořit vlastní potravinu' })).toBeNull()
+    await userEvent.click(weight)
     await expect(args.onLogWeight).toHaveBeenCalledOnce()
     await expect(canvas.getByRole('heading', { name: 'Další možnosti' })).toBeVisible()
-    await userEvent.click(canvas.getByRole('button', { name: 'Vytvořit vlastní potravinu' }))
-    await expect(args.onCreateFood).toHaveBeenCalledOnce()
+    await userEvent.click(canvas.getByRole('button', { name: 'Moje jídla' }))
+    await expect(args.onOpenSavedMeals).toHaveBeenCalledOnce()
     await userEvent.click(canvas.getByRole('button', { name: 'Spustit silový trénink' }))
     await expect(args.onStartWorkout).toHaveBeenCalledOnce()
 

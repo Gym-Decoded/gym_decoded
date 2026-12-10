@@ -9,6 +9,7 @@ const props = withDefaults(
     emptyHint?: string
     /** Hint shown once a meal is selected. */
     selectedHint?: string
+    compact?: boolean
   }>(),
   {
     label: 'Část dne *',
@@ -28,9 +29,9 @@ defineExpose({ focus: () => choices.value?.querySelector('button')?.focus() })
 </script>
 
 <template>
-  <div class="logging-meal-picker">
+  <div class="logging-meal-picker" :class="{ 'logging-meal-picker--compact': compact }">
     <p :id="labelId" class="logging-meal-picker__label text-body-sm-semibold">{{ label }}</p>
-    <div ref="choices" class="logging-meal-picker__choices" role="group" :aria-labelledby="labelId" :aria-describedby="hintId">
+    <div ref="choices" class="logging-meal-picker__choices" role="group" :aria-labelledby="labelId" :aria-describedby="hint ? hintId : undefined">
       <button
         v-for="meal in MEALS"
         :key="meal"
@@ -43,7 +44,7 @@ defineExpose({ focus: () => choices.value?.querySelector('button')?.focus() })
         {{ MEAL_LABELS[meal] }}
       </button>
     </div>
-    <p :id="hintId" class="logging-meal-picker__hint text-body-xs" aria-live="polite">{{ hint }}</p>
+    <p v-if="hint" :id="hintId" class="logging-meal-picker__hint text-body-xs" aria-live="polite">{{ hint }}</p>
   </div>
 </template>
 
@@ -85,5 +86,25 @@ defineExpose({ focus: () => choices.value?.querySelector('button')?.focus() })
 
 .logging-meal-picker__hint {
   color: var(--color-neutral-muted);
+}
+
+.logging-meal-picker--compact .logging-meal-picker__choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 3.4rem), 1fr));
+  gap: var(--space-sm);
+}
+
+.logging-meal-picker--compact .logging-meal-picker__choice {
+  min-height: 44px;
+}
+
+.logging-meal-picker--compact .logging-meal-picker__choice:not([aria-pressed='true']) {
+  background: var(--color-neutral-100);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logging-meal-picker--compact .logging-meal-picker__choice {
+    transition: background-color 160ms ease, color 160ms ease;
+  }
 }
 </style>
