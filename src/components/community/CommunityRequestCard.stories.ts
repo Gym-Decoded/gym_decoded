@@ -26,9 +26,10 @@ export const Default: Story = {
     const accept = canvas.getByRole('button', { name: 'Přijmout' })
     const decline = canvas.getByRole('button', { name: 'Odmítnout' })
     await expect(getComputedStyle(accept).backgroundColor).toBe('rgb(1, 103, 238)')
-    await expect(getComputedStyle(decline).backgroundColor).toBe('rgb(248, 249, 252)')
-    await expect(getComputedStyle(decline).color).toBe('rgb(28, 63, 109)')
-    await expect(accept.getBoundingClientRect().width).toBe(decline.getBoundingClientRect().width)
+    await expect(getComputedStyle(decline).backgroundColor).toBe('rgb(237, 240, 247)')
+    await expect(getComputedStyle(decline).color).toBe('rgb(26, 26, 26)')
+    await expect(accept.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    await expect(decline.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
   },
 }
 

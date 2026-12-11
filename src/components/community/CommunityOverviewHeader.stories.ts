@@ -30,16 +30,14 @@ export const Mobile: Story = {
   },
   play: async ({ canvas, userEvent, args }) => {
     const header = canvas.getByRole('banner')
-    await expect(header.getBoundingClientRect().height).toBe(40)
     const heading = canvas.getByRole('heading', { level: 1, name: 'Community' })
-    await expect(getComputedStyle(heading).fontSize).toBe('24px')
-    await expect(getComputedStyle(heading).color).toBe('rgb(28, 63, 109)')
+    await expect(getComputedStyle(heading).color).toBe('rgb(255, 255, 255)')
     await expect(heading.scrollWidth).toBe(heading.clientWidth)
 
     const sharing = canvas.getByRole('button', { name: 'Moje sdílení' })
     await expect(canvas.getAllByRole('button')).toEqual([sharing])
-    await expect(sharing.getBoundingClientRect().width).toBe(112)
-    await expect(header.getBoundingClientRect().right - sharing.getBoundingClientRect().right).toBe(0)
+    await expect(sharing.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    await expect(sharing.getBoundingClientRect().right).toBeLessThan(header.getBoundingClientRect().right)
 
     await userEvent.click(sharing)
     await expect(args.onSharing).toHaveBeenCalledOnce()
@@ -54,10 +52,9 @@ export const Desktop: Story = {
   },
   play: async ({ canvas }) => {
     const header = canvas.getByRole('banner')
-    await expect(header.getBoundingClientRect().height).toBe(44)
     await expect(getComputedStyle(canvas.getByRole('heading', { level: 1 })).fontSize).toBe('36px')
     const sharing = canvas.getByRole('button', { name: 'Moje sdílení' })
     await expect(canvas.getAllByRole('button')).toEqual([sharing])
-    await expect(header.getBoundingClientRect().right - sharing.getBoundingClientRect().right).toBe(0)
+    await expect(sharing.getBoundingClientRect().right).toBeLessThan(header.getBoundingClientRect().right)
   },
 }

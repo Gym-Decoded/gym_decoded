@@ -3,6 +3,7 @@ import type { Tables } from '../../types/database'
 import { unwrap } from '../errors'
 
 export type SharingSettings = Tables<'sharing_settings'>
+export type SharingSettingsPatch = Partial<Pick<SharingSettings, 'share_weight' | 'share_energy' | 'share_macros' | 'share_streak' | 'share_achievements'>>
 
 export interface ProfileCard {
   id: string
@@ -20,6 +21,11 @@ export interface FriendRequestItem {
   username: string
   display_name: string
   avatar_url: string | null
+}
+
+export interface SharedAchievement {
+  id: string
+  tier: number
 }
 
 export interface SharedSnapshot {
@@ -41,6 +47,7 @@ export interface SharedSnapshot {
     target_fat_g: number | null
   }
   streak?: { current: number; longest: number }
+  achievements?: SharedAchievement[]
 }
 
 export async function searchProfiles(query: string, signal?: AbortSignal): Promise<ProfileCard[]> {
@@ -84,6 +91,10 @@ export async function getFriends(): Promise<SharedSnapshot[]> {
   return (unwrap(await supabase.rpc('get_friends'))) ?? []
 }
 
+export async function getMyAchievements() {
+  return unwrap(await supabase.rpc('get_my_achievements'))
+}
+
 export async function previewMySharing(): Promise<SharedSnapshot | null> {
   return unwrap(await supabase.rpc('preview_my_sharing'))
 }
@@ -94,7 +105,7 @@ export async function getSharingSettings(userId: string): Promise<SharingSetting
 
 export async function updateSharingSettings(
   userId: string,
-  patch: Partial<Pick<SharingSettings, 'share_weight' | 'share_energy' | 'share_macros' | 'share_streak'>>,
+  patch: SharingSettingsPatch,
 ) {
   return unwrap(await supabase.from('sharing_settings').update(patch).eq('user_id', userId).select().single())
 }

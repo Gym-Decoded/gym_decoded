@@ -26,13 +26,13 @@ export const Inactive: Story = {
     await expect(tab).toHaveAttribute('aria-selected', 'false')
     await expect(tab).toHaveAttribute('tabindex', '-1')
     const style = getComputedStyle(tab)
-    await expect(style.backgroundColor).toBe('rgb(255, 255, 255)')
-    await expect(style.color).toBe('rgb(28, 63, 109)')
-    await expect(style.borderRadius).toBe('16px')
+    await expect(style.backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    await expect(style.color).toBe('rgb(89, 101, 122)')
+    await expect(style.borderRadius).toBe('12px')
     await expect(style.fontSize).toBe('14px')
     const rect = tab.getBoundingClientRect()
     await expect(rect.width).toBe(170)
-    await expect(rect.height).toBe(38)
+    await expect(rect.height).toBe(46)
     await userEvent.click(tab)
     await expect(args.onClick).toHaveBeenCalledOnce()
   },
@@ -48,17 +48,17 @@ export const Active: Story = {
     const tab = canvas.getByRole('tab', { name: 'Vyhledat' })
     await expect(tab).toHaveAttribute('aria-selected', 'true')
     await expect(tab).toHaveAttribute('tabindex', '0')
-    await expect(getComputedStyle(tab).backgroundColor).toBe('rgb(1, 103, 238)')
-    await expect(getComputedStyle(tab).color).toBe('rgb(255, 255, 255)')
+    await expect(getComputedStyle(tab).backgroundColor).toBe('rgb(255, 255, 255)')
+    await expect(getComputedStyle(tab).color).toBe('rgb(20, 84, 169)')
   },
 }
 
-/** The 36px variant used by CommunityOverviewTabs. */
+/** The compact variant used by CommunityOverviewTabs. */
 export const Small: Story = {
   args: { label: 'Přátelé', active: true, size: 'sm' },
   play: async ({ canvas }) => {
     const tab = canvas.getByRole('tab', { name: 'Přátelé' })
-    await expect(tab.getBoundingClientRect().height).toBe(36)
+    await expect(tab.getBoundingClientRect().height).toBe(44)
     await expect(getComputedStyle(tab).borderRadius).toBe('12px')
   },
 }

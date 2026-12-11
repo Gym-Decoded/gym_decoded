@@ -62,6 +62,76 @@ describe('sharing privacy', () => {
     expect(listed).not.toHaveProperty('streak')
   })
 
+  it('upgrades medals from the owner history and shares only earned tiers after opt-in', async () => {
+    const mine = async (viewer: TestUser) => must(await viewer.client.rpc('get_my_achievements'))
+    const share = (value: boolean) => owner.client.from('sharing_settings')
+      .update({ share_achievements: value }).eq('user_id', owner.id).select('share_achievements').single()
+    const settings = must(await owner.client.from('sharing_settings').select('share_achievements').single())
+    expect(settings.share_achievements).toBe(false)
+
+    await sql(`
+      insert into public.workout_sessions (user_id, name, status, performed_on, ended_at) values
+        ($1, 'Dokončený', 'completed', current_date - 1, now() - interval '1 day'),
+        ($1, 'Rozpracovaný', 'in_progress', current_date, null),
+        ($1, 'Nedokončený', 'aborted', current_date, now())
+    `, [owner.id])
+    await sql(`
+      insert into public.food_log_entries (user_id, logged_on, meal, name, kind, nutrients) values
+        ($1, current_date - 7, 'lunch', 'Oběd', 'food', '{"energy-kcal": 300}'),
+        ($1, current_date - 7, 'dinner', 'Večeře', 'food', '{"energy-kcal": 200}'),
+        ($1, current_date - 6, 'snack', 'Voda', 'drink', '{"energy-kcal": 0}'),
+        ($1, current_date + 7, 'lunch', 'Plán', 'food', '{"energy-kcal": 300}')
+    `, [owner.id])
+    await sql('update public.login_streaks set longest_streak = 8 where user_id = $1', [owner.id])
+
+    expect(await mine(owner)).toEqual(expect.arrayContaining([
+      { achievement_id: 'workout', progress: 1, milestones: [1, 10, 50, 150], tier: 1 },
+      { achievement_id: 'diary', progress: 1, milestones: [1, 7, 30, 100], tier: 1 },
+      { achievement_id: 'streak', progress: 8, milestones: [7, 30, 90, 365], tier: 1 },
+    ]))
+    expect((await mine(friend)).every((badge) => badge.progress === 0)).toBe(true)
+    expect((await anonClient().rpc('get_my_achievements')).error).not.toBeNull()
+    expect(await snapshotFor(friend)).not.toHaveProperty('achievements')
+
+    try {
+      expect(must(await share(true)).share_achievements).toBe(true)
+      const earned = [{ id: 'diary', tier: 1 }, { id: 'streak', tier: 1 }, { id: 'workout', tier: 1 }]
+      expect((await snapshotFor(friend))?.achievements).toEqual(earned)
+      expect(must(await owner.client.rpc('preview_my_sharing'))).toMatchObject({ achievements: earned })
+      expect(must(await friend.client.rpc('get_friends'))).toEqual([
+        expect.objectContaining({ user_id: owner.id, achievements: earned }),
+      ])
+      expect(await snapshotFor(stranger)).toBeNull()
+      const otherWrite = await friend.client.from('sharing_settings').update({ share_achievements: false }).eq('user_id', owner.id).select()
+      expect(otherWrite.data ?? []).toEqual([])
+
+      await sql(`
+        insert into public.workout_sessions (user_id, name, status, performed_on, ended_at)
+        select $1, 'Dokončený', 'completed', current_date - n, now() - make_interval(days => n)
+        from generate_series(1, 150) n
+      `, [owner.id])
+      await sql(`
+        insert into public.food_log_entries (user_id, logged_on, meal, name, kind, nutrients)
+        select $1, current_date - n, 'lunch', 'Oběd', 'food', '{"energy-kcal": 300}'
+        from generate_series(1, 30) n
+      `, [owner.id])
+      await sql('update public.login_streaks set longest_streak = 30 where user_id = $1', [owner.id])
+      expect(await mine(owner)).toEqual(expect.arrayContaining([
+        { achievement_id: 'workout', progress: 150, milestones: [1, 10, 50, 150], tier: 4 },
+        { achievement_id: 'diary', progress: 30, milestones: [1, 7, 30, 100], tier: 3 },
+        { achievement_id: 'streak', progress: 30, milestones: [7, 30, 90, 365], tier: 2 },
+      ]))
+      expect((await snapshotFor(friend))?.achievements).toEqual([
+        { id: 'diary', tier: 3 }, { id: 'streak', tier: 2 }, { id: 'workout', tier: 4 },
+      ])
+    } finally {
+      must(await share(false))
+    }
+
+    expect(await snapshotFor(friend)).not.toHaveProperty('achievements')
+    expect(await mine(owner)).toContainEqual({ achievement_id: 'workout', progress: 150, milestones: [1, 10, 50, 150], tier: 4 })
+  })
+
   it('does not let another account change the owner sharing switches', async () => {
     const attempt = await friend.client.from('sharing_settings').update({ share_streak: true }).eq('user_id', owner.id).select()
     expect(attempt.data ?? []).toEqual([])

@@ -26,14 +26,13 @@ export const Default: Story = {
     await expect(getComputedStyle(title).fontSize).toBe('18px')
     await expect(getComputedStyle(title).textAlign).toBe('center')
     await expect(getComputedStyle(canvas.getByText('Tomáš · @tomas')).color).toBe('rgb(99, 105, 121)')
-    await expect(getComputedStyle(canvas.getByText(/Druhý člověk kód načte/)).color).toBe('rgb(118, 129, 152)')
+    await expect(canvas.getByText(/Druhý člověk kód načte/)).toBeVisible()
 
     const qr = canvas.getByRole<HTMLImageElement>('img', { name: 'QR kód pro přidání: @tomas' })
     await waitFor(() => expect(qr.naturalWidth).toBe(184))
     await expect(qr.getBoundingClientRect().width).toBe(184)
     await expect(qr.getBoundingClientRect().height).toBe(184)
-    // Figma rounds each 1.2 line height to whole pixels.
-    await expect(Math.abs(invite.getBoundingClientRect().height - 299)).toBeLessThan(1)
+    await expect(invite.scrollWidth).toBe(invite.clientWidth)
   },
 }
 

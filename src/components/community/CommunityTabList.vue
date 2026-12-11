@@ -8,6 +8,7 @@ const props = withDefaults(
     tabs: readonly { value: T; label: string }[]
     label: string
     size?: 'md' | 'sm'
+    panelId?: string
   }>(),
   { size: 'md' },
 )
@@ -27,7 +28,6 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div
     class="community-tab-list"
-    :class="`community-tab-list--${size}`"
     role="tablist"
     :aria-label="label"
     @keydown="onKeydown"
@@ -35,6 +35,8 @@ function onKeydown(event: KeyboardEvent) {
     <CommunitySearchTab
       v-for="tab in tabs"
       :key="tab.value"
+      :id="panelId ? `${panelId}-tab-${tab.value}` : undefined"
+      :aria-controls="panelId"
       :label="tab.label"
       :size="size"
       :active="tab.value === active"
@@ -47,20 +49,11 @@ function onKeydown(event: KeyboardEvent) {
 .community-tab-list {
   display: flex;
   align-items: center;
+  gap: var(--space-sm);
   width: 100%;
   padding: var(--space-sm);
   background: var(--color-neutral-200);
-}
-
-.community-tab-list--md {
-  gap: var(--space-sm);
-  height: 46px;
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
-}
-
-.community-tab-list--sm {
-  gap: var(--space-md);
-  height: 44px;
-  border-radius: 12px;
 }
 </style>

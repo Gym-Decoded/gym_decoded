@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, reactive, ref, useTemplateRef, watchEffect } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import PageHeader from '../../components/app/PageHeader.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
+import PageState from '../../components/app/PageState.vue'
 import UserAvatar from '../../components/app/UserAvatar.vue'
+import CommunityAchievementList from '../../components/community/CommunityAchievementList.vue'
 import { applyProfileWrite, redeemReferral, updateProfile, useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
@@ -11,8 +13,19 @@ import { ageError, heightError } from '../../lib/validation'
 import { prepareAvatar } from '../../lib/avatar'
 import { ACTIVITIES, GOALS, MAX_GOALS, PLANNING, SEXES, type Activity, type Goal, type Planning, type Sex } from '../../lib/profileOptions'
 import { saveProfileAvatar } from '../../lib/api/settings'
+import { getMyAchievements } from '../../lib/api/social'
+import { useLoader } from '../../lib/mutation'
 
 const { userId, profile, details } = useSession()
+
+const achievements = useLoader(async () => userId.value ? getMyAchievements() : [])
+watch(userId, () => {
+  achievements.data.value = null
+  void achievements.reload()
+}, { immediate: true })
+const earnedMedals = computed(() => (achievements.data.value ?? [])
+  .filter((medal) => medal.tier > 0)
+  .map((medal) => ({ id: medal.achievement_id, tier: medal.tier })))
 
 const form = reactive({
   username: '',
@@ -251,6 +264,17 @@ async function redeem() {
       <p v-if="saved" class="success-text text-body-sm" role="status">Uloženo.</p>
       <AppButton type="submit" :busy="busy" :disabled="avatarBusy">Uložit profil</AppButton>
     </form>
+    <section class="card stack-sm" aria-labelledby="achievement-heading">
+      <h2 id="achievement-heading" class="text-body-lg-semibold">Moje medaile</h2>
+      <PageState :loading="achievements.loading.value" :error="achievements.error.value" loading-text="Načítám medaile…" @retry="achievements.reload">
+        <CommunityAchievementList v-if="earnedMedals.length" :medals="earnedMedals" />
+        <p v-else class="muted text-body-sm">Zatím nemáš žádnou medaili.</p>
+      </PageState>
+      <div class="row">
+        <AppButton variant="secondary" to="/komunita?tab=achievements">Všechny medaile</AppButton>
+        <AppButton variant="text" to="/komunita/sdileni">Moje sdílení</AppButton>
+      </div>
+    </section>
     <section class="card stack-sm" aria-labelledby="referral-heading">
       <h2 id="referral-heading" class="text-body-lg-semibold">Doporučovací kód</h2>
       <p v-if="details?.referral_code" class="text-body-sm">Použitý kód: <strong>{{ details.referral_code }}</strong></p>

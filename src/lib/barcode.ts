@@ -21,14 +21,27 @@ declare global {
 }
 
 async function createSoftwareReader(kind: CodeKind): Promise<ReadCode> {
-  const { BarcodeFormat, BinaryBitmap, DecodeHintType, HTMLCanvasElementLuminanceSource, HybridBinarizer, MultiFormatReader, NotFoundException } = await import('@zxing/library')
+  const {
+    BarcodeFormat,
+    BinaryBitmap,
+    ChecksumException,
+    DecodeHintType,
+    FormatException,
+    HTMLCanvasElementLuminanceSource,
+    HybridBinarizer,
+    MultiFormatOneDReader,
+    NotFoundException,
+    QRCodeReader,
+  } = await import('@zxing/library')
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('Canvas is unavailable')
 
-  const reader = new MultiFormatReader()
-  const formats = kind === 'invite' ? [BarcodeFormat.QR_CODE] : [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]
-  reader.setHints(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]))
+  const hints = new Map([
+    [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]],
+  ])
+  // MultiFormatReader logs expected misses before returning control to the scanner.
+  const reader = kind === 'invite' ? new QRCodeReader() : new MultiFormatOneDReader(hints)
 
   return (source) => {
     const video = source instanceof HTMLVideoElement
@@ -43,9 +56,12 @@ async function createSoftwareReader(kind: CodeKind): Promise<ReadCode> {
 
     try {
       const frame = new BinaryBitmap(new HybridBinarizer(new HTMLCanvasElementLuminanceSource(canvas)))
-      return reader.decodeWithState(frame).getText()
+      return reader.decode(frame, kind === 'food' ? hints : undefined).getText()
     } catch (error) {
-      if (!(error instanceof NotFoundException)) throw error
+      if (error instanceof NotFoundException || error instanceof FormatException || error instanceof ChecksumException) {
+        return undefined
+      }
+      throw error
     }
   }
 }

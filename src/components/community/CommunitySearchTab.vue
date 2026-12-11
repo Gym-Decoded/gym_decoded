@@ -4,7 +4,7 @@ withDefaults(
   defineProps<{
     label?: string
     active?: boolean
-    /** `md` is the 38px add-friend tab, `sm` the 36px tab of the overview and request tab lists. */
+    /** `md` gives the main add-friend options a little more height. */
     size?: 'md' | 'sm'
   }>(),
   { label: 'Vyhledat', active: false, size: 'md' },
@@ -36,24 +36,34 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   min-width: 0;
   padding: 0 var(--space-md);
   border: 0;
-  background: var(--color-white);
-  color: var(--color-primary-900);
+  border-radius: calc(var(--radius-lg) - var(--space-sm));
+  background: transparent;
+  color: var(--color-neutral-strong);
   white-space: nowrap;
   cursor: pointer;
 }
 
 .community-search-tab--md {
-  height: 38px;
-  border-radius: var(--radius-lg);
+  min-height: 46px;
 }
 
 .community-search-tab--sm {
-  height: 36px;
-  border-radius: 12px;
+  min-height: 44px;
 }
 
 .community-search-tab--active {
-  background: var(--color-primary-main);
-  color: var(--color-on-primary);
+  background: var(--color-surface);
+  color: var(--color-primary-700);
+  box-shadow: var(--shadow-card);
+}
+
+.community-search-tab:hover:not(.community-search-tab--active) {
+  color: var(--color-primary-700);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-search-tab {
+    transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+  }
 }
 </style>

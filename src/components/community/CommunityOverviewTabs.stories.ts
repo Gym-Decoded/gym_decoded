@@ -10,7 +10,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1804' },
   },
-  argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests'] } },
+  argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests', 'achievements'] } },
   args: { modelValue: 'friends', requestCount: 2, 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityOverviewTabs>
@@ -22,8 +22,8 @@ async function expectActive(tabs: HTMLElement[], activeIndex: number) {
   for (const [i, tab] of tabs.entries()) {
     const active = i === activeIndex
     await expect(tab).toHaveAttribute('aria-selected', String(active))
-    await expect(getComputedStyle(tab).backgroundColor).toBe(active ? 'rgb(1, 103, 238)' : 'rgb(255, 255, 255)')
-    await expect(getComputedStyle(tab).color).toBe(active ? 'rgb(255, 255, 255)' : 'rgb(28, 63, 109)')
+    await expect(getComputedStyle(tab).backgroundColor).toBe(active ? 'rgb(255, 255, 255)' : 'rgba(0, 0, 0, 0)')
+    await expect(getComputedStyle(tab).color).toBe(active ? 'rgb(20, 84, 169)' : 'rgb(89, 101, 122)')
   }
 }
 
@@ -35,17 +35,19 @@ export const Friends: Story = {
   play: async ({ canvas, userEvent, args }) => {
     const tablist = canvas.getByRole('tablist', { name: 'Community' })
     await expect(getComputedStyle(tablist).backgroundColor).toBe('rgb(237, 240, 247)')
-    await expect(getComputedStyle(tablist).borderRadius).toBe('12px')
-    await expect(tablist.getBoundingClientRect().height).toBe(44)
+    await expect(getComputedStyle(tablist).borderRadius).toBe('16px')
     const tabs = canvas.getAllByRole('tab')
-    await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Přátelé', 'Žádosti · 2'])
+    await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Přátelé', 'Žádosti · 2', 'Medaile'])
     await expectActive(tabs, 0)
-    await expect(tabs[0]!.getBoundingClientRect().height).toBe(36)
+    await expect(tabs[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     await expect(getComputedStyle(tabs[0]!).borderRadius).toBe('12px')
-    await expect(tabs[1]!.getBoundingClientRect().left - tabs[0]!.getBoundingClientRect().right).toBe(8)
+    await expect(tabs[1]!.getBoundingClientRect().left - tabs[0]!.getBoundingClientRect().right).toBe(4)
 
     await userEvent.click(tabs[1]!)
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('requests')
+
+    await userEvent.click(tabs[2]!)
+    await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('achievements')
   },
 }
 
