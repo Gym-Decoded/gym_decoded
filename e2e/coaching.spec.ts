@@ -31,6 +31,22 @@ test('a client requests coaching, sets access, and gets the trainer’s entries 
     await expect(page.getByText('Klient tréninky nesdílí')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Přidat trénink' })).toHaveCount(0)
 
+    const clientDiaryUrl = new URL(page.url())
+    const relationshipId = clientDiaryUrl.pathname.split('/').pop()
+    const requestedRelationships: unknown[] = []
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && new URL(request.url()).pathname === '/rest/v1/rpc/get_coaching_day') {
+        requestedRelationships.push(request.postDataJSON().p_relationship_id)
+      }
+    })
+    await page.getByRole('navigation', { name: 'Hlavní navigace' }).filter({ visible: true })
+      .getByRole('link', { name: 'Deník', exact: true }).click()
+    await expect(page).toHaveURL(/\/denik$/)
+    await page.goBack()
+    await expect(page).toHaveURL(clientDiaryUrl.toString())
+    await expect(page.getByText('Klient tréninky nesdílí')).toBeVisible()
+    expect(new Set(requestedRelationships)).toEqual(new Set([relationshipId]))
+
     await clientPage.reload()
     await clientPage.getByRole('button', { name: 'Nastavit přístup' }).click()
     const permissions = clientPage.getByRole('dialog', { name: 'Přístup trenéra' })

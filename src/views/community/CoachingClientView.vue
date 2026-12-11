@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import AppField from '../../components/app/AppField.vue'
@@ -19,10 +19,9 @@ import { useLoader, useTargetDialog } from '../../lib/mutation'
 import { MEAL_LABELS, MEALS } from '../../lib/nutrition'
 import { useSession } from '../../lib/session'
 
-const route = useRoute()
+const { id: relationshipId } = defineProps<{ id: string }>()
 const router = useRouter()
 const { today, userId } = useSession()
-const relationshipId = computed(() => String(route.params.id))
 const day = ref(today())
 const dateInput = ref(day.value)
 const active = ref<'workouts' | 'nutrition'>('workouts')
@@ -32,7 +31,7 @@ const tabs = [
 ] as const
 const panelId = useId()
 const clients = { path: '/komunita', query: { tab: 'clients' } }
-const diary = useLoader(() => userId.value ? getCoachingDay(relationshipId.value, day.value) : Promise.resolve(null))
+const diary = useLoader(() => userId.value ? getCoachingDay(relationshipId, day.value) : Promise.resolve(null))
 const composer = ref<typeof active.value | null>(null)
 const composerOpen = computed({
   get: () => composer.value !== null,
@@ -52,7 +51,7 @@ const totals = computed(() => diary.data.value?.nutrition?.reduce((total, entry)
   fat: total.fat + entry.fat_g,
 }), { energy: 0, protein: 0, carbs: 0, fat: 0 }))
 
-watch([relationshipId, userId, day], () => {
+watch([() => relationshipId, userId, day], () => {
   composer.value = null
   diary.data.value = null
   void diary.reload()
