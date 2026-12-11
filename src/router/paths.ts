@@ -30,11 +30,13 @@ export const paths = {
   community: 'komunita',
   addFriend: 'komunita/pridat',
   sharing: 'komunita/sdileni',
+  coachingClient: 'komunita/klienti/:id',
   invite: 'pozvanka/:code',
   shop: 'obchod',
   /** The shop moved to STORE_URL; old links (e-mails, bookmarks) are forwarded there. */
   legacyShop: 'obchod/:rest(.*)',
   settings: 'nastaveni',
+  coaching: 'nastaveni/trener',
   profile: 'nastaveni/profil',
   goals: 'nastaveni/cile',
   reminders: 'nastaveni/pripominky',

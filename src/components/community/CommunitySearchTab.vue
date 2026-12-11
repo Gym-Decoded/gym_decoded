@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import AppIcon from '../base/AppIcon.vue'
+import type { IconName } from '../base/icons'
+
 /** A `role="tab"`; place it inside a `role="tablist"` (see CommunityTabList). */
 withDefaults(
   defineProps<{
     label?: string
+    icon?: IconName
     active?: boolean
     /** `md` gives the main add-friend options a little more height. */
     size?: 'md' | 'sm'
@@ -23,6 +27,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
     :tabindex="active ? 0 : -1"
     @click="emit('click', $event)"
   >
+    <AppIcon v-if="icon" :name="icon" :width="16" />
     {{ label }}
   </button>
 </template>
@@ -33,6 +38,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
   flex: 1 0 0;
   align-items: center;
   justify-content: center;
+  gap: var(--space-xs);
   min-width: 0;
   padding: 0 var(--space-md);
   border: 0;

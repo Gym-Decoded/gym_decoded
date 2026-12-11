@@ -9,6 +9,7 @@ import CommunityAchievements from '../../components/community/CommunityAchieveme
 import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
+import CoachingClients from '../../components/community/CoachingClients.vue'
 import { friendCardProps, hasSharedProfileDetails, REQUEST_TYPE_LABELS, withCount, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
@@ -18,6 +19,7 @@ import { useLoader, useTargetDialog } from '../../lib/mutation'
 import { useFriendRequests } from '../../lib/friend-requests'
 import { errorMessage } from '../../lib/errors'
 import { onUserReset } from '../../lib/session'
+import { useCoachingOverview } from '../../lib/coaching'
 import {
   cancelFriendRequest,
   getFriends,
@@ -29,10 +31,17 @@ const route = useRoute()
 const router = useRouter()
 const overviewPanelId = useId()
 const requestsPanelId = useId()
+const coaching = useCoachingOverview()
+const showClients = computed(() => {
+  const overview = coaching.data.value
+  if (!overview) return route.query.tab === 'clients'
+  return overview.enabled || overview.clients.length > 0 || overview.incoming.length > 0
+})
 
 const tab = computed<CommunityOverviewTab>({
   get: () => {
     const value = route.query.tab
+    if (value === 'clients' && showClients.value) return value
     return value === 'requests' || value === 'achievements' ? value : 'friends'
   },
   set: (value) => void router.replace({ query: { ...route.query, tab: value === 'friends' ? undefined : value } }),
@@ -106,15 +115,22 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
 <template>
   <div class="community-overview stack">
     <CommunityOverviewHeader title="Komunita" @sharing="router.push('/komunita/sdileni')">
-      Sdílej svůj pokrok s přáteli.
+      {{ tab === 'clients' ? 'Spravuj trenérskou spolupráci a deníky svých klientů.' : 'Sdílej svůj pokrok s přáteli.' }}
       <template #primary>
-        <AppButton class="community-add" to="/komunita/pridat">
+        <AppButton v-if="tab === 'clients'" class="community-add" :to="{ name: 'coaching' }">Nastavení trenéra</AppButton>
+        <AppButton v-else class="community-add" to="/komunita/pridat">
           <AppIcon name="plus-16" />
           Přidat přítele
         </AppButton>
       </template>
     </CommunityOverviewHeader>
-    <CommunityOverviewTabs v-model="tab" label="Komunita" :panel-id="overviewPanelId" :request-count="received.length || null" />
+    <CommunityOverviewTabs
+      v-model="tab"
+      label="Komunita"
+      :panel-id="overviewPanelId"
+      :request-count="received.length || null"
+      :show-clients="showClients"
+    />
     <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
 
     <div :id="overviewPanelId" role="tabpanel" :aria-labelledby="`${overviewPanelId}-tab-${tab}`" tabindex="0">
@@ -189,7 +205,12 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
           </div>
         </div>
       </div>
-      <CommunityAchievements v-else class="community-panel-content" />
+      <CommunityAchievements v-else-if="tab === 'achievements'" class="community-panel-content" />
+      <div v-else class="community-panel-content">
+        <PageState :loading="coaching.loading.value && !coaching.data.value" :error="coaching.error.value" @retry="coaching.reload">
+          <CoachingClients v-if="coaching.data.value" :overview="coaching.data.value" @refresh="coaching.reload" />
+        </PageState>
+      </div>
     </div>
 
     <AppActionMenu

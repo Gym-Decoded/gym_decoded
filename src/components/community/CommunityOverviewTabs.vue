@@ -9,6 +9,7 @@ const props = withDefaults(
     panelId?: string
     /** Pending requests shown as "Žádosti · 2"; `null` hides the count. */
     requestCount: number | null
+    showClients?: boolean
   }>(),
   { label: 'Community' },
 )
@@ -19,6 +20,7 @@ const tabs = computed(() => [
   { value: 'friends' as const, label: 'Přátelé' },
   { value: 'requests' as const, label: withCount('Žádosti', props.requestCount) },
   { value: 'achievements' as const, label: 'Medaile' },
+  ...(props.showClients ? [{ value: 'clients' as const, label: 'Klienti', icon: 'dumbbell' as const }] : []),
 ])
 </script>
 
@@ -29,5 +31,25 @@ const tabs = computed(() => [
 <style scoped>
 .community-overview-tabs :deep(.community-search-tab) {
   padding-inline: var(--space-sm);
+}
+
+.community-overview-tabs :deep(.community-search-tab[data-tab='clients']) {
+  color: var(--color-nutrient-fats);
+}
+
+@media (max-width: 420px) {
+  .community-overview-tabs:has([data-tab='clients']) {
+    gap: 2px;
+    padding-inline: var(--space-xs);
+  }
+
+  .community-overview-tabs:has([data-tab='clients']) :deep(.community-search-tab) {
+    padding-inline: var(--space-xs);
+    font-size: 0.75rem;
+  }
+
+  .community-overview-tabs :deep([data-tab='clients'] .app-icon) {
+    display: none;
+  }
 }
 </style>

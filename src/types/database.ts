@@ -2850,12 +2850,15 @@ export type Database = {
       };
       delete_my_account: { Args: { p_confirmation: string }; Returns: Json };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
+      find_coach: { Args: { p_username: string }; Returns: Json };
       finish_workout_session: {
         Args: { p_aborted?: boolean; p_session_id: number };
         Returns: Json;
       };
       get_active_workout_session: { Args: Record<PropertyKey, never>; Returns: Json };
       get_cart: { Args: { p_payment_method?: string; p_shipping_method?: string }; Returns: Json };
+      get_coaching: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_coaching_day: { Args: { p_day: string; p_relationship_id: string }; Returns: Json };
       get_diary_calendar: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -3121,6 +3124,28 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      log_coaching_food: {
+        Args: {
+          p_day: string;
+          p_food_id: number;
+          p_meal: Database["public"]["Enums"]["meal_type"];
+          p_quantity: number;
+          p_relationship_id: string;
+          p_request_id: string;
+        };
+        Returns: number;
+      };
+      log_coaching_workout: {
+        Args: {
+          p_day: string;
+          p_exercises: Json;
+          p_minutes: number;
+          p_name: string;
+          p_relationship_id: string;
+          p_request_id: string;
+        };
+        Returns: number;
+      };
       log_custom_meal: {
         Args: {
           p_client_request_id?: string;
@@ -3267,6 +3292,7 @@ export type Database = {
       };
       redeem_referral_code: { Args: { p_code: string }; Returns: boolean };
       remove_friend: { Args: { p_user_id: string }; Returns: boolean };
+      request_coaching: { Args: { p_coach_id: string }; Returns: undefined };
       respond_friend_request: {
         Args: { p_accept: boolean; p_request_id: number };
         Returns: {
@@ -3422,6 +3448,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      set_coach_mode: { Args: { p_enabled: boolean }; Returns: undefined };
       start_workout_session: { Args: { p_workout_id: number }; Returns: Json };
       submit_complaint: {
         Args: {
@@ -3446,6 +3473,15 @@ export type Database = {
         Returns: Json;
       };
       suggest_nutrition_targets: { Args: Record<PropertyKey, never>; Returns: Json };
+      update_coaching: {
+        Args: {
+          p_action: string;
+          p_nutrition?: string;
+          p_relationship_id: string;
+          p_workouts?: string;
+        };
+        Returns: undefined;
+      };
       update_quick_nutrition_entry: {
         Args: {
           p_day: string;
