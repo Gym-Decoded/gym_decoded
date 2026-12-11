@@ -1,7 +1,14 @@
 import { admin, expect, expectAccessible, login, readyUser, test } from './helpers'
+import { addDays, todayIn } from '../src/lib/dates'
 
 test('a client requests coaching, sets access, and gets the trainer’s entries in their own diary', async ({ browser, page }) => {
   const [trainer, client] = await Promise.all([readyUser('training-e2e'), readyUser('client-e2e')])
+  const today = todayIn('Europe/Prague')
+  const weights = await admin.from('weight_entries').insert([
+    { user_id: client.id, measured_on: addDays(today, -10), weight_kg: 81 },
+    { user_id: client.id, measured_on: today, weight_kg: 79.5 },
+  ])
+  expect(weights.error).toBeNull()
   const { data: trainerProfile } = await admin.from('profiles').select('username').eq('id', trainer.id).single()
   const tag = `@${trainerProfile!.username}`
   const clientPage = await browser.newPage()
@@ -78,6 +85,28 @@ test('a client requests coaching, sets access, and gets the trainer’s entries 
     await workoutDialog.getByLabel('Délka tréninku').fill('40')
     await workoutDialog.getByRole('button', { name: 'Zapsat trénink' }).click()
     await expect(page.getByText('Kondiční trénink')).toBeVisible()
+    await expectAccessible(page)
+
+    await page.getByRole('tab', { name: 'Statistiky' }).click()
+    await expect(page.getByText('Klient váhu nesdílí.')).toBeVisible()
+    await expect(page.getByText('Dokončené tréninky')).toBeVisible()
+    await expect(page.getByText(/Denní průměr · 1 den se zápisem/)).toBeVisible()
+
+    await clientPage.getByRole('button', { name: 'Nastavit přístup' }).click()
+    const shareWeight = permissions.getByRole('switch', { name: 'Sdílet váhu' })
+    await expect(shareWeight).toHaveAttribute('aria-checked', 'false')
+    await shareWeight.click()
+    await permissions.getByRole('button', { name: 'Uložit přístup' }).click()
+    await expect(permissions).toBeHidden()
+    await page.reload()
+    await page.getByRole('tab', { name: 'Statistiky' }).click()
+    await expect(page.getByRole('img', { name: /Tělesná hmotnost v čase: 2 záznamů/ })).toBeVisible()
+    await expect(page.getByText('79,5 kg', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^[−-]1,5 kg$/)).toBeVisible()
+    await page.getByRole('button', { name: '7 dní', exact: true }).click()
+    await expect(page.getByRole('img', { name: /Tělesná hmotnost v čase: 1 záznam/ })).toBeVisible()
+    await expect(page.getByText('Změna v období')).toHaveCount(0)
+    await expect(page.getByLabel('Datum deníku')).toHaveCount(0)
     await expectAccessible(page)
 
     await clientPage.goto('/trenink/historie')

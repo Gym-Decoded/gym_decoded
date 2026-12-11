@@ -8,7 +8,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppIcon from '../../components/base/AppIcon.vue'
 import CoachingIdentity from '../../components/community/CoachingIdentity.vue'
 import CommunitySharingSwitch from '../../components/community/CommunitySharingSwitch.vue'
-import { findCoach, requestCoaching, setCoachMode, updateCoaching, type CoachingAccess, type CoachingPermissions, type CoachingRelationship, type CoachSearchResult } from '../../lib/api/coaching'
+import { findCoach, requestCoaching, setCoachingPermissions, setCoachMode, updateCoaching, type CoachingAccess, type CoachingPermissions, type CoachingRelationship, type CoachSearchResult } from '../../lib/api/coaching'
 import { COACHING_ACCESS_LABELS, useCoachingOverview } from '../../lib/coaching'
 import { useAction, useTargetDialog } from '../../lib/mutation'
 import { useSession } from '../../lib/session'
@@ -20,7 +20,7 @@ const searched = ref(false)
 const result = ref<CoachSearchResult | null>(null)
 const notice = ref('')
 const accessOptions = Object.entries(COACHING_ACCESS_LABELS).map(([value, label]) => ({ value, label }))
-const draft = ref<CoachingPermissions>({ workouts: 'none', nutrition: 'none' })
+const draft = ref<CoachingPermissions>({ workouts: 'none', nutrition: 'none', share_weight: false })
 
 watch([username, userId], () => {
   result.value = null
@@ -58,12 +58,12 @@ const cancel = useAction(async (id: string) => {
 })
 
 const editAccess = useTargetDialog(async (coach: CoachingRelationship) => {
-  await updateCoaching(coach.id, 'permissions', draft.value)
+  await setCoachingPermissions(coach.id, draft.value)
   await overview.reload()
 })
 
 function openAccess(coach: CoachingRelationship) {
-  draft.value = { workouts: coach.workouts, nutrition: coach.nutrition }
+  draft.value = { workouts: coach.workouts, nutrition: coach.nutrition, share_weight: coach.share_weight }
   editAccess.show(coach)
 }
 
@@ -135,7 +135,11 @@ watch(userId, () => {
             <li v-for="coach in overview.data.value.coaches" :key="coach.id" class="coach-row">
               <div class="stack-sm">
                 <CoachingIdentity :person="coach" />
-                <p class="text-body-xs muted">Tréninky · {{ COACHING_ACCESS_LABELS[coach.workouts] }}<br>Jídelníček · {{ COACHING_ACCESS_LABELS[coach.nutrition] }}</p>
+                <p class="text-body-xs muted">
+                  Tréninky · {{ COACHING_ACCESS_LABELS[coach.workouts] }}<br>
+                  Jídelníček · {{ COACHING_ACCESS_LABELS[coach.nutrition] }}<br>
+                  Váha · {{ coach.share_weight ? 'Jen prohlížet' : 'Bez přístupu' }}
+                </p>
               </div>
               <div class="coach-actions">
                 <AppButton variant="secondary" @click="openAccess(coach)">Nastavit přístup</AppButton>
@@ -174,6 +178,13 @@ watch(userId, () => {
           :disabled="editAccess.busy.value"
           @update:model-value="draft.nutrition = $event as CoachingAccess"
         />
+        <div class="coach-weight-access">
+          <div>
+            <p class="text-body-sm-semibold">Sdílet váhu</p>
+            <p class="text-body-xs muted">Trenér uvidí i dosavadní záznamy váhy. Přístup můžeš kdykoli vypnout.</p>
+          </div>
+          <CommunitySharingSwitch v-model="draft.share_weight" label="Sdílet váhu" :disabled="editAccess.busy.value" />
+        </div>
         <p v-if="editAccess.error.value" class="danger-text text-body-sm" role="alert">{{ editAccess.error.value }}</p>
         <AppButton type="submit" :busy="editAccess.busy.value">Uložit přístup</AppButton>
       </form>
@@ -190,6 +201,13 @@ watch(userId, () => {
 </template>
 
 <style scoped>
+.coach-weight-access {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
 .coaching-mode {
   border-color: color-mix(in srgb, var(--color-nutrient-fats) 28%, var(--color-divider));
   background: color-mix(in srgb, var(--color-nutrient-fats) 5%, var(--color-surface));
