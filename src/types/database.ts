@@ -3156,6 +3156,7 @@ export type Database = {
           portion_label: string | null;
           protein_g: number | null;
           quantity: number;
+          recipe_photo_data: string | null;
           salt_g: number | null;
           saturated_fat_g: number | null;
           servings: number;
