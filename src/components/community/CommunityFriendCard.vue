@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { SharedAchievement } from '../../lib/api/social'
 import LoginStreak from '../home/LoginStreak.vue'
 import UserAvatar from '../app/UserAvatar.vue'
+import CommunityAchievementList from './CommunityAchievementList.vue'
 
 /** Stat values are `null` when the friend has not allowed sharing them. */
 const props = defineProps<{
@@ -15,6 +17,7 @@ const props = defineProps<{
   proteinG: number | null
   carbsG: number | null
   fatG: number | null
+  achievements?: readonly SharedAchievement[]
 }>()
 
 const number = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 1 })
@@ -74,6 +77,7 @@ const macros = computed(() =>
         <dd class="text-body-sm-semibold">{{ format(stat.value, 'g') }}</dd>
       </div>
     </dl>
+    <CommunityAchievementList v-if="achievements?.length" :medals="achievements" />
     <p v-if="$slots.footer" class="community-friend-card__footer text-body-sm"><slot name="footer" /></p>
   </article>
 </template>

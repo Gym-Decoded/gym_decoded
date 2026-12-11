@@ -4,7 +4,7 @@ export type CommunityPlatform = 'mobile' | 'desktop'
 
 export type CommunityAddMethod = 'search' | 'qr'
 
-export type CommunityOverviewTab = 'friends' | 'requests'
+export type CommunityOverviewTab = 'friends' | 'requests' | 'achievements'
 
 export type CommunityRequestType = 'received' | 'sent'
 
@@ -32,5 +32,10 @@ export function friendCardProps(snapshot: SharedSnapshot) {
     proteinG: snapshot.macros ? Number(snapshot.macros.protein_g) : null,
     carbsG: snapshot.macros ? Number(snapshot.macros.carbs_g) : null,
     fatG: snapshot.macros ? Number(snapshot.macros.fat_g) : null,
+    achievements: snapshot.achievements,
   }
+}
+
+export function hasSharedProfileDetails(snapshot: SharedSnapshot) {
+  return Boolean(snapshot.achievements?.length) || Object.values(snapshot.shares).some(Boolean)
 }

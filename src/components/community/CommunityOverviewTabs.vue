@@ -18,9 +18,16 @@ const active = defineModel<CommunityOverviewTab>({ default: 'friends' })
 const tabs = computed(() => [
   { value: 'friends' as const, label: 'Přátelé' },
   { value: 'requests' as const, label: withCount('Žádosti', props.requestCount) },
+  { value: 'achievements' as const, label: 'Medaile' },
 ])
 </script>
 
 <template>
-  <CommunityTabList v-model="active" :tabs="tabs" :label="label" :panel-id="panelId" size="sm" />
+  <CommunityTabList v-model="active" class="community-overview-tabs" :tabs="tabs" :label="label" :panel-id="panelId" size="sm" />
 </template>
+
+<style scoped>
+.community-overview-tabs :deep(.community-search-tab) {
+  padding-inline: var(--space-sm);
+}
+</style>

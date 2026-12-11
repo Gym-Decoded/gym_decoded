@@ -1295,6 +1295,7 @@ export type Database = {
       };
       sharing_settings: {
         Row: {
+          share_achievements: boolean;
           share_energy: boolean;
           share_macros: boolean;
           share_streak: boolean;
@@ -1304,6 +1305,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          share_achievements?: boolean;
           share_energy?: boolean;
           share_macros?: boolean;
           share_streak?: boolean;
@@ -1312,6 +1314,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          share_achievements?: boolean;
           share_energy?: boolean;
           share_macros?: boolean;
           share_streak?: boolean;
@@ -2956,6 +2959,15 @@ export type Database = {
         Returns: {
           bucket_id: string;
           name: string;
+        }[];
+      };
+      get_my_achievements: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          achievement_id: string;
+          milestones: number[];
+          progress: number;
+          tier: number;
         }[];
       };
       get_my_streak: { Args: Record<PropertyKey, never>; Returns: Json };

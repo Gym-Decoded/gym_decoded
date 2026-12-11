@@ -5,10 +5,11 @@ import AppIcon from '../../components/base/AppIcon.vue'
 import CommunityOverviewHeader from '../../components/community/CommunityOverviewHeader.vue'
 import CommunityOverviewTabs from '../../components/community/CommunityOverviewTabs.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
+import CommunityAchievements from '../../components/community/CommunityAchievements.vue'
 import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
-import { friendCardProps, REQUEST_TYPE_LABELS, withCount, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
+import { friendCardProps, hasSharedProfileDetails, REQUEST_TYPE_LABELS, withCount, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
@@ -30,7 +31,10 @@ const overviewPanelId = useId()
 const requestsPanelId = useId()
 
 const tab = computed<CommunityOverviewTab>({
-  get: () => (route.query.tab === 'requests' ? 'requests' : 'friends'),
+  get: () => {
+    const value = route.query.tab
+    return value === 'requests' || value === 'achievements' ? value : 'friends'
+  },
   set: (value) => void router.replace({ query: { ...route.query, tab: value === 'friends' ? undefined : value } }),
 })
 const requestType = computed<CommunityRequestType>({
@@ -139,14 +143,14 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
                     <AppIcon name="ellipsis" :width="16" />
                   </button>
                 </template>
-                <template v-if="!Object.values(f.shares).some(Boolean)" #footer>Zatím nic nesdílí.</template>
+                <template v-if="!hasSharedProfileDetails(f)" #footer>Zatím nic nesdílí.</template>
               </CommunityFriendCard>
             </li>
           </ul>
         </PageState>
       </div>
 
-      <div v-else class="community-requests stack">
+      <div v-else-if="tab === 'requests'" class="community-requests stack">
         <CommunityTabList v-model="requestType" :tabs="requestTabs" :panel-id="requestsPanelId" label="Typ žádostí" size="sm" />
         <div :id="requestsPanelId" role="tabpanel" :aria-labelledby="`${requestsPanelId}-tab-${requestType}`" tabindex="0">
           <div :key="requestType" class="community-panel-content">
@@ -185,6 +189,7 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
           </div>
         </div>
       </div>
+      <CommunityAchievements v-else class="community-panel-content" />
     </div>
 
     <AppActionMenu

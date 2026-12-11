@@ -10,7 +10,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1804' },
   },
-  argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests'] } },
+  argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests', 'achievements'] } },
   args: { modelValue: 'friends', requestCount: 2, 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityOverviewTabs>
@@ -37,7 +37,7 @@ export const Friends: Story = {
     await expect(getComputedStyle(tablist).backgroundColor).toBe('rgb(237, 240, 247)')
     await expect(getComputedStyle(tablist).borderRadius).toBe('16px')
     const tabs = canvas.getAllByRole('tab')
-    await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Přátelé', 'Žádosti · 2'])
+    await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Přátelé', 'Žádosti · 2', 'Medaile'])
     await expectActive(tabs, 0)
     await expect(tabs[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     await expect(getComputedStyle(tabs[0]!).borderRadius).toBe('12px')
@@ -45,6 +45,9 @@ export const Friends: Story = {
 
     await userEvent.click(tabs[1]!)
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('requests')
+
+    await userEvent.click(tabs[2]!)
+    await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('achievements')
   },
 }
 
