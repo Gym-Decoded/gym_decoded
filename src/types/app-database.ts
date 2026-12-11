@@ -4,6 +4,7 @@ import type { ProfileRows, SuggestedTargets } from '../lib/api/settings'
 import type { Cart, CatalogColor, OrderPayload } from '../lib/api/shop'
 import type { FriendRequestItem, SharedSnapshot } from '../lib/api/social'
 import type { SessionPayload } from '../lib/api/workouts'
+import type { CoachingDay, CoachingOverview, CoachSearchResult } from '../lib/api/coaching'
 import type { ActivitySummary } from '../lib/session'
 
 type PublicSchema = Database['public']
@@ -12,6 +13,9 @@ type ShopCatalog = PublicSchema['Views']['shop_catalog']
 
 /** Payloads of the RPCs that build their result as jsonb; the generator can only type them as `Json`. */
 interface JsonReturns {
+  find_coach: CoachSearchResult | null
+  get_coaching: CoachingOverview
+  get_coaching_day: CoachingDay
   get_diary_day: DiaryDayData
   record_activity: ActivitySummary
   save_profile: ProfileRows

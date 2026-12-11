@@ -1,11 +1,12 @@
 <script setup lang="ts" generic="T extends string">
 import { handleTablistKeydown } from '../statistics/tablistKeyboard'
 import CommunitySearchTab from './CommunitySearchTab.vue'
+import type { IconName } from '../base/icons'
 
 /** Shared segmented tablist behind CommunityAddMethodTabs and CommunityOverviewTabs. */
 const props = withDefaults(
   defineProps<{
-    tabs: readonly { value: T; label: string }[]
+    tabs: readonly { value: T; label: string; icon?: IconName }[]
     label: string
     size?: 'md' | 'sm'
     panelId?: string
@@ -38,6 +39,8 @@ function onKeydown(event: KeyboardEvent) {
       :id="panelId ? `${panelId}-tab-${tab.value}` : undefined"
       :aria-controls="panelId"
       :label="tab.label"
+      :icon="tab.icon"
+      :data-tab="tab.value"
       :size="size"
       :active="tab.value === active"
       @click="active = tab.value"
