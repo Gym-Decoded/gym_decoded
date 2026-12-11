@@ -68,6 +68,20 @@ export const PartiallyShared: Story = {
   },
 }
 
+export const SharedMedals: Story = {
+  args: { achievements: [{ id: 'workout', tier: 3 }, { id: 'streak', tier: 2 }] },
+  play: async ({ canvas }) => {
+    const medals = canvas.getByRole('list', { name: 'Získané medaile' })
+    const identity = canvas.getByRole('heading', { name: 'Jakub Novák' }).closest('header')
+    await expect(identity).toContainElement(canvas.getByText('7 dní'))
+    await expect(identity?.lastElementChild).toBe(medals)
+    await expect(identity?.nextElementSibling).toContainElement(canvas.getByText('Váha'))
+    await expect(medals.querySelectorAll('svg')).toHaveLength(2)
+    await expect(canvas.getByText('Síla v pohybu – Zlato')).toHaveClass('visually-hidden')
+    await expect(canvas.getByText('Držím tempo – Stříbro')).toHaveClass('visually-hidden')
+  },
+}
+
 export const NothingShared: Story = {
   args: { weightKg: null, energyKcal: null, proteinG: null, carbsG: null, fatG: null },
   play: async ({ canvas, canvasElement }) => {
