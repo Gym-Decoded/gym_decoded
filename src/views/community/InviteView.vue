@@ -75,11 +75,11 @@ async function add() {
   <div class="stack">
     <PageHeader title="Pozvánka" back="/komunita" back-label="Komunita" />
     <PageState :loading="card.loading.value" :error="card.error.value" :empty="!card.loading.value && !card.error.value && !card.data.value" loading-text="Načítám pozvánku…" empty-title="Pozvánka není platná" empty-text="Zkontroluj kód nebo požádej kamaráda o nový odkaz." @retry="loadInvite">
-      <section v-if="card.data.value" class="card">
+      <section v-if="card.data.value" class="community-invite card">
         <div class="row">
-          <UserAvatar :src="card.data.value.avatar_url" :name="card.data.value.display_name || card.data.value.username" :size="44" />
-          <div>
-            <p class="text-body-lg-semibold">{{ card.data.value.display_name || card.data.value.username }}</p>
+          <UserAvatar :src="card.data.value.avatar_url" :name="card.data.value.display_name || card.data.value.username" :size="48" />
+          <div class="community-invite__identity">
+            <h2 class="text-body-lg-semibold">{{ card.data.value.display_name || card.data.value.username }}</h2>
             <p class="muted text-body-sm">@{{ card.data.value.username }}</p>
           </div>
         </div>
@@ -92,3 +92,22 @@ async function add() {
     </PageState>
   </div>
 </template>
+
+<style scoped>
+.community-invite {
+  max-width: 430px;
+  margin-inline: auto;
+  gap: var(--space-lg);
+  padding: var(--space-xl);
+  border: 1px solid var(--color-divider);
+}
+
+.community-invite__identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.community-invite :deep(.app-button) {
+  white-space: normal;
+}
+</style>

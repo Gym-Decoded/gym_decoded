@@ -6,6 +6,7 @@ import { withCount, type CommunityOverviewTab } from './community'
 const props = withDefaults(
   defineProps<{
     label?: string
+    panelId?: string
     /** Pending requests shown as "Žádosti · 2"; `null` hides the count. */
     requestCount: number | null
   }>(),
@@ -21,5 +22,5 @@ const tabs = computed(() => [
 </script>
 
 <template>
-  <CommunityTabList v-model="active" :tabs="tabs" :label="label" size="sm" />
+  <CommunityTabList v-model="active" :tabs="tabs" :label="label" :panel-id="panelId" size="sm" />
 </template>

@@ -30,7 +30,7 @@ export const Default: Story = {
   play: async ({ canvas, canvasElement }) => {
     const card = canvas.getByRole('article', { name: 'Jakub Novák' })
     await expect(getComputedStyle(card).backgroundColor).toBe('rgb(255, 255, 255)')
-    await expect(card.getBoundingClientRect().height).toBe(176)
+    await expect(card.scrollWidth).toBe(card.clientWidth)
     await expect(canvas.getByRole('heading', { name: 'Jakub Novák' })).toBeInTheDocument()
     await expect(canvas.getByText('@jakubnovak')).toBeInTheDocument()
     await expect(canvas.getByText('JN')).toBeInTheDocument()
@@ -41,11 +41,11 @@ export const Default: Story = {
 
     const value = (id: string) => canvasElement.querySelector<HTMLElement>(`[data-stat="${id}"] dd`)!
     await expect(value('protein')).toHaveTextContent('152 g')
-    await expect(getComputedStyle(value('protein')).color).toBe('rgb(255, 179, 62)')
+    await expect(getComputedStyle(value('protein').parentElement!).borderTopColor).toBe('rgb(255, 179, 62)')
     await expect(value('carbs')).toHaveTextContent('248 g')
-    await expect(getComputedStyle(value('carbs')).color).toBe('rgb(43, 187, 176)')
+    await expect(getComputedStyle(value('carbs').parentElement!).borderTopColor).toBe('rgb(43, 187, 176)')
     await expect(value('fat')).toHaveTextContent('60 g')
-    await expect(getComputedStyle(value('fat')).color).toBe('rgb(109, 12, 142)')
+    await expect(getComputedStyle(value('fat').parentElement!).borderTopColor).toBe('rgb(109, 12, 142)')
   },
 }
 

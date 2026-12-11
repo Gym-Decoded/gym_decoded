@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import ellipsisUrl from '../../assets/icons/workout-card-ellipsis.svg'
+import AppIcon from '../../components/base/AppIcon.vue'
 import CommunityOverviewHeader from '../../components/community/CommunityOverviewHeader.vue'
 import CommunityOverviewTabs from '../../components/community/CommunityOverviewTabs.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
-import CommunityRequestSwitcher from '../../components/community/CommunityRequestSwitcher.vue'
+import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
-import { friendCardProps, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
+import { friendCardProps, REQUEST_TYPE_LABELS, withCount, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
 import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
@@ -26,6 +26,8 @@ import {
 
 const route = useRoute()
 const router = useRouter()
+const overviewPanelId = useId()
+const requestsPanelId = useId()
 
 const tab = computed<CommunityOverviewTab>({
   get: () => (route.query.tab === 'requests' ? 'requests' : 'friends'),
@@ -35,7 +37,6 @@ const requestType = computed<CommunityRequestType>({
   get: () => route.query.typ === 'odeslane' ? 'sent' : 'received',
   set: (value) => void router.replace({ query: { ...route.query, typ: value === 'sent' ? 'odeslane' : undefined } }),
 })
-const switcherOpen = ref(false)
 
 const friends = useLoader(getFriends)
 const requests = useFriendRequests()
@@ -55,6 +56,10 @@ watch(tab, () => {
 
 const received = computed(() => requests.data.value?.received ?? [])
 const sent = computed(() => requests.data.value?.sent ?? [])
+const requestTabs = computed(() => [
+  { value: 'received' as const, label: withCount(REQUEST_TYPE_LABELS.received, received.value.length || null) },
+  { value: 'sent' as const, label: withCount(REQUEST_TYPE_LABELS.sent, sent.value.length || null) },
+])
 const busyId = ref<number | null>(null)
 const actionError = ref<string | null>(null)
 
@@ -95,83 +100,92 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
 </script>
 
 <template>
-  <div class="stack">
-    <CommunityOverviewHeader title="Komunita" @sharing="router.push('/komunita/sdileni')" />
-    <CommunityOverviewTabs v-model="tab" label="Komunita" :request-count="received.length || null" />
+  <div class="community-overview stack">
+    <CommunityOverviewHeader title="Komunita" @sharing="router.push('/komunita/sdileni')">
+      Sdílej svůj pokrok s přáteli.
+      <template #primary>
+        <AppButton class="community-add" to="/komunita/pridat">
+          <AppIcon name="plus-16" />
+          Přidat přítele
+        </AppButton>
+      </template>
+    </CommunityOverviewHeader>
+    <CommunityOverviewTabs v-model="tab" label="Komunita" :panel-id="overviewPanelId" :request-count="received.length || null" />
     <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
 
-    <PageState
-      v-if="tab === 'friends'"
-      :loading="friends.loading.value && !friends.data.value"
-      :error="friends.error.value"
-      :empty="!friends.data.value?.length"
-      empty-title="Zatím nemáš žádné přátele"
-      empty-text="Najdi kamaráda podle jména nebo mu pošli svůj QR kód."
-      @retry="friends.reload"
-    >
-      <template #empty><AppButton to="/komunita/pridat">Přidat přítele</AppButton></template>
-      <ul class="list-reset grid-2">
-        <li v-for="f in friends.data.value" :key="f.user_id" class="stack-sm">
-          <CommunityFriendCard v-bind="friendCardProps(f)">
-            <template #actions>
-              <button
-                type="button"
-                class="friend-more"
-                :aria-label="`Další možnosti přítele ${f.display_name || f.username}`"
-                aria-haspopup="dialog"
-                :aria-expanded="menuFor?.user_id === f.user_id"
-                @click="openMenu(f, $event)"
-              >
-                <img class="theme-icon" :src="ellipsisUrl" width="14" alt="" />
-              </button>
-            </template>
-          </CommunityFriendCard>
-          <p v-if="!f.shares.weight && !f.shares.energy && !f.shares.macros && !f.shares.streak" class="muted text-body-xs">Zatím nic nesdílí.</p>
-        </li>
-      </ul>
-    </PageState>
-
-    <template v-else>
-      <div class="community-requests-row">
-        <CommunityRequestSwitcher v-model="requestType" v-model:open="switcherOpen" label="Typ žádostí" :received-count="received.length" :sent-count="sent.length" />
-        <AppButton class="community-requests-row__add" to="/komunita/pridat">+ Přidat</AppButton>
+    <div :id="overviewPanelId" role="tabpanel" :aria-labelledby="`${overviewPanelId}-tab-${tab}`" tabindex="0">
+      <div v-if="tab === 'friends'" class="community-panel-content">
+        <PageState
+          :loading="friends.loading.value && !friends.data.value"
+          :error="friends.error.value"
+          :empty="!friends.data.value?.length"
+          loading-text="Načítám přátele…"
+          empty-title="Zatím nemáš žádné přátele"
+          empty-text="Najdi kamaráda podle jména nebo mu pošli svůj QR kód."
+          @retry="friends.reload"
+        >
+          <ul class="community-friends list-reset grid-2">
+            <li v-for="f in friends.data.value" :key="f.user_id">
+              <CommunityFriendCard v-bind="friendCardProps(f)">
+                <template #actions>
+                  <button
+                    type="button"
+                    class="friend-more"
+                    :aria-label="`Další možnosti přítele ${f.display_name || f.username}`"
+                    aria-haspopup="dialog"
+                    :aria-expanded="menuFor?.user_id === f.user_id"
+                    @click="openMenu(f, $event)"
+                  >
+                    <AppIcon name="ellipsis" :width="16" />
+                  </button>
+                </template>
+                <template v-if="!Object.values(f.shares).some(Boolean)" #footer>Zatím nic nesdílí.</template>
+              </CommunityFriendCard>
+            </li>
+          </ul>
+        </PageState>
       </div>
-      <PageState
-        :loading="requests.loading.value && !requests.data.value"
-        :error="requests.data.value ? null : requests.error.value"
-        :empty="requestType === 'received' ? !received.length : !sent.length"
-        :empty-title="requestType === 'received' ? 'Žádné nové žádosti' : 'Žádné odeslané žádosti'"
-        @retry="requests.reload"
-      >
-        <ul v-if="requestType === 'received'" class="list-reset stack-sm">
-          <li v-for="r in received" :key="r.request_id">
-            <CommunityRequestCard
-              :name="r.display_name || r.username"
-              :subtitle="`@${r.username} chce být tvým přítelem`"
-              :avatar-url="r.avatar_url"
-              accept-label="Přijmout"
-              decline-label="Odmítnout"
-              :busy="requests.responding.has(r.request_id)"
-              @accept="answer(r.request_id, true)"
-              @decline="answer(r.request_id, false)"
-            />
-          </li>
-        </ul>
-        <ul v-else class="list-reset stack-sm">
-          <li v-for="r in sent" :key="r.request_id">
-            <CommunitySentRequest
-              :name="r.display_name || r.username"
-              :handle="`@${r.username}`"
-              :avatar-url="r.avatar_url"
-              status="Čeká na přijetí"
-              cancel-label="Zrušit žádost"
-              :busy="busyId === r.request_id"
-              @cancel="act(r.request_id, () => cancelFriendRequest(r.request_id))"
-            />
-          </li>
-        </ul>
-      </PageState>
-    </template>
+
+      <div v-else class="community-requests stack">
+        <CommunityTabList v-model="requestType" :tabs="requestTabs" :panel-id="requestsPanelId" label="Typ žádostí" size="sm" />
+        <div :id="requestsPanelId" role="tabpanel" :aria-labelledby="`${requestsPanelId}-tab-${requestType}`" tabindex="0">
+          <div :key="requestType" class="community-panel-content">
+            <PageState
+              :loading="requests.loading.value && !requests.data.value"
+              :error="requests.data.value ? null : requests.error.value"
+              :empty="requestType === 'received' ? !received.length : !sent.length"
+              loading-text="Načítám žádosti…"
+              :empty-title="requestType === 'received' ? 'Žádné nové žádosti' : 'Žádné odeslané žádosti'"
+              @retry="requests.reload"
+            >
+              <ul v-if="requestType === 'received'" class="list-reset stack-sm">
+                <li v-for="r in received" :key="r.request_id">
+                  <CommunityRequestCard
+                    :name="r.display_name || r.username"
+                    :subtitle="`@${r.username} chce být tvým přítelem`"
+                    :avatar-url="r.avatar_url"
+                    :busy="requests.responding.has(r.request_id)"
+                    @accept="answer(r.request_id, true)"
+                    @decline="answer(r.request_id, false)"
+                  />
+                </li>
+              </ul>
+              <ul v-else class="list-reset stack-sm">
+                <li v-for="r in sent" :key="r.request_id">
+                  <CommunitySentRequest
+                    :name="r.display_name || r.username"
+                    :handle="`@${r.username}`"
+                    :avatar-url="r.avatar_url"
+                    :busy="busyId === r.request_id"
+                    @cancel="act(r.request_id, () => cancelFriendRequest(r.request_id))"
+                  />
+                </li>
+              </ul>
+            </PageState>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <AppActionMenu
       ref="menu"
@@ -193,30 +207,58 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
 </template>
 
 <style scoped>
-.community-requests-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: start;
-  gap: var(--space-md);
+.community-add.app-button {
+  padding-inline: var(--space-md);
+  background: var(--color-on-primary);
+  color: var(--color-brand-900);
 }
 
-.community-requests-row > * {
+.community-add.app-button:hover {
+  background: var(--color-brand-100);
+}
+
+.community-friends > li {
   min-width: 0;
 }
 
-.community-requests-row__add {
-  min-height: 52px;
+.community-panel-content :deep(.page-state) {
+  min-height: 144px;
+  justify-content: center;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .friend-more {
   display: grid;
-  flex: 0 0 32px;
+  flex: 0 0 44px;
   place-items: center;
-  height: 32px;
+  height: 44px;
+  margin-inline-end: calc(-1 * var(--space-md));
   padding: 0;
   border: 0;
   border-radius: var(--radius-md);
   background: transparent;
+  color: var(--color-neutral-strong);
   cursor: pointer;
+}
+
+.friend-more:hover,
+.friend-more[aria-expanded='true'] {
+  background: var(--color-neutral-100);
+  color: var(--color-primary-700);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .community-panel-content {
+    animation: community-panel-in 180ms ease-out both;
+  }
+}
+
+@keyframes community-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 </style>

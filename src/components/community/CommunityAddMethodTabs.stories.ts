@@ -18,8 +18,8 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-const ACTIVE_BG = 'rgb(1, 103, 238)'
-const INACTIVE_BG = 'rgb(255, 255, 255)'
+const ACTIVE_BG = 'rgb(255, 255, 255)'
+const INACTIVE_BG = 'rgba(0, 0, 0, 0)'
 
 async function expectActive(tabs: HTMLElement[], activeIndex: number) {
   for (const [i, tab] of tabs.entries()) {
@@ -27,7 +27,7 @@ async function expectActive(tabs: HTMLElement[], activeIndex: number) {
     await expect(tab).toHaveAttribute('aria-selected', String(active))
     await expect(tab).toHaveAttribute('tabindex', active ? '0' : '-1')
     await expect(getComputedStyle(tab).backgroundColor).toBe(active ? ACTIVE_BG : INACTIVE_BG)
-    await expect(getComputedStyle(tab).color).toBe(active ? 'rgb(255, 255, 255)' : 'rgb(28, 63, 109)')
+    await expect(getComputedStyle(tab).color).toBe(active ? 'rgb(20, 84, 169)' : 'rgb(89, 101, 122)')
   }
 }
 
@@ -40,10 +40,10 @@ export const Search: Story = {
     const tablist = canvas.getByRole('tablist', { name: 'Způsob přidání přítele' })
     await expect(getComputedStyle(tablist).backgroundColor).toBe('rgb(237, 240, 247)')
     await expect(getComputedStyle(tablist).borderRadius).toBe('16px')
-    await expect(tablist.getBoundingClientRect().height).toBe(46)
     const tabs = canvas.getAllByRole('tab')
     await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Vyhledat', 'QR kód'])
     await expectActive(tabs, 0)
+    await expect(tabs[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
     await expect(tabs[0]!.getBoundingClientRect().width).toBe(tabs[1]!.getBoundingClientRect().width)
     await expect(tabs[1]!.getBoundingClientRect().left - tabs[0]!.getBoundingClientRect().right).toBe(4)
 

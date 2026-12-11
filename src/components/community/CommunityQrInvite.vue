@@ -59,9 +59,14 @@ withDefaults(
 .community-qr-invite__code {
   display: block;
   flex-shrink: 0;
+  margin-block: var(--space-md);
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 4px var(--color-pill);
 }
 
 .community-qr-invite__hint {
-  color: var(--color-neutral-muted);
+  max-width: 40ch;
+  color: var(--color-neutral-strong);
+  line-height: 1.5;
 }
 </style>

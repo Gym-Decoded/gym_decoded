@@ -75,45 +75,70 @@ async function set(key: Key, value: boolean) {
     <PageHeader title="Sdílení s přáteli" back="/komunita" back-label="Komunita">
       <p class="muted text-body-sm">Vybrané statistiky uvidí jen potvrzení přátelé.</p>
     </PageHeader>
-    <section class="card" aria-labelledby="preview-title">
-      <h2 id="preview-title" class="text-body-md-semibold">Takhle tě vidí přátelé</h2>
-      <PageState :loading="preview.loading.value && !preview.data.value" :error="preview.error.value" @retry="preview.reload">
-        <CommunityFriendCard
-          v-if="preview.data.value"
-          v-bind="friendCardProps(preview.data.value)"
-        />
-        <p v-if="preview.data.value && !Object.values(preview.data.value.shares).some(Boolean)" class="muted text-body-sm">Přátelé uvidí tvůj profil. Sdílení dalších údajů je vypnuté.</p>
-      </PageState>
-    </section>
-    <PageState :loading="settings.loading.value" :error="settings.error.value" @retry="settings.reload">
-      <section class="card" aria-labelledby="sharing-title">
-        <h2 id="sharing-title" class="text-body-md-semibold">Co sdílím</h2>
-        <ul class="list-reset">
-          <li v-for="o in OPTIONS" :key="o.key" class="list-row">
-            <span class="text-body-sm">{{ o.label }}</span>
+    <div class="community-sharing">
+      <div class="stack">
+        <PageState :loading="settings.loading.value" :error="settings.error.value" @retry="settings.reload">
+          <section class="card community-sharing__settings" aria-labelledby="sharing-title">
+            <h2 id="sharing-title" class="text-body-md-semibold">Co sdílím</h2>
+            <ul class="list-reset">
+              <li v-for="o in OPTIONS" :key="o.key" class="list-row">
+                <span class="text-body-sm">{{ o.label }}</span>
+                <CommunitySharingSwitch
+                  :label="o.label"
+                  :model-value="values[o.key]"
+                  :disabled="state === 'pending'"
+                  @update:model-value="set(o.key, $event)"
+                />
+              </li>
+            </ul>
+            <SaveStatus :state="state" :error="error" savedText="Uloženo – přátelé uvidí změnu hned" @retry="settings.reload" />
+          </section>
+        </PageState>
+        <section class="card community-sharing__settings" aria-labelledby="friend-settings">
+          <div class="row-between">
+            <h2 id="friend-settings" class="text-body-md-semibold">Přijímat žádosti o přátelství</h2>
             <CommunitySharingSwitch
-              :label="o.label"
-              :model-value="values[o.key]"
-              :disabled="state === 'pending'"
-              @update:model-value="set(o.key, $event)"
+              :model-value="details?.allow_friend_requests ?? true"
+              label="Přijímat žádosti o přátelství"
+              :disabled="!details || requestsBusy"
+              @update:model-value="setFriendRequests"
             />
-          </li>
-        </ul>
-        <SaveStatus :state="state" :error="error" savedText="Uloženo – přátelé uvidí změnu hned" @retry="settings.reload" />
-      </section>
-    </PageState>
-    <section class="card" aria-labelledby="friend-settings">
-      <div class="row-between">
-        <h2 id="friend-settings" class="text-body-md-semibold">Přijímat žádosti o přátelství</h2>
-        <CommunitySharingSwitch
-          :model-value="details?.allow_friend_requests ?? true"
-          label="Přijímat žádosti o přátelství"
-          :disabled="!details || requestsBusy"
-          @update:model-value="setFriendRequests"
-        />
+          </div>
+          <p class="muted text-body-sm">Platí i pro pozvánky přes odkaz a QR kód.</p>
+          <p v-if="requestsError" class="danger-text text-body-sm" role="alert">{{ requestsError }}</p>
+        </section>
       </div>
-      <p class="muted text-body-sm">Platí i pro pozvánky přes odkaz a QR kód.</p>
-      <p v-if="requestsError" class="danger-text text-body-sm" role="alert">{{ requestsError }}</p>
-    </section>
+      <section class="community-sharing__preview stack-sm" aria-labelledby="preview-title">
+        <h2 id="preview-title" class="text-body-md-semibold">Takhle tě vidí přátelé</h2>
+        <PageState :loading="preview.loading.value && !preview.data.value" :error="preview.error.value" @retry="preview.reload">
+          <CommunityFriendCard v-if="preview.data.value" v-bind="friendCardProps(preview.data.value)">
+            <template v-if="!Object.values(preview.data.value.shares).some(Boolean)" #footer>
+              Přátelé uvidí tvůj profil. Sdílení dalších údajů je vypnuté.
+            </template>
+          </CommunityFriendCard>
+        </PageState>
+      </section>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.community-sharing {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.community-sharing__settings {
+  border: 1px solid var(--color-divider);
+}
+
+.community-sharing__preview {
+  padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-200);
+  color: var(--color-primary-900);
+}
+</style>

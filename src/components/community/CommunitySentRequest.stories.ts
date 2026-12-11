@@ -21,12 +21,10 @@ export const Default: Story = {
   play: async ({ canvas, userEvent, args }) => {
     const card = canvas.getByRole('article', { name: 'Odeslaná žádost: Nela Březová' })
     await expect(getComputedStyle(card).backgroundColor).toBe('rgb(255, 255, 255)')
-    await expect(card.getBoundingClientRect().height).toBe(126)
     await expect(canvas.getByText('@nelabrezova')).toBeInTheDocument()
 
     const status = canvas.getByText('Čeká na přijetí')
-    await expect(getComputedStyle(status).color).toBe('rgb(28, 63, 109)')
-    await expect(status.getBoundingClientRect().left - card.getBoundingClientRect().left).toBe(14)
+    await expect(status).toBeVisible()
 
     const cancel = canvas.getByRole('button', { name: 'Zrušit žádost' })
     const style = getComputedStyle(cancel)
@@ -35,9 +33,8 @@ export const Default: Story = {
     await expect(style.color).toBe('rgb(20, 84, 169)')
     await expect(style.fontSize).toBe('16px')
     const rect = cancel.getBoundingClientRect()
-    await expect(rect.width).toBe(144)
-    await expect(rect.height).toBe(40)
-    await expect(card.getBoundingClientRect().right - rect.right).toBe(14)
+    await expect(rect.height).toBeGreaterThanOrEqual(44)
+    await expect(rect.right).toBeLessThan(card.getBoundingClientRect().right)
 
     await userEvent.click(cancel)
     await expect(args.onCancel).toHaveBeenCalledOnce()

@@ -57,20 +57,24 @@ const emit = defineEmits<{
 <style scoped>
 .community-request-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
   width: 100%;
   padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .community-request-card__identity {
   display: flex;
+  flex: 1 1 240px;
   align-items: center;
-  gap: var(--space-md);
-  width: 100%;
+  gap: 12px;
+  min-width: 0;
 }
 
 .community-request-card__text {
@@ -78,36 +82,34 @@ const emit = defineEmits<{
 }
 
 .community-request-card__name {
-  color: var(--color-neutral-900);
+  color: var(--color-black-800);
 }
 
 .community-request-card__subtitle {
-  color: var(--color-neutral-muted);
+  color: var(--color-neutral-strong);
 }
 
 .community-request-card__name,
 .community-request-card__subtitle {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .community-request-card__actions {
   display: flex;
-  align-items: flex-start;
+  flex: 1 1 220px;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-md);
-  width: 100%;
-  height: 40px;
 }
 
 .community-request-card__button {
   display: flex;
-  flex: 1 0 0;
+  flex: 1 0 auto;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 36px;
+  min-height: 44px;
   padding: 0 var(--space-md);
   border: 0;
   border-radius: var(--radius-md);
@@ -125,8 +127,16 @@ const emit = defineEmits<{
   color: var(--color-on-primary);
 }
 
+.community-request-card__button--accept:hover:not(:disabled) {
+  background: var(--color-brand-700);
+}
+
 .community-request-card__button--decline {
-  background: var(--color-neutral-100);
-  color: var(--color-primary-900);
+  background: var(--color-neutral-200);
+  color: var(--color-black-800);
+}
+
+.community-request-card__button--decline:hover:not(:disabled) {
+  background: var(--color-neutral-300);
 }
 </style>

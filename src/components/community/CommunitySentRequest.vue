@@ -42,9 +42,11 @@ const emit = defineEmits<{ cancel: [event: MouseEvent] }>()
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding-bottom: 6px;
+  padding-bottom: var(--space-md);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
-  background: var(--color-white);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .community-sent-request__identity {
@@ -53,25 +55,22 @@ const emit = defineEmits<{ cancel: [event: MouseEvent] }>()
 
 .community-sent-request__footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  height: 54px;
-  padding: 0 14px;
+  min-height: 54px;
+  padding: 0 var(--space-lg);
 }
 
 .community-sent-request__status {
   min-width: 0;
-  overflow: hidden;
-  color: var(--color-primary-900);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--color-neutral-strong);
 }
 
-/* Figma sizes the shared secondary button to 144×40 here. */
 .community-sent-request__footer .community-sent-request__cancel {
   flex-shrink: 0;
-  width: 144px;
-  height: 40px;
+  width: auto;
+  min-height: 44px;
 }
 </style>

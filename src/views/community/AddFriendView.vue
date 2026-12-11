@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import QRCode from 'qrcode'
 import CommunityAddMethodTabs from '../../components/community/CommunityAddMethodTabs.vue'
@@ -12,6 +12,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import UserAvatar from '../../components/app/UserAvatar.vue'
+import AppIcon from '../../components/base/AppIcon.vue'
 import { useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { APP_URL } from '../../lib/config'
@@ -20,6 +21,7 @@ import { searchProfiles, sendFriendRequest, respondFriendRequest, type ProfileCa
 
 const router = useRouter()
 const { profile } = useSession()
+const methodPanelId = useId()
 
 const method = ref<CommunityAddMethod>('search')
 const query = ref('')
@@ -161,65 +163,99 @@ onBeforeUnmount(() => {
 <template>
   <div class="stack">
     <PageHeader title="Přidat přítele" back="/komunita" back-label="Komunita" />
-    <CommunityAddMethodTabs v-model="method" label="Způsob přidání" />
+    <CommunityAddMethodTabs v-model="method" label="Způsob přidání" :panel-id="methodPanelId" />
 
-    <template v-if="method === 'search'">
-      <CommunitySearchField v-model="query" label="Hledat podle jména nebo uživatelského jména" placeholder="Jméno nebo @přezdívka" @clear="query = ''" />
-      <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
-      <section v-if="query.trim().length >= 2" class="card" aria-live="polite">
-        <PageState :loading="loading && !results.length" :error="error" :empty="!loading && searched === query.trim() && !results.length" empty-title="Nikoho jsme nenašli" @retry="search">
-          <ul class="list-reset">
-            <li v-for="r in results" :key="r.id" class="list-row">
-              <div class="search-account">
-                <UserAvatar :src="r.avatar_url" :name="r.display_name || r.username" :size="36" />
-                <div class="search-account__text">
-                  <p class="text-body-sm-semibold">{{ r.display_name || r.username }}</p>
-                  <p class="muted text-body-xs">@{{ r.username }}</p>
+    <div :id="methodPanelId" role="tabpanel" :aria-labelledby="`${methodPanelId}-tab-${method}`" tabindex="0">
+      <div v-if="method === 'search'" class="community-search-panel">
+        <CommunitySearchField v-model="query" label="Hledat podle jména nebo uživatelského jména" placeholder="Jméno nebo @přezdívka" @clear="query = ''" />
+        <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
+        <div v-if="query.trim().length >= 2" aria-live="polite">
+          <PageState :loading="loading && !results.length" :error="error" :empty="!loading && searched === query.trim() && !results.length" empty-title="Nikoho jsme nenašli" @retry="search">
+            <ul class="list-reset">
+              <li v-for="r in results" :key="r.id" class="list-row">
+                <div class="search-account">
+                  <UserAvatar :src="r.avatar_url" :name="r.display_name || r.username" :size="36" />
+                  <div class="search-account__text">
+                    <p class="text-body-sm-semibold">{{ r.display_name || r.username }}</p>
+                    <p class="muted text-body-xs">@{{ r.username }}</p>
+                  </div>
                 </div>
-              </div>
-              <AppButton
-                :variant="r.relationship === 'none' || r.relationship === 'request_received' ? 'primary' : 'secondary'"
-                :disabled="r.relationship === 'friend' || r.relationship === 'request_sent' || r.relationship === 'self'"
-                :busy="busyId === r.id"
-                @click="add(r)"
-              >
-                {{ RELATION_LABELS[r.relationship] }}
-              </AppButton>
-            </li>
-          </ul>
-        </PageState>
-      </section>
-      <p v-else class="muted text-body-sm">Zadej alespoň 2 znaky.</p>
-    </template>
-
-    <template v-else>
-      <CommunityQrInvite
-        v-if="qrSrc"
-        :name="profile?.display_name || profile?.username || ''"
-        :handle="`@${profile?.username ?? ''}`"
-        hint="Jakmile si kamarád načte kód a otevře pozvánku, přijde ti žádost o přátelství."
-        :qr-src="qrSrc"
-      />
-      <p v-else-if="qrError" class="danger-text text-body-sm" role="alert">QR kód se nepodařilo vytvořit.</p>
-      <AppButton block aria-haspopup="dialog" @click="scanCamera">Naskenovat QR kód</AppButton>
-
-      <AppDialog v-model:open="scannerOpen" title="Naskenovat QR kód" @close="stop">
-        <div class="stack-sm">
-          <CommunityScannerArea v-show="camera !== 'off'">
-            <video ref="video" muted playsinline aria-label="Náhled kamery" />
-          </CommunityScannerArea>
-          <p v-if="camera !== 'off'" class="muted text-body-sm" role="status">
-            {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na QR kód přítele.' }}
-          </p>
-          <p v-if="cameraError || scanError" class="danger-text text-body-sm" role="alert">{{ cameraError || scanError }}</p>
-          <AppButton v-if="cameraError" @click="scanCamera">Zkusit znovu</AppButton>
+                <AppButton
+                  :variant="r.relationship === 'none' || r.relationship === 'request_received' ? 'primary' : 'secondary'"
+                  :disabled="r.relationship === 'friend' || r.relationship === 'request_sent' || r.relationship === 'self'"
+                  :busy="busyId === r.id"
+                  @click="add(r)"
+                >
+                  {{ RELATION_LABELS[r.relationship] }}
+                </AppButton>
+              </li>
+            </ul>
+          </PageState>
         </div>
-      </AppDialog>
-    </template>
+        <p v-else class="muted text-body-sm">Zadej alespoň 2 znaky.</p>
+      </div>
+
+      <div v-else class="community-qr-panel">
+        <CommunityQrInvite
+          v-if="qrSrc"
+          :name="profile?.display_name || profile?.username || ''"
+          :handle="`@${profile?.username ?? ''}`"
+          hint="Jakmile si kamarád načte kód a otevře pozvánku, přijde ti žádost o přátelství."
+          :qr-src="qrSrc"
+        />
+        <p v-else-if="qrError" class="danger-text text-body-sm" role="alert">QR kód se nepodařilo vytvořit.</p>
+        <AppButton block aria-haspopup="dialog" @click="scanCamera">
+          <AppIcon name="qr-code" :width="18" />
+          Naskenovat QR kód
+        </AppButton>
+
+        <AppDialog v-model:open="scannerOpen" title="Naskenovat QR kód" @close="stop">
+          <div class="stack-sm">
+            <CommunityScannerArea v-show="camera !== 'off'">
+              <video ref="video" muted playsinline aria-label="Náhled kamery" />
+            </CommunityScannerArea>
+            <p v-if="camera !== 'off'" class="muted text-body-sm" role="status">
+              {{ camera === 'starting' ? 'Spouštím kameru…' : 'Namiř kameru na QR kód přítele.' }}
+            </p>
+            <p v-if="cameraError || scanError" class="danger-text text-body-sm" role="alert">{{ cameraError || scanError }}</p>
+            <AppButton v-if="cameraError" @click="scanCamera">Zkusit znovu</AppButton>
+          </div>
+        </AppDialog>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
+.community-search-panel,
+.community-qr-panel {
+  display: grid;
+  gap: var(--space-lg);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.community-qr-panel {
+  max-width: 430px;
+  margin-inline: auto;
+}
+
+.community-qr-panel :deep(.community-qr-invite) {
+  padding: var(--space-md) 0 0;
+}
+
+.community-search-panel .list-row {
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.community-search-panel .list-row:last-child {
+  padding-bottom: 0;
+}
+
 .search-account {
   display: flex;
   align-items: center;
