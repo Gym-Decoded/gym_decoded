@@ -3451,7 +3451,12 @@ export type Database = {
       };
       set_coach_mode: { Args: { p_enabled: boolean }; Returns: undefined };
       set_coaching_permissions: {
-        Args: { p_nutrition: string; p_relationship_id: string; p_share_weight: boolean; p_workouts: string };
+        Args: {
+          p_nutrition: string;
+          p_relationship_id: string;
+          p_share_weight: boolean;
+          p_workouts: string;
+        };
         Returns: undefined;
       };
       start_workout_session: { Args: { p_workout_id: number }; Returns: Json };
