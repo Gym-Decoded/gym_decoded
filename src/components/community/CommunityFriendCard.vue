@@ -43,20 +43,23 @@ const macros = computed(() =>
 
 <template>
   <article class="community-friend-card" :aria-label="name">
-    <div class="community-friend-card__header">
-      <div class="community-friend-card__identity">
-        <UserAvatar :src="avatarUrl" :name="name" />
-        <div class="community-friend-card__name">
-          <h3 class="text-body-md-semibold community-friend-card__title">{{ name }}</h3>
-          <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
+    <header class="stack-sm">
+      <div class="community-friend-card__header">
+        <div class="community-friend-card__identity">
+          <UserAvatar :src="avatarUrl" :name="name" />
+          <div class="community-friend-card__name">
+            <h3 class="text-body-md-semibold community-friend-card__title">{{ name }}</h3>
+            <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
+          </div>
+        </div>
+        <div class="community-friend-card__trailing">
+          <LoginStreak v-if="streakDays != null" :days="streakDays" />
+          <!-- Place for the host view's actions (e.g. the ellipsis menu in the friends list). -->
+          <slot name="actions" />
         </div>
       </div>
-      <div class="community-friend-card__trailing">
-        <LoginStreak v-if="streakDays != null" :days="streakDays" />
-        <!-- Place for the host view's actions (e.g. the ellipsis menu in the friends list). -->
-        <slot name="actions" />
-      </div>
-    </div>
+      <CommunityAchievementList v-if="achievements?.length" :medals="achievements" icons-only />
+    </header>
 
     <dl v-if="bodyStats.length" class="community-friend-card__row community-friend-card__row--body">
       <div v-for="stat in bodyStats" :key="stat.id" class="community-friend-card__stat" :data-stat="stat.id">
@@ -77,7 +80,6 @@ const macros = computed(() =>
         <dd class="text-body-sm-semibold">{{ format(stat.value, 'g') }}</dd>
       </div>
     </dl>
-    <CommunityAchievementList v-if="achievements?.length" :medals="achievements" />
     <p v-if="$slots.footer" class="community-friend-card__footer text-body-sm"><slot name="footer" /></p>
   </article>
 </template>
