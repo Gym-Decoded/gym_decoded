@@ -76,7 +76,12 @@ export const SharedMedals: Story = {
     await expect(identity).toContainElement(canvas.getByText('7 dní'))
     await expect(identity?.lastElementChild).toBe(medals)
     await expect(identity?.nextElementSibling).toContainElement(canvas.getByText('Váha'))
-    await expect(medals.querySelectorAll('svg')).toHaveLength(2)
+    const artwork = medals.querySelectorAll('svg')
+    await expect(artwork).toHaveLength(2)
+    for (const medal of artwork) {
+      await expect(medal).toHaveAttribute('viewBox', '8 28 80 80')
+      await expect(medal.querySelector('[id$="-ribbon"]')).toBeNull()
+    }
     await expect(canvas.getByText('Síla v pohybu – Zlato')).toHaveClass('visually-hidden')
     await expect(canvas.getByText('Držím tempo – Stříbro')).toHaveClass('visually-hidden')
   },
