@@ -9,6 +9,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppIcon from '../../components/base/AppIcon.vue'
 import CoachingFoodForm from '../../components/community/CoachingFoodForm.vue'
 import CoachingIdentity from '../../components/community/CoachingIdentity.vue'
+import CoachingProgress from '../../components/community/CoachingProgress.vue'
 import CoachingWorkoutForm from '../../components/community/CoachingWorkoutForm.vue'
 import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import { getCoachingDay, updateCoaching } from '../../lib/api/coaching'
@@ -24,15 +25,16 @@ const router = useRouter()
 const { today, userId } = useSession()
 const day = ref(today())
 const dateInput = ref(day.value)
-const active = ref<'workouts' | 'nutrition'>('workouts')
+const active = ref<'workouts' | 'nutrition' | 'progress'>('workouts')
 const tabs = [
   { value: 'workouts', label: 'Tréninky', icon: 'dumbbell' },
   { value: 'nutrition', label: 'Jídelníček', icon: 'burger' },
+  { value: 'progress', label: 'Statistiky', icon: 'chart' },
 ] as const
 const panelId = useId()
 const clients = { path: '/komunita', query: { tab: 'clients' } }
 const diary = useLoader(() => userId.value ? getCoachingDay(relationshipId, day.value) : Promise.resolve(null))
-const composer = ref<typeof active.value | null>(null)
+const composer = ref<'workouts' | 'nutrition' | null>(null)
 const composerOpen = computed({
   get: () => composer.value !== null,
   set: (open) => { if (!open) composer.value = null },
@@ -58,7 +60,7 @@ watch([() => relationshipId, userId, day], () => {
 }, { immediate: true, flush: 'sync' })
 
 watch(diary.data, (current, previous) => {
-  if (!previous && current?.workouts_access === 'none' && current.nutrition_access !== 'none') active.value = 'nutrition'
+  if (active.value === 'workouts' && !previous && current?.workouts_access === 'none' && current.nutrition_access !== 'none') active.value = 'nutrition'
   if (composer.value === 'workouts' && !canLogWorkout.value) composer.value = null
   if (composer.value === 'nutrition' && !canLogFood.value) composer.value = null
 })
@@ -89,7 +91,7 @@ const end = useTargetDialog(async (id: string) => {
       <CoachingIdentity v-if="diary.data.value && !diary.error.value" :person="diary.data.value.client" />
     </PageHeader>
 
-    <div class="coaching-date" aria-label="Datum deníku">
+    <div v-if="active !== 'progress'" class="coaching-date" aria-label="Datum deníku">
       <AppButton variant="secondary" aria-label="Předchozí den" @click="shiftDay(-1)"><AppIcon name="angle-left" :width="9" /></AppButton>
       <AppField v-model="dateInput" label="Datum deníku" type="date" hide-label @focusout="dateInput = day" />
       <AppButton variant="secondary" aria-label="Další den" @click="shiftDay(1)"><AppIcon name="angle-right" :width="9" /></AppButton>
@@ -97,7 +99,7 @@ const end = useTargetDialog(async (id: string) => {
 
     <PageState :loading="diary.loading.value && !diary.data.value" :error="diary.error.value" @retry="diary.reload">
       <template v-if="diary.data.value">
-        <CommunityTabList v-model="active" :tabs="tabs" label="Deník klienta" :panel-id="panelId" size="sm" />
+        <CommunityTabList v-model="active" class="coaching-diary-tabs" :tabs="tabs" label="Deník klienta" :panel-id="panelId" size="sm" />
 
         <div :id="panelId" class="stack" role="tabpanel" :aria-labelledby="`${panelId}-tab-${active}`" tabindex="0">
           <section v-if="active === 'workouts'" class="stack-sm" aria-labelledby="client-workouts-title">
@@ -138,7 +140,7 @@ const end = useTargetDialog(async (id: string) => {
             </details>
           </section>
 
-          <section v-else class="stack-sm" aria-labelledby="client-nutrition-title">
+          <section v-else-if="active === 'nutrition'" class="stack-sm" aria-labelledby="client-nutrition-title">
             <header class="card coaching-section__header">
               <div>
                 <h2 id="client-nutrition-title" class="text-body-lg-semibold">Jídelníček</h2>
@@ -172,6 +174,7 @@ const end = useTargetDialog(async (id: string) => {
               </article>
             </template>
           </section>
+          <CoachingProgress v-else :key="relationshipId" :relationship-id="relationshipId" />
         </div>
 
         <AppButton class="coaching-end" variant="text" @click="end.show(relationshipId)">Ukončit spolupráci</AppButton>
@@ -206,6 +209,16 @@ const end = useTargetDialog(async (id: string) => {
 </template>
 
 <style scoped>
+.coaching-diary-tabs :deep(.community-search-tab) {
+  padding-inline: var(--space-xs);
+}
+
+@media (width < 380px) {
+  .coaching-diary-tabs :deep(.app-icon) {
+    display: none;
+  }
+}
+
 .coaching-date {
   display: grid;
   grid-template-columns: auto minmax(0, 170px) auto;

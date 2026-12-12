@@ -3,11 +3,12 @@ import { unwrap } from '../errors'
 import type { MealType } from '../nutrition'
 
 export type CoachingAccess = 'none' | 'read' | 'write'
-export type CoachingAction = 'accept' | 'decline' | 'cancel' | 'permissions' | 'end'
+export type CoachingAction = 'accept' | 'decline' | 'cancel' | 'end'
 
 export interface CoachingPermissions {
   workouts: CoachingAccess
   nutrition: CoachingAccess
+  share_weight: boolean
 }
 
 export interface CoachingPerson {
@@ -72,6 +73,25 @@ export interface CoachingDay {
   nutrition: CoachingFood[] | null
 }
 
+interface WeightMeasurement {
+  day: string
+  weight_kg: number
+}
+
+export interface CoachingProgress {
+  from: string
+  to: string
+  weight: { latest: WeightMeasurement | null; series: WeightMeasurement[] } | null
+  workouts: { completed: number; duration_seconds: number; sets: number } | null
+  nutrition: {
+    logged_days: number
+    average_kcal: number | null
+    average_protein_g: number | null
+    average_carbs_g: number | null
+    average_fat_g: number | null
+  } | null
+}
+
 export interface CoachingExerciseInput {
   exercise_id: number
   sets: { load_kg: number; reps: number }[]
@@ -93,17 +113,28 @@ export async function requestCoaching(coachId: string) {
   return unwrap(await supabase.rpc('request_coaching', { p_coach_id: coachId }))
 }
 
-export async function updateCoaching(id: string, action: CoachingAction, permissions?: CoachingPermissions) {
+export async function updateCoaching(id: string, action: CoachingAction) {
   return unwrap(await supabase.rpc('update_coaching', {
     p_relationship_id: id,
     p_action: action,
-    p_workouts: permissions?.workouts,
-    p_nutrition: permissions?.nutrition,
+  }))
+}
+
+export async function setCoachingPermissions(id: string, permissions: CoachingPermissions) {
+  return unwrap(await supabase.rpc('set_coaching_permissions', {
+    p_relationship_id: id,
+    p_workouts: permissions.workouts,
+    p_nutrition: permissions.nutrition,
+    p_share_weight: permissions.share_weight,
   }))
 }
 
 export async function getCoachingDay(id: string, day: string) {
   return unwrap(await supabase.rpc('get_coaching_day', { p_relationship_id: id, p_day: day }))
+}
+
+export async function getCoachingProgress(id: string, days: number) {
+  return unwrap(await supabase.rpc('get_coaching_progress', { p_relationship_id: id, p_days: days }))
 }
 
 export async function logCoachingFood(requestId: string, id: string, day: string, meal: MealType, foodId: number, quantity: number) {

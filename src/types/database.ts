@@ -2859,6 +2859,7 @@ export type Database = {
       get_cart: { Args: { p_payment_method?: string; p_shipping_method?: string }; Returns: Json };
       get_coaching: { Args: Record<PropertyKey, never>; Returns: Json };
       get_coaching_day: { Args: { p_day: string; p_relationship_id: string }; Returns: Json };
+      get_coaching_progress: { Args: { p_days: number; p_relationship_id: string }; Returns: Json };
       get_diary_calendar: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -3449,6 +3450,15 @@ export type Database = {
         };
       };
       set_coach_mode: { Args: { p_enabled: boolean }; Returns: undefined };
+      set_coaching_permissions: {
+        Args: {
+          p_nutrition: string;
+          p_relationship_id: string;
+          p_share_weight: boolean;
+          p_workouts: string;
+        };
+        Returns: undefined;
+      };
       start_workout_session: { Args: { p_workout_id: number }; Returns: Json };
       submit_complaint: {
         Args: {

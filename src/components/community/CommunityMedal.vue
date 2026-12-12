@@ -2,12 +2,14 @@
 import { useId } from 'vue'
 import type { AchievementId, MedalMetal } from './achievements'
 
-defineProps<{ motif: AchievementId; metal: MedalMetal | 'locked' }>()
+withDefaults(defineProps<{ motif: AchievementId; metal: MedalMetal | 'locked'; showRibbon?: boolean }>(), {
+  showRibbon: true,
+})
 const id = useId()
 </script>
 
 <template>
-  <svg class="medal" :data-metal="metal" :data-motif="motif" viewBox="0 0 96 104" aria-hidden="true">
+  <svg class="medal" :data-metal="metal" :data-motif="motif" :viewBox="showRibbon ? '0 0 96 104' : '8 28 80 80'" aria-hidden="true">
     <defs>
       <linearGradient :id="id + '-rim'" x2=".76" y2="1">
         <stop stop-color="var(--medal-light)" />
@@ -19,17 +21,19 @@ const id = useId()
         <stop stop-color="var(--medal-face)" />
         <stop offset="1" stop-color="var(--medal-shade)" />
       </linearGradient>
-      <linearGradient :id="id + '-ribbon'" x2=".3" y2="1">
+      <linearGradient v-if="showRibbon" :id="id + '-ribbon'" x2=".3" y2="1">
         <stop stop-color="var(--ribbon-light)" />
         <stop offset="1" stop-color="var(--ribbon-dark)" />
       </linearGradient>
     </defs>
-    <g :fill="'url(#' + id + '-ribbon)'">
-      <path d="M22 4h15l14 28-14 9z" />
-      <path d="M59 4h15L59 41l-15-9z" />
-    </g>
-    <path d="m27 6 13 29m28-29L55 35" fill="none" stroke="var(--ribbon-light)" stroke-width="1.5" />
-    <rect x="41" y="30" width="14" height="10" rx="3" fill="var(--medal-shade)" stroke="var(--medal-metal)" stroke-width="2" />
+    <template v-if="showRibbon">
+      <g :fill="'url(#' + id + '-ribbon)'">
+        <path d="M22 4h15l14 28-14 9z" />
+        <path d="M59 4h15L59 41l-15-9z" />
+      </g>
+      <path d="m27 6 13 29m28-29L55 35" fill="none" stroke="var(--ribbon-light)" stroke-width="1.5" />
+      <rect x="41" y="30" width="14" height="10" rx="3" fill="var(--medal-shade)" stroke="var(--medal-metal)" stroke-width="2" />
+    </template>
 
     <g :fill="'url(#' + id + '-rim)'" stroke="var(--medal-shade)" stroke-width="1.2">
       <path v-if="metal === 'diamond'" d="m48 35 23 5 12 18v21L67 95l-19 6-19-6-16-16V58l12-18z" />

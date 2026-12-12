@@ -20,7 +20,7 @@ const earned = computed(() => ACHIEVEMENTS.flatMap((medal) => {
     aria-label="Získané medaile"
   >
     <li v-for="medal in earned" :key="medal.id" class="text-body-xs" :class="{ 'achievement-list__medal': !iconsOnly }">
-      <CommunityMedal class="achievement-list__art" :motif="medal.id" :metal="medal.rank.metal" />
+      <CommunityMedal class="achievement-list__art" :motif="medal.id" :metal="medal.rank.metal" :show-ribbon="false" />
       <span v-if="iconsOnly" class="visually-hidden">{{ medal.name }} – {{ medal.rank.label }}</span>
       <div v-else>
         <strong>{{ medal.name }}</strong>
