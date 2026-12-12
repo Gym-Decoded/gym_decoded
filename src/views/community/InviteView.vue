@@ -8,13 +8,13 @@ import UserAvatar from '../../components/app/UserAvatar.vue'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage } from '../../lib/errors'
 import { useSession } from '../../lib/session'
-import { getProfileByInviteCode, respondFriendRequest, sendFriendRequest, sendScannedFriendRequest } from '../../lib/api/social'
+import { getProfileByInviteCode, respondFriendRequest, sendFriendRequest, sendInviteFriendRequest } from '../../lib/api/social'
 
 const route = useRoute()
 const router = useRouter()
 const { userId } = useSession()
 const code = computed(() => String(route.params.code ?? '').toUpperCase())
-const autoSend = computed(() => route.query.qr === '1')
+const autoSend = computed(() => route.query.qr === '1' || route.query.pridat === '1')
 const busy = ref(false)
 const error = ref<string | null>(null)
 let lookup: AbortController | undefined
@@ -26,12 +26,12 @@ const card = useLoader(async () => {
   const { signal } = request
   const inviteCode = code.value
   const sender = userId.value
-  const scanned = autoSend.value
+  const send = autoSend.value
   if (!/^[A-Z0-9]{6,12}$/.test(inviteCode)) return null
 
   const profile = await getProfileByInviteCode(inviteCode, signal)
-  if (!scanned || profile?.relationship !== 'none' || !sender || sender !== userId.value || signal.aborted) return profile
-  await sendScannedFriendRequest(profile.id)
+  if (!send || profile?.relationship !== 'none' || !sender || sender !== userId.value || signal.aborted) return profile
+  await sendInviteFriendRequest(profile.id)
   return getProfileByInviteCode(inviteCode, signal)
 })
 
@@ -46,11 +46,12 @@ async function loadInvite() {
   // Consume the automatic action so reloading the preview doesn't submit another request.
   const query = { ...route.query }
   delete query.qr
+  delete query.pridat
   await router.replace({ path, query })
 }
 
-watch([code, autoSend], ([next, scanned], [previous]) => {
-  if (next && (next !== previous || scanned)) void loadInvite()
+watch([code, autoSend, userId], ([next, send, viewer], [previous, , previousViewer]) => {
+  if (next && (next !== previous || send || viewer !== previousViewer)) void loadInvite()
 }, { immediate: true })
 onBeforeUnmount(() => lookup?.abort())
 

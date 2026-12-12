@@ -705,8 +705,12 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect(page.getByRole('heading', { name: second, exact: true })).toHaveCount(1)
   })
 
-  test('builds a routine, trains it set by set and shows the recovery countdown', async ({ page }) => {
+  test('finishes a workout, publishes it to the feed and shows the recovery countdown', async ({ page, isMobile }) => {
     const user = await readyUser('workout-e2e')
+    const hiddenFocusWarnings: string[] = []
+    page.on('console', (message) => {
+      if (message.text().includes('Blocked aria-hidden')) hiddenFocusWarnings.push(message.text())
+    })
     await login(page, user, '/trenink/novy')
     await page.getByLabel('Název tréninku').fill('Push den hrudnikX')
     // Workout names are limited to 16 characters.
@@ -772,7 +776,66 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
     await page.getByRole('button', { name: /Dokončit/ }).last().click()
-    await expect(page.getByRole('heading', { name: 'Trénink dokončen' })).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: 'Trénink dokončen' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Sdílet trénink', exact: true }).click()
+    const share = page.getByRole('dialog', { name: 'Sdílet trénink' })
+    await expect(share.getByRole('link', { name: 'Stáhnout obrázek' })).toBeVisible()
+    await expect(page).toHaveURL('/trenink/probiha')
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const frame = document.createElement('canvas')
+        frame.width = 640
+        frame.height = 480
+        const context = frame.getContext('2d')!
+        context.fillStyle = '#43806e'
+        context.fillRect(0, 0, frame.width, frame.height)
+        return frame.captureStream()
+      }
+    })
+    await share.getByRole('button', { name: 'Vyfotit', exact: true }).click()
+    const camera = page.getByRole('dialog', { name: 'Vyfotit trénink' })
+    const shutter = camera.getByRole('button', { name: 'Pořídit fotku' })
+    await expect(shutter).toBeEnabled()
+    const track = await camera.locator('video').evaluateHandle((video: HTMLVideoElement) =>
+      (video.srcObject as MediaStream).getVideoTracks()[0]!,
+    )
+    await shutter.click()
+    await expect(share.getByRole('button', { name: 'Odebrat fotku' })).toBeVisible()
+    await expect.poll(() => track.evaluate((value) => value.readyState)).toBe('ended')
+    await track.dispose()
+    await share.getByLabel('Popisek pro přátele').fill('Povedený trénink.')
+    await share.getByRole('button', { name: 'Zveřejnit pro přátele' }).click()
+    await expect(page).toHaveURL('/komunita')
+    await expect(page.getByRole('main')).toBeFocused()
+    expect(hiddenFocusWarnings).toEqual([])
+
+    const post = page.getByRole('article').filter({ hasText: 'Povedený trénink.' })
+    const title = post.getByRole('heading', { name: 'Push den hrudnik' })
+    if (isMobile) {
+      await title.tap()
+      await title.tap()
+    } else {
+      await title.dblclick()
+    }
+    const like = post.getByRole('button', { name: /To se mi líbí/ })
+    await expect(like).toHaveAttribute('aria-pressed', 'true')
+    await expect(like).toHaveAccessibleName(/1$/)
+    await post.getByRole('button', { name: /Komentáře k tréninku/ }).click()
+    const comments = page.getByRole('dialog', { name: 'Komentáře' })
+    await comments.getByRole('textbox', { name: 'Napsat komentář' }).fill('Pěkný výkon!')
+    await comments.getByRole('button', { name: 'Přidat komentář' }).click()
+    await expect(comments.getByText('Pěkný výkon!')).toBeVisible()
+    await comments.getByRole('button', { name: 'Odpovědět', exact: true }).click()
+    const reply = comments.getByRole('textbox', { name: /^Napsat odpověď uživateli/ })
+    await expect(reply).toBeFocused()
+    await reply.fill('Díky, příště zkusím víc.')
+    await comments.getByRole('button', { name: 'Odeslat odpověď' }).click()
+    await expect(comments.getByText('Díky, příště zkusím víc.')).toBeVisible()
+    await comments.getByRole('button', { name: 'Skrýt odpovědi' }).click()
+    await expect(comments.getByText('Díky, příště zkusím víc.')).toBeHidden()
+    await comments.getByRole('button', { name: 'Zobrazit 1 odpověď' }).click()
+    await expect(comments.getByText('Díky, příště zkusím víc.')).toBeVisible()
 
     await page.goto('/trenink')
     await expect(page.getByText(/Zbývají 3 dny|Zbývá/).first()).toBeVisible()
@@ -784,7 +847,12 @@ test.describe('workout flow (#19, #20, #42)', () => {
     await expect(star).toHaveAttribute('aria-pressed', before === 'true' ? 'false' : 'true')
 
     await page.goto('/trenink/historie')
-    await expect(page.getByRole('link', { name: /^Push den hrudnik/ })).toBeVisible()
+    await page.getByRole('link', { name: /^Push den hrudnik/ }).click()
+    const historyShare = page.getByRole('button', { name: 'Sdílet trénink', exact: true })
+    await expect(historyShare).toBeVisible()
+    expect(await historyShare.evaluate((button) =>
+      Math.abs(button.getBoundingClientRect().width - button.parentElement!.clientWidth),
+    )).toBeLessThan(1)
 
     await page.goto('/statistiky?tab=exercises')
     const favoriteExercise = page.getByRole('button', { name: /^Oblíbený cvik / })
@@ -838,7 +906,9 @@ test.describe('workout flow (#19, #20, #42)', () => {
 
     await page.getByRole('button', { name: 'Dokončit trénink' }).click()
     await page.getByRole('button', { name: /Dokončit/ }).last().click()
-    await expect(page.getByText(/kardio \d+ min · ~\d+ kcal/)).toBeVisible()
+    await expect(page.getByText('Čas kardia', { exact: true })).toBeVisible()
+    await expect(page.getByText('Odhad energie', { exact: true })).toBeVisible()
+    await expect(page.getByText(/^\d+ kcal$/)).toBeVisible()
     await page.getByRole('link', { name: 'Zobrazit detail' }).click()
     await expect(page.getByText('podle rychlosti a sklonu')).toBeVisible()
     await expect(page.getByText('Vzdálenost')).toBeVisible()

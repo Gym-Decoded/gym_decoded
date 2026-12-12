@@ -45,6 +45,11 @@ const HINT_MESSAGES: Record<string, string> = {
   page_too_large: 'Stránka je pro načtení příliš velká.',
   recipe_missing: 'Na této stránce se nepodařilo najít název a seznam surovin.',
   recipe_too_many_ingredients: 'Recept obsahuje víc než 50 surovin.',
+  workout_post_limit: 'Dnes už jsi zveřejnil/a dva tréninky. Další můžeš přidat zítra.',
+  workout_post_photo: 'Fotku se nepodařilo uložit. Zkus vybrat jinou.',
+  workout_post_unavailable: 'Tento příspěvek už není dostupný.',
+  workout_post_comment_length: 'Komentář musí mít 1 až 500 znaků.',
+  workout_post_comment_unavailable: 'Komentář, na který odpovídáš, už není dostupný.',
 }
 
 export function isNetworkError(error: unknown): boolean {

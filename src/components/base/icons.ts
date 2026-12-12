@@ -20,6 +20,7 @@ export const ICON_SIZES = {
   'chevron-left-20': [20, 20],
   'close-20': [20, 20],
   community: [30, 22],
+  comment: [24, 24],
   'community-inactive': [30, 22],
   drag: [14, 22],
   droplet: [16, 22],

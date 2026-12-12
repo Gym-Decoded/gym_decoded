@@ -54,7 +54,7 @@ async function submit() {
 
 <template>
   <AuthLayout photo="food">
-    <AuthHeader title="Vytvořit účet" fallback="/registrace" />
+    <AuthHeader title="Vytvořit účet" :fallback="{ path: '/registrace', query: route.query }" />
     <form class="auth-content" novalidate @submit.prevent="submit">
       <h2 class="auth-title auth-title--start text-heading-sm-m">Všechno začíná<br />prvním krokem.</h2>
       <AppField
@@ -93,7 +93,7 @@ async function submit() {
       <AuthPrivacyNote />
     </form>
     <footer class="auth-footer">
-      <AuthButton variant="text" label="Zvolit jiný způsob" to="/registrace" />
+      <AuthButton variant="text" label="Zvolit jiný způsob" :to="{ path: '/registrace', query: route.query }" />
     </footer>
   </AuthLayout>
 </template>

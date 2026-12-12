@@ -65,8 +65,8 @@ export async function sendFriendRequest(userId: string) {
   return unwrap(await supabase.rpc('send_friend_request', { p_user_id: userId }))
 }
 
-/** A QR scan creates a pending request. A concurrent request for the same pair stays in its existing state. */
-export async function sendScannedFriendRequest(userId: string) {
+/** An automatic invite action creates a pending request. A concurrent request for the pair keeps its existing state. */
+export async function sendInviteFriendRequest(userId: string) {
   const { error } = await supabase.from('friend_requests').insert({ addressee_id: userId })
   if (error && error.code !== '23505') throw error
 }
@@ -89,6 +89,10 @@ export async function getFriendRequests(): Promise<{ received: FriendRequestItem
 
 export async function getFriends(): Promise<SharedSnapshot[]> {
   return (unwrap(await supabase.rpc('get_friends'))) ?? []
+}
+
+export async function getFriendSnapshot(userId: string): Promise<SharedSnapshot | null> {
+  return unwrap(await supabase.rpc('get_friend_snapshot', { p_user_id: userId }))
 }
 
 export async function getMyAchievements() {

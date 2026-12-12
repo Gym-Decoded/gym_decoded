@@ -28,6 +28,7 @@ export const paths = {
   statistics: 'statistiky',
   exerciseStats: 'statistiky/cviky/:id(\\d+)',
   community: 'komunita',
+  communityProfile: 'komunita/profil/:id',
   addFriend: 'komunita/pridat',
   sharing: 'komunita/sdileni',
   coachingClient: 'komunita/klienti/:id',
