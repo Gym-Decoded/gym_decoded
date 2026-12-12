@@ -20,6 +20,7 @@ startPendingDeletions()
 watch(userId, clearNotifications)
 
 const section = computed<Section>(() => route.meta.section ?? 'diary')
+const main = ref<HTMLElement | null>(null)
 
 const pageTransition = ref('')
 watch(section, (next, previous) => {
@@ -31,11 +32,12 @@ watch(section, (next, previous) => {
 })
 
 function pinLeavingPage(element: Element) {
-  if (!pageTransition.value || !(element instanceof HTMLElement)) return
+  if (!(element instanceof HTMLElement)) return
+  if (element.contains(document.activeElement)) main.value?.focus({ preventScroll: true })
+  if (!pageTransition.value) return
   // Keep the outgoing screen at its visible position while the router restores the next scroll position.
   const { top, left, width } = element.getBoundingClientRect()
   element.inert = true
-  element.setAttribute('aria-hidden', 'true')
   element.style.setProperty('--leaving-top', `${top}px`)
   element.style.setProperty('--leaving-left', `${left}px`)
   element.style.setProperty('--leaving-width', `${width}px`)
@@ -74,7 +76,7 @@ onBeforeUnmount(() => {
       <p v-if="!online" class="app-shell__offline text-body-sm" role="status">
         Jsi offline. Rozepsané údaje zůstanou zachované, uložit je půjde po obnovení připojení.
       </p>
-      <main id="main" class="app-shell__main" tabindex="-1">
+      <main id="main" ref="main" class="app-shell__main" tabindex="-1">
         <div v-if="crash" class="app-shell__crash" role="alert">
           <p class="text-body-lg-semibold">Tuto obrazovku se nepodařilo zobrazit</p>
           <p class="text-body-sm">{{ crash }}</p>

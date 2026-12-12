@@ -4,7 +4,7 @@ export type CommunityPlatform = 'mobile' | 'desktop'
 
 export type CommunityAddMethod = 'search' | 'qr'
 
-export type CommunityOverviewTab = 'friends' | 'requests' | 'achievements' | 'clients'
+export type CommunityOverviewTab = 'feed' | 'friends' | 'requests' | 'achievements' | 'clients'
 
 export type CommunityRequestType = 'received' | 'sent'
 

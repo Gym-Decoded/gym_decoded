@@ -7,6 +7,7 @@ import { useWorkoutOrder } from '../../components/workout/order'
 import WorkoutPlayerControls from '../../components/workout/WorkoutPlayerControls.vue'
 import WorkoutSessionOrder from '../../components/workout/WorkoutSessionOrder.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
+import WorkoutShare from '../../components/workout/WorkoutShare.vue'
 import { STOPPED_CLOCK, cardioSummary, type CardioClock, type CardioResult } from '../../components/workout/cardio'
 import { usePersistedRef, usePreviousPerformance, useRestTimer } from '../../components/workout/session'
 import PageHeader from '../../components/app/PageHeader.vue'
@@ -14,11 +15,13 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
+import AppIcon from '../../components/base/AppIcon.vue'
 import { useSession } from '../../lib/session'
 import { useLoader } from '../../lib/mutation'
 import { errorMessage, isNetworkError } from '../../lib/errors'
 import { formatDate, useNow } from '../../lib/dates'
-import { clock, duration, num, parseDecimal, plural } from '../../lib/format'
+import { clock, num, parseDecimal, plural } from '../../lib/format'
+import { workoutShareMetrics, workoutShareStats } from '../../lib/workout-share'
 import { writeUserItem } from '../../lib/storage'
 import { recoveryLengthLabel } from '../../lib/recovery'
 import {
@@ -311,29 +314,43 @@ async function end() {
 
 const incomplete = computed(() => (s.value?.exercises ?? []).filter((e) => !e.completed_at).length)
 
-function finishedSummary(p: SessionPayload): string {
-  const sets = p.exercises.reduce((n, e) => n + e.sets.length, 0)
-  const cardioSeconds = p.exercises.reduce((n, e) => n + (e.cardio?.duration_seconds ?? 0), 0)
-  const parts = [`Délka ${duration(p.duration_seconds)}`]
-  if (sets || !cardioSeconds) parts.push(`${sets} sérií`)
-  if (cardioSeconds) parts.push(`kardio ${duration(cardioSeconds)}`)
-  if (p.energy_kcal) parts.push(`~${num(p.energy_kcal, 0)} kcal`)
-  return parts.join(' · ')
-}
+const finishedMetrics = computed(() => {
+  const result = finished.value
+  if (!result) return []
+  const metrics = workoutShareMetrics(workoutShareStats(result))
+  if (result.energy_kcal && !metrics.some(({ label }) => label === 'Odhad energie')) {
+    metrics.push({ label: 'Odhad energie', value: `${num(result.energy_kcal, 0)} kcal` })
+  }
+  return metrics
+})
 </script>
 
 <template>
   <div class="stack">
-    <PageHeader class="session-header" title="Průběh tréninku" back="/trenink" back-label="Tréninky" />
+    <PageHeader class="session-header" :title="finished ? 'Výsledek tréninku' : 'Průběh tréninku'" back="/trenink" back-label="Tréninky" />
 
-    <section v-if="finished" class="card" role="status">
-      <h2 class="text-body-lg-semibold">{{ finished.status === 'completed' ? 'Trénink dokončen' : 'Trénink ukončen předčasně' }}</h2>
-      <p class="text-body-sm">{{ finishedSummary(finished) }}</p>
-      <p v-if="recoveryText" class="text-body-sm">{{ recoveryText }}</p>
+    <section v-if="finished" class="card session-finish">
+      <header class="session-finish__header">
+        <span v-if="finished.status === 'completed'" class="session-finish__check">
+          <AppIcon name="check-thin" :width="24" />
+        </span>
+        <div class="stack-sm">
+          <p class="text-body-xs-semibold" role="status">{{ finished.status === 'completed' ? 'Trénink dokončen' : 'Trénink ukončen předčasně' }}</p>
+          <h2 class="text-heading-sm-m">{{ finished.name }}</h2>
+        </div>
+      </header>
+      <dl class="session-finish__stats">
+        <div v-for="metric in finishedMetrics" :key="metric.label">
+          <dt class="muted text-body-xs">{{ metric.label }}</dt>
+          <dd class="text-body-md-semibold">{{ metric.value }}</dd>
+        </div>
+      </dl>
+      <p v-if="recoveryText" class="muted text-body-sm">{{ recoveryText }}</p>
       <p v-else-if="finished.status === 'aborted'" class="muted text-body-sm">Předčasně ukončený trénink nespouští odpočet regenerace.</p>
-      <div class="form-actions">
-        <AppButton :to="`/trenink/historie/${finished.id}`">Zobrazit detail</AppButton>
-        <AppButton variant="secondary" to="/trenink">Zpět na tréninky</AppButton>
+      <div class="session-finish__actions" :class="{ 'session-finish__actions--complete': finished.status === 'completed' }">
+        <WorkoutShare v-if="finished.status === 'completed'" :session="finished" compact />
+        <AppButton :variant="finished.status === 'completed' ? 'secondary' : 'primary'" :to="`/trenink/historie/${finished.id}`" aria-label="Zobrazit detail tréninku">Detail</AppButton>
+        <AppButton variant="secondary" to="/trenink" aria-label="Zpět na tréninky">Tréninky</AppButton>
       </div>
     </section>
 
@@ -513,6 +530,75 @@ function finishedSummary(p: SessionPayload): string {
 </template>
 
 <style scoped>
+.session-finish {
+  gap: var(--space-lg);
+  overflow: hidden;
+}
+
+.session-finish__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md) var(--space-lg);
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) 0;
+  padding: var(--space-xl) var(--space-lg);
+  background: linear-gradient(120deg, var(--color-pill), var(--color-surface));
+  color: var(--color-pill-text);
+  overflow-wrap: anywhere;
+}
+
+.session-finish__check {
+  display: grid;
+  flex: 0 0 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-main);
+  color: var(--color-on-primary);
+}
+
+.session-finish__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.25rem), 1fr));
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.session-finish__stats > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+}
+
+.session-finish__stats dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width <= 460px) {
+  .session-finish__stats:has(> :nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.session-finish__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.session-finish__actions--complete {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.session-finish__actions :deep(.app-button) {
+  padding-inline: var(--space-sm);
+  white-space: normal;
+  text-align: center;
+}
+
 .session-header {
   margin-bottom: 0;
 }

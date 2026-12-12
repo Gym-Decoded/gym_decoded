@@ -4,6 +4,7 @@ import type { ProfileRows, SuggestedTargets } from '../lib/api/settings'
 import type { Cart, CatalogColor, OrderPayload } from '../lib/api/shop'
 import type { FriendRequestItem, SharedSnapshot } from '../lib/api/social'
 import type { SessionPayload } from '../lib/api/workouts'
+import type { AddedWorkoutPostComment, WorkoutPost, WorkoutPostComment, WorkoutPostLike, WorkoutPostStatus } from '../lib/api/workout-posts'
 import type { CoachingDay, CoachingOverview, CoachingProgress, CoachSearchResult } from '../lib/api/coaching'
 import type { ActivitySummary } from '../lib/session'
 
@@ -29,6 +30,7 @@ interface JsonReturns {
   submit_complaint: { id: number; complaint_number: string }
   get_friend_requests: { received: FriendRequestItem[]; sent: FriendRequestItem[] }
   get_friends: SharedSnapshot[]
+  get_friend_snapshot: SharedSnapshot | null
   preview_my_sharing: SharedSnapshot | null
   start_workout_session: SessionPayload
   get_active_workout_session: SessionPayload | null
@@ -36,6 +38,12 @@ interface JsonReturns {
   pause_workout_session: SessionPayload
   resume_workout_session: SessionPayload
   finish_workout_session: SessionPayload
+  get_workout_post_status: WorkoutPostStatus
+  get_workout_posts: WorkoutPost[]
+  get_workout_post_photo: string | null
+  get_workout_post_comments: WorkoutPostComment[]
+  add_workout_post_comment: AddedWorkoutPostComment
+  set_workout_post_like: WorkoutPostLike
 }
 
 type TypedFunctions = Omit<Functions, keyof JsonReturns> & {

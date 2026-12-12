@@ -6,8 +6,10 @@ import CommunityOverviewHeader from '../../components/community/CommunityOvervie
 import CommunityOverviewTabs from '../../components/community/CommunityOverviewTabs.vue'
 import CommunityFriendCard from '../../components/community/CommunityFriendCard.vue'
 import CommunityAchievements from '../../components/community/CommunityAchievements.vue'
+import WorkoutFeed from '../../components/community/WorkoutFeed.vue'
 import CommunityTabList from '../../components/community/CommunityTabList.vue'
 import CommunityRequestCard from '../../components/community/CommunityRequestCard.vue'
+import CommunityInviteActions from '../../components/community/CommunityInviteActions.vue'
 import CommunitySentRequest from '../../components/community/CommunitySentRequest.vue'
 import CoachingClients from '../../components/community/CoachingClients.vue'
 import { friendCardProps, hasSharedProfileDetails, REQUEST_TYPE_LABELS, withCount, type CommunityOverviewTab, type CommunityRequestType } from '../../components/community/community'
@@ -42,9 +44,9 @@ const tab = computed<CommunityOverviewTab>({
   get: () => {
     const value = route.query.tab
     if (value === 'clients' && showClients.value) return value
-    return value === 'requests' || value === 'achievements' ? value : 'friends'
+    return value === 'requests' || value === 'achievements' || value === 'friends' ? value : 'feed'
   },
-  set: (value) => void router.replace({ query: { ...route.query, tab: value === 'friends' ? undefined : value } }),
+  set: (value) => void router.replace({ query: { ...route.query, tab: value === 'feed' ? undefined : value } }),
 })
 const requestType = computed<CommunityRequestType>({
   get: () => route.query.typ === 'odeslane' ? 'sent' : 'received',
@@ -134,7 +136,8 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
     <p v-if="actionError" class="danger-text text-body-sm" role="alert">{{ actionError }}</p>
 
     <div :id="overviewPanelId" role="tabpanel" :aria-labelledby="`${overviewPanelId}-tab-${tab}`" tabindex="0">
-      <div v-if="tab === 'friends'" class="community-panel-content">
+      <WorkoutFeed v-if="tab === 'feed'" class="community-panel-content" />
+      <div v-else-if="tab === 'friends'" class="community-panel-content">
         <PageState
           :loading="friends.loading.value && !friends.data.value"
           :error="friends.error.value"
@@ -146,7 +149,7 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
         >
           <ul class="community-friends list-reset grid-2">
             <li v-for="f in friends.data.value" :key="f.user_id">
-              <CommunityFriendCard v-bind="friendCardProps(f)">
+              <CommunityFriendCard v-bind="friendCardProps(f)" :profile-to="{ name: 'community-profile', params: { id: f.user_id } }">
                 <template #actions>
                   <button
                     type="button"
@@ -159,7 +162,7 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
                     <AppIcon name="ellipsis" :width="16" />
                   </button>
                 </template>
-                <template v-if="!hasSharedProfileDetails(f)" #footer>Zatím nic nesdílí.</template>
+                <template v-if="!hasSharedProfileDetails(f)" #footer>Profilové statistiky nesdílí.</template>
               </CommunityFriendCard>
             </li>
           </ul>
@@ -167,6 +170,7 @@ function openMenu(f: SharedSnapshot, event: MouseEvent) {
       </div>
 
       <div v-else-if="tab === 'requests'" class="community-requests stack">
+        <CommunityInviteActions />
         <CommunityTabList v-model="requestType" :tabs="requestTabs" :panel-id="requestsPanelId" label="Typ žádostí" size="sm" />
         <div :id="requestsPanelId" role="tabpanel" :aria-labelledby="`${requestsPanelId}-tab-${requestType}`" tabindex="0">
           <div :key="requestType" class="community-panel-content">

@@ -17,6 +17,7 @@ const props = withDefaults(
 const active = defineModel<CommunityOverviewTab>({ default: 'friends' })
 
 const tabs = computed(() => [
+  { value: 'feed' as const, label: 'Feed' },
   { value: 'friends' as const, label: 'Přátelé' },
   { value: 'requests' as const, label: withCount('Žádosti', props.requestCount) },
   { value: 'achievements' as const, label: 'Medaile' },
@@ -38,12 +39,14 @@ const tabs = computed(() => [
 }
 
 @media (max-width: 420px) {
-  .community-overview-tabs:has([data-tab='clients']) {
+  .community-overview-tabs {
     gap: 2px;
     padding-inline: var(--space-xs);
+    overflow-x: auto;
   }
 
-  .community-overview-tabs:has([data-tab='clients']) :deep(.community-search-tab) {
+  .community-overview-tabs :deep(.community-search-tab) {
+    min-width: max-content;
     padding-inline: var(--space-xs);
     font-size: 0.75rem;
   }

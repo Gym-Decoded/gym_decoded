@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { SharedAchievement } from '../../lib/api/social'
 import LoginStreak from '../home/LoginStreak.vue'
 import UserAvatar from '../app/UserAvatar.vue'
@@ -10,6 +11,7 @@ const props = defineProps<{
   name: string
   handle: string
   avatarUrl?: string | null
+  profileTo?: RouteLocationRaw
   /** `null` hides the streak when the friend does not share it. */
   streakDays: number | null
   weightKg: number | null
@@ -45,13 +47,13 @@ const macros = computed(() =>
   <article class="community-friend-card" :aria-label="name">
     <header class="stack-sm">
       <div class="community-friend-card__header">
-        <div class="community-friend-card__identity">
+        <component :is="profileTo ? RouterLink : 'div'" :to="profileTo" class="community-friend-card__identity">
           <UserAvatar :src="avatarUrl" :name="name" />
           <div class="community-friend-card__name">
             <h3 class="text-body-md-semibold community-friend-card__title">{{ name }}</h3>
             <p class="text-body-xs community-friend-card__handle">{{ handle }}</p>
           </div>
-        </div>
+        </component>
         <div class="community-friend-card__trailing">
           <LoginStreak v-if="streakDays != null" :days="streakDays" />
           <!-- Place for the host view's actions (e.g. the ellipsis menu in the friends list). -->
@@ -110,6 +112,13 @@ const macros = computed(() =>
   align-items: center;
   gap: 12px;
   min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.community-friend-card__identity .community-friend-card__title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .community-friend-card__name {

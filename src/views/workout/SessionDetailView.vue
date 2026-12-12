@@ -6,6 +6,7 @@ import PageState from '../../components/app/PageState.vue'
 import AppButton from '../../components/app/AppButton.vue'
 import AppDialog from '../../components/app/AppDialog.vue'
 import WorkoutSetEditDialog from '../../components/workout/WorkoutSetEditDialog.vue'
+import WorkoutShare from '../../components/workout/WorkoutShare.vue'
 import { useSession } from '../../lib/session'
 import { useAction, useLoader } from '../../lib/mutation'
 import { formatDate, formatDateTime } from '../../lib/dates'
@@ -52,6 +53,7 @@ const removeSession = useAction(async () => {
             <dd class="text-heading-xs-m">~{{ num(detail.data.value.energy_kcal, 0) }} kcal</dd>
           </div>
         </dl>
+        <WorkoutShare v-if="detail.data.value.status === 'completed'" :session="detail.data.value" variant="secondary" block />
         <section v-for="e in detail.data.value.exercises" :key="e.id" class="card">
           <div class="row-between">
             <h2 class="detail-exercise-name text-body-md-semibold">{{ e.name }}</h2>
@@ -93,7 +95,7 @@ const removeSession = useAction(async () => {
 
     <WorkoutSetEditDialog v-model="editing" v-model:busy="setBusy" allow-delete @changed="detail.reload" />
 
-    <AppDialog v-model:open="confirmDelete" title="Smazat trénink?" description="Trénink a jeho série se odstraní z historie a statistik. Sestava zůstane.">
+    <AppDialog v-model:open="confirmDelete" title="Smazat trénink?" description="Trénink zmizí z historie, statistik i sdílených příspěvků. Sestava zůstane.">
       <p v-if="removeSession.error.value" class="danger-text text-body-sm" role="alert">{{ removeSession.error.value }}</p>
       <template #actions>
         <AppButton variant="secondary" @click="confirmDelete = false">Zrušit</AppButton>
