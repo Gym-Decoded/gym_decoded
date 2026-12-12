@@ -10,7 +10,7 @@ const meta = {
   parameters: {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1804' },
   },
-  argTypes: { modelValue: { control: 'inline-radio', options: ['friends', 'requests', 'achievements'] } },
+  argTypes: { modelValue: { control: 'inline-radio', options: ['feed', 'friends', 'requests', 'achievements'] } },
   args: { modelValue: 'friends', requestCount: 2, 'onUpdate:modelValue': fn() },
   decorators: [() => ({ template: '<div style="width: 361px"><story /></div>' })],
 } satisfies Meta<typeof CommunityOverviewTabs>
@@ -18,9 +18,9 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-async function expectActive(tabs: HTMLElement[], activeIndex: number) {
-  for (const [i, tab] of tabs.entries()) {
-    const active = i === activeIndex
+async function expectActive(tabs: HTMLElement[], activeTab: HTMLElement) {
+  for (const tab of tabs) {
+    const active = tab === activeTab
     await expect(tab).toHaveAttribute('aria-selected', String(active))
     await expect(getComputedStyle(tab).backgroundColor).toBe(active ? 'rgb(255, 255, 255)' : 'rgba(0, 0, 0, 0)')
     await expect(getComputedStyle(tab).color).toBe(active ? 'rgb(20, 84, 169)' : 'rgb(89, 101, 122)')
@@ -37,16 +37,23 @@ export const Friends: Story = {
     await expect(getComputedStyle(tablist).backgroundColor).toBe('rgb(237, 240, 247)')
     await expect(getComputedStyle(tablist).borderRadius).toBe('16px')
     const tabs = canvas.getAllByRole('tab')
-    await expect(tabs.map((t) => t.textContent?.trim())).toEqual(['Přátelé', 'Žádosti · 2', 'Medaile'])
-    await expectActive(tabs, 0)
-    await expect(tabs[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
-    await expect(getComputedStyle(tabs[0]!).borderRadius).toBe('12px')
-    await expect(tabs[1]!.getBoundingClientRect().left - tabs[0]!.getBoundingClientRect().right).toBe(4)
+    const feed = canvas.getByRole('tab', { name: 'Feed' })
+    const friends = canvas.getByRole('tab', { name: 'Přátelé' })
+    const requests = canvas.getByRole('tab', { name: 'Žádosti · 2' })
+    const achievements = canvas.getByRole('tab', { name: 'Medaile' })
+    await expect(tabs).toEqual([feed, friends, requests, achievements])
+    await expectActive(tabs, friends)
+    await expect(friends.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    await expect(getComputedStyle(friends).borderRadius).toBe('12px')
+    await expect(requests.getBoundingClientRect().left - friends.getBoundingClientRect().right).toBe(4)
 
-    await userEvent.click(tabs[1]!)
+    await userEvent.click(feed)
+    await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('feed')
+
+    await userEvent.click(requests)
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('requests')
 
-    await userEvent.click(tabs[2]!)
+    await userEvent.click(achievements)
     await expect(args['onUpdate:modelValue']).toHaveBeenCalledWith('achievements')
   },
 }
@@ -58,7 +65,7 @@ export const Requests: Story = {
     design: { type: 'figma', url: 'https://www.figma.com/design/GPBxS1v0MsbziIaJf0zoRg/Gym-Decoded?node-id=399-1810' },
   },
   play: async ({ canvas }) => {
-    await expectActive(canvas.getAllByRole('tab'), 1)
+    await expectActive(canvas.getAllByRole('tab'), canvas.getByRole('tab', { name: 'Žádosti · 2' }))
   },
 }
 
@@ -87,5 +94,8 @@ export const KeyboardNavigation: Story = {
     await userEvent.keyboard('{ArrowLeft}')
     await waitFor(() => expect(canvas.getByRole('tab', { name: 'Přátelé' })).toHaveFocus())
     await expect(canvas.getByTestId('tab')).toHaveTextContent('friends')
+    await userEvent.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(canvas.getByRole('tab', { name: 'Feed' })).toHaveFocus())
+    await expect(canvas.getByTestId('tab')).toHaveTextContent('feed')
   },
 }

@@ -2695,6 +2695,15 @@ export type Database = {
     Functions: {
       accept_current_legal_documents: { Args: { p_source?: string }; Returns: undefined };
       add_to_cart: { Args: { p_variant_id: number }; Returns: undefined };
+      add_workout_post_comment: {
+        Args: {
+          p_body: string;
+          p_parent_comment_id?: number;
+          p_post_id: number;
+          p_request_id: string;
+        };
+        Returns: Json;
+      };
       apply_suggested_nutrition_targets: {
         Args: { p_effective_from?: string };
         Returns: {
@@ -2849,7 +2858,6 @@ export type Database = {
         Returns: number;
       };
       delete_my_account: { Args: { p_confirmation: string }; Returns: Json };
-      add_workout_post_comment: { Args: { p_body: string; p_parent_comment_id?: number; p_post_id: number; p_request_id: string }; Returns: Json };
       delete_workout_post: { Args: { p_post_id: number }; Returns: undefined };
       export_my_data: { Args: Record<PropertyKey, never>; Returns: Json };
       find_coach: { Args: { p_username: string }; Returns: Json };
@@ -3074,7 +3082,10 @@ export type Database = {
           workout_id: number;
         }[];
       };
-      get_workout_post_comments: { Args: { p_before_id?: number; p_post_id: number; p_thread_id?: number }; Returns: Json };
+      get_workout_post_comments: {
+        Args: { p_before_id?: number; p_post_id: number; p_thread_id?: number };
+        Returns: Json;
+      };
       get_workout_post_photo: { Args: { p_post_id: number }; Returns: string };
       get_workout_post_status: { Args: { p_session_id: number }; Returns: Json };
       get_workout_posts: { Args: { p_author_id?: string; p_before_id?: number }; Returns: Json };
@@ -3286,8 +3297,10 @@ export type Database = {
         Returns: Json;
       };
       preview_my_sharing: { Args: Record<PropertyKey, never>; Returns: Json };
-      publish_workout_post: { Args: { p_caption?: string; p_photo?: string; p_session_id: number }; Returns: number };
-      set_workout_post_like: { Args: { p_liked: boolean; p_post_id: number }; Returns: Json };
+      publish_workout_post: {
+        Args: { p_caption?: string; p_photo?: string; p_session_id: number };
+        Returns: number;
+      };
       record_activity: { Args: Record<PropertyKey, never>; Returns: Json };
       record_status_checks: {
         Args: {
@@ -3467,6 +3480,7 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_workout_post_like: { Args: { p_liked: boolean; p_post_id: number }; Returns: Json };
       start_workout_session: { Args: { p_workout_id: number }; Returns: Json };
       submit_complaint: {
         Args: {
