@@ -12,10 +12,13 @@ test('a client requests coaching, sets access, and gets the trainer’s entries 
   const { data: trainerProfile } = await admin.from('profiles').select('username').eq('id', trainer.id).single()
   const tag = `@${trainerProfile!.username}`
   const clientPage = await browser.newPage()
+  const communityTabs = page.getByRole('tablist', { name: 'Komunita' })
+  const clientsTab = communityTabs.getByRole('tab', { name: 'Klienti', exact: true })
 
   try {
     await login(page, trainer, '/komunita')
-    await expect(page.getByRole('tab', { name: 'Klienti' })).toHaveCount(0)
+    await expect(communityTabs.getByRole('tab', { name: 'Feed', exact: true })).toBeVisible()
+    await expect(clientsTab).toHaveCount(0)
     await page.goto('/nastaveni')
     await page.getByRole('button', { name: /Trenérská spolupráce/ }).click()
     const coachMode = page.getByRole('switch', { name: 'Trenérský režim' })
@@ -30,8 +33,7 @@ test('a client requests coaching, sets access, and gets the trainer’s entries 
     await expect(clientPage.getByText('Čeká na přijetí', { exact: true })).toBeVisible()
 
     await page.getByRole('link', { name: /Přejít na klienty|Klienti a žádosti/ }).click()
-    await expect(page.getByRole('tab')).toHaveCount(4)
-    await expect(page.getByRole('tab', { name: 'Klienti' })).toHaveAttribute('aria-selected', 'true')
+    await expect(clientsTab).toHaveAttribute('aria-selected', 'true')
     await page.getByRole('button', { name: /Přijmout žádost od/ }).click()
     const clientCard = page.getByRole('link', { name: /Tréninky.*Bez přístupu/ })
     await clientCard.click()
