@@ -171,6 +171,27 @@ export async function saveAddress(id: number | null, input: AddressInput): Promi
   return unwrap(await supabase.from('shipping_addresses').insert({ ...input, is_default: true }).select().single())
 }
 
+export interface ReferralStatus {
+  code: string | null
+  archived: boolean
+  next_change_at: string | null
+}
+
+export interface ReferralChange {
+  result: 'applied' | 'unchanged' | 'invalid' | 'stale' | 'limited'
+  status: ReferralStatus
+}
+
+export async function getReferralStatus() {
+  const state = unwrap(await supabase.rpc('get_my_referral_status'))
+  if (!state) throw new Error('Doporučovací kód se nepodařilo načíst.')
+  return state
+}
+
+export async function changeReferralCode(code: string, previous: string | null) {
+  return unwrap(await supabase.rpc('change_my_referral_code', { p_code: code, p_expected_code: previous }))
+}
+
 export async function redeemReferralCode(code: string) {
   return unwrap(await supabase.rpc('redeem_referral_code', { p_code: code }))
 }

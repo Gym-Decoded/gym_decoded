@@ -105,11 +105,11 @@ export function updateProfile(patch: ProfilePatch): Promise<void> {
   return applyProfileWrite(() => saveProfile(patch))
 }
 
-/** Redeems a referral code; a lost response counts as applied when the profile already shows a code. */
+/** Redeems a referral code; a lost response counts as applied when the profile already shows that code. */
 export async function redeemReferral(code: string): Promise<boolean> {
   const applied = await redeemReferralCode(code).catch(async (cause: unknown) => {
     await loadProfile(true)
-    if (!details.value?.referral_code) throw cause
+    if (details.value?.referral_code !== code.trim().toUpperCase()) throw cause
     return true
   })
   if (applied) await loadProfile(true)

@@ -5,8 +5,9 @@ import AppButton from '../../components/app/AppButton.vue'
 import AppField from '../../components/app/AppField.vue'
 import PageState from '../../components/app/PageState.vue'
 import UserAvatar from '../../components/app/UserAvatar.vue'
+import ReferralSettings from '../../components/settings/ReferralSettings.vue'
 import CommunityAchievementList from '../../components/community/CommunityAchievementList.vue'
-import { applyProfileWrite, redeemReferral, updateProfile, useSession } from '../../lib/session'
+import { applyProfileWrite, updateProfile, useSession } from '../../lib/session'
 import { errorMessage } from '../../lib/errors'
 import { parseDecimal } from '../../lib/format'
 import { ageError, heightError } from '../../lib/validation'
@@ -144,31 +145,6 @@ async function save() {
   }
 }
 
-const referral = ref('')
-const referralBusy = ref(false)
-const referralMessage = ref<string | null>(null)
-const referralOk = ref(false)
-
-async function redeem() {
-  referralMessage.value = null
-  const code = referral.value.trim().toUpperCase()
-  if (!/^[A-Z0-9-]{3,32}$/.test(code)) {
-    referralOk.value = false
-    referralMessage.value = 'Kód má 3–32 znaků: písmena, číslice nebo pomlčka.'
-    return
-  }
-  referralBusy.value = true
-  try {
-    const ok = await redeemReferral(code)
-    referralOk.value = ok
-    referralMessage.value = ok ? 'Kód jsme uložili.' : 'Kód neplatí nebo už byl vyčerpán.'
-  } catch (e) {
-    referralOk.value = false
-    referralMessage.value = errorMessage(e, 'Kód se nepodařilo uložit.')
-  } finally {
-    referralBusy.value = false
-  }
-}
 </script>
 
 <template>
@@ -275,14 +251,6 @@ async function redeem() {
         <AppButton variant="text" to="/komunita/sdileni">Moje sdílení</AppButton>
       </div>
     </section>
-    <section class="card stack-sm" aria-labelledby="referral-heading">
-      <h2 id="referral-heading" class="text-body-lg-semibold">Doporučovací kód</h2>
-      <p v-if="details?.referral_code" class="text-body-sm">Použitý kód: <strong>{{ details.referral_code }}</strong></p>
-      <form v-else class="stack-sm" @submit.prevent="redeem">
-        <AppField v-model="referral" label="Kód (nepovinné)" autocomplete="off" :maxlength="32" hint="Kód od přítele nebo z kampaně. Použít lze jeden kód." />
-        <AppButton type="submit" variant="secondary" :busy="referralBusy">Použít kód</AppButton>
-      </form>
-      <p v-if="referralMessage" class="text-body-sm" :class="referralOk ? 'success-text' : 'danger-text'" role="status">{{ referralMessage }}</p>
-    </section>
+    <ReferralSettings />
   </div>
 </template>

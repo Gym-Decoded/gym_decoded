@@ -1,6 +1,6 @@
 import type { Database } from './database'
 import type { DiaryDayData } from '../lib/api/diary'
-import type { ProfileRows, SuggestedTargets } from '../lib/api/settings'
+import type { ProfileRows, ReferralChange, ReferralStatus, SuggestedTargets } from '../lib/api/settings'
 import type { Cart, CatalogColor, OrderPayload } from '../lib/api/shop'
 import type { FriendRequestItem, SharedSnapshot } from '../lib/api/social'
 import type { SessionPayload } from '../lib/api/workouts'
@@ -46,7 +46,12 @@ interface JsonReturns {
   set_workout_post_like: WorkoutPostLike
 }
 
-type TypedFunctions = Omit<Functions, keyof JsonReturns> & {
+type ReferralFunctions = {
+  get_my_referral_status: { Args: never; Returns: ReferralStatus | null }
+  change_my_referral_code: { Args: { p_code: string; p_expected_code: string | null }; Returns: ReferralChange }
+}
+
+type TypedFunctions = Omit<Functions, keyof JsonReturns | keyof ReferralFunctions> & ReferralFunctions & {
   [Name in keyof JsonReturns]: Omit<Functions[Name], 'Returns'> & { Returns: JsonReturns[Name] }
 }
 
